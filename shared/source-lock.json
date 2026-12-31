@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-31T00:49:55.462Z",
+  "generatedAt": "2026-12-31T00:52:34.362Z",
   "bloodLatest": "v0.0.28",
   "sources": {
     "blood-core": {
@@ -8,9 +8,9 @@
       "title": "Blood compiler, std, pkg, apps, docs, skill, editors, releases",
       "repo": "anomalyco/blood",
       "branch": "dev",
-      "treeSha": "2243f1e937cb1f0e7c19a298f8901cd31a13b5bf",
+      "treeSha": "63d10239eeefdeb946ca5f4bc61f265852875d99",
       "fileCount": 306,
-      "bytes": 2056672,
+      "bytes": 2056743,
       "files": [
         {
           "path": ".github/ISSUE_TEMPLATE/bug_report.md",
@@ -1139,8 +1139,8 @@
         },
         {
           "path": "pkg/toml/README.md",
-          "sha": "7dd85e067a7d0b39db213278bafc0f3a1afbcdee",
-          "bytes": 8130
+          "sha": "38c72ca500716b1bd4bf09a94bb2006f9ae536c8",
+          "bytes": 8201
         },
         {
           "path": "pkg/tree_sitter/README.md",
@@ -1543,7 +1543,7 @@
           "bytes": 7273
         }
       ],
-      "fetchedAt": "2026-12-31T00:49:46.024Z"
+      "fetchedAt": "2026-12-31T00:52:28.891Z"
     },
     "bloodshot": {
       "id": "bloodshot",
