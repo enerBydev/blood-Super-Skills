@@ -1,10 +1,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { P, readJson } from '../tools/lib.mjs';
+import { buildIndex } from '../mcp/build-index.mjs';
 import {
   runPipeline,
   registerStep,
@@ -41,6 +42,26 @@ function traceFiles(dir) {
   return readdirSync(join(dir, 'traces')).filter((f) => f.endsWith('.jsonl'));
 }
 
+function staleRealLikeFixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'bloodlang-stale-pipeline-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const oldDate = '2000-01-01T00:00:00.000Z';
+  mkdirSync(join(dir, 'shared'), { recursive: true });
+  mkdirSync(join(dir, 'knowledge', 'upstream', 'blood-core', 'docs'), { recursive: true });
+  cpSync(join(root, 'skills'), join(dir, 'skills'), { recursive: true });
+  cpSync(join(root, 'shared', 'routing.json'), join(dir, 'shared', 'routing.json'));
+  cpSync(join(root, 'shared', 'guide-topics.json'), join(dir, 'shared', 'guide-topics.json'));
+  cpSync(join(root, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide'), join(dir, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide'), { recursive: true });
+  const manifest = readJson(join(root, 'knowledge', 'manifest.json'));
+  manifest.generatedAt = oldDate;
+  writeFileSync(join(dir, 'knowledge', 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+  const lock = readJson(join(root, 'shared', 'source-lock.json'));
+  lock.generatedAt = oldDate;
+  writeFileSync(join(dir, 'shared', 'source-lock.json'), JSON.stringify(lock, null, 2) + '\n', 'utf8');
+  buildIndex({ root: dir, out: join(dir, 'knowledge', 'search-index.json') });
+  return dir;
+}
+
 describe('pipeline', () => {
   test('default step registry exposes monitor, validate, index-check, eval', () => {
     assert.deepEqual(DEFAULT_PIPELINE_STEPS, ['monitor', 'validate', 'index-check', 'eval']);
@@ -70,8 +91,12 @@ describe('pipeline', () => {
       assert.equal(typeof step.durationMs, 'number');
     }
     const byName = new Map(result.steps.map((s) => [s.name, s]));
-    assert.equal(byName.get('monitor').summary.checks, 7);
-    assert.equal(byName.get('monitor').summary.ok, 7);
+    const monitorSummary = byName.get('monitor').summary;
+    assert.equal(monitorSummary.checks, 7);
+    assert.equal(monitorSummary.fail, 0);
+    assert.ok(monitorSummary.ok >= 6);
+    assert.equal(monitorSummary.ok + monitorSummary.warn, 7);
+    assert.ok(['ok', 'warn'].includes(monitorSummary.status));
     assert.equal(byName.get('validate').summary.skills, 6);
     assert.equal(byName.get('validate').summary.files, 491);
     assert.equal(byName.get('validate').summary.errors, 0);
@@ -192,7 +217,7 @@ describe('pipeline', () => {
     });
     registerStep('test-fail', () => {
       order.push('fail');
-      return { ok: false, errors: ['boom at /etc and /secret and /home/a/My File.pdf with token=abc123'] };
+      return { ok: false, errors: ['boom at /etc and /secret and /home/a/My File.pdf and /tmp/public folder/file name with spaces.md with token=abc123'] };
     });
     registerStep('test-never', () => {
       neverRan = true;
@@ -214,11 +239,14 @@ describe('pipeline', () => {
       assert.equal(result.steps[1].status, 'error');
       assert.ok(result.steps[1].errors.length >= 1);
       const errorText = result.steps[1].errors.join('\n');
-      for (const raw of ['/etc', '/secret', 'My File.pdf', 'token=abc123']) assert.ok(!errorText.includes(raw), errorText);
+      assert.match(errorText, /^boom at <path>/);
+      assert.ok(errorText.includes('with token=[redacted]'), errorText);
+      const leakedRaw = ['/etc', '/secret', 'My File.pdf', '/tmp', 'public folder', 'folder/file', 'spaces.md', 'token=abc123'];
+      for (const raw of leakedRaw) assert.ok(!errorText.includes(raw), `${raw} leaked in ${errorText}`);
       const allTraceText = traceFiles(obsDir)
         .map((f) => readFileSync(join(obsDir, 'traces', f), 'utf8'))
         .join('\n');
-      for (const raw of ['/etc', '/secret', 'My File.pdf', 'token=abc123']) assert.ok(!allTraceText.includes(raw), `trace leaked ${raw}`);
+      for (const raw of leakedRaw) assert.ok(!allTraceText.includes(raw), `trace leaked ${raw}`);
       assert.equal(traceFiles(obsDir).length, 3, 'pipeline + pass + fail runs');
       assert.equal(existsSync(join(obsDir, 'traces', `${result.steps[0].runId}.jsonl`)), true);
       assert.equal(existsSync(join(obsDir, 'traces', `${result.steps[1].runId}.jsonl`)), true);
@@ -230,6 +258,31 @@ describe('pipeline', () => {
     assert.ok(!listSteps().includes('test-pass'));
     assert.throws(() => registerStep('bad name!', () => true), /invalid step name/);
     assert.throws(() => registerStep('valid-name', 'not-a-function'), /must be a function/);
+  });
+
+  test('pipeline monitor step reports stale freshness as warn without failing', async (t) => {
+    const fixture = staleRealLikeFixture(t);
+    const obsDir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-stale-pipe-'));
+    t.after(() => rmSync(obsDir, { recursive: true, force: true }));
+    const result = await runPipeline({
+      steps: ['monitor'],
+      root: fixture,
+      env: { ...process.env, BLOODLANG_OBSERVABILITY_DIR: obsDir },
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.status, 'ok');
+    assert.equal(result.steps.length, 1);
+    const step = result.steps[0];
+    assert.equal(step.name, 'monitor');
+    assert.equal(step.status, 'ok');
+    assert.equal(step.summary.status, 'warn');
+    assert.equal(step.summary.checks, 7);
+    assert.equal(step.summary.ok, 6);
+    assert.equal(step.summary.warn, 1);
+    assert.equal(step.summary.fail, 0);
+    const childSpans = readJsonl(join(obsDir, 'traces', `${step.runId}.jsonl`));
+    assert.ok(childSpans.some((s) => s.name === 'step.monitor' && s.status === 'ok'));
+    assert.equal(readJson(join(obsDir, 'metrics', `${step.runId}.json`)).status, 'ok');
   });
 
   test('extraSteps option allows isolated extensibility without global registration', async (t) => {

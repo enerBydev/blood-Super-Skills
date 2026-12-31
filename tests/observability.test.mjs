@@ -24,6 +24,7 @@ import {
   buildBaseline,
   checkBaseline,
   mergeBestBenchmarks,
+  BENCH_POLICY,
   BENCH_NAMES,
   BENCH_BASELINE_REL,
 } from '../tools/observability/bench.mjs';
@@ -303,19 +304,20 @@ describe('observability library', () => {
     assert.match(clean, /<path>/);
     assert.match(clean, /\[redacted\]/);
 
-    for (const [input, secretPart] of [
-      ['failed /etc with permission', '/etc'],
-      ['failed /secret', '/secret'],
-      ['failed /home/a/My File.pdf: ENOENT', 'My File.pdf'],
-      ['failed ../../My File.txt', 'My File.txt'],
+    for (const [input, expected] of [
+      ['cannot read /home/alice/My Secret File.pdf and /etc', 'cannot read <path> and <path>'],
+      ['open /etc failed', 'open <path> failed'],
+      ['read /tmp/a/b.md: ENOENT', 'read <path>: ENOENT'],
+      ['failed /tmp/public folder/file name with spaces.md now', 'failed <path> now'],
+      ['failed /etc with permission', 'failed <path> with permission'],
+      ['failed ../../My File.txt', 'failed <path>'],
+      ['cannot open C:\\Users\\Alice\\My Secret File.pdf and /etc', 'cannot open <path> and <path>'],
+      ['unknown command: "/home/alice/My Secret File.pdf"', 'unknown command: "<path>"'],
     ]) {
-      const out = sanitizeText(input);
-      assert.ok(!out.includes(secretPart), `${input} => ${out}`);
-      assert.match(out, /<path>/);
+      assert.equal(sanitizeText(input), expected, input);
     }
-    const spacedError = sanitizeError(new Error('cannot open /home/a/My File.pdf or /etc or /secret'));
-    for (const raw of ['/home/a', 'My File.pdf', '/etc', '/secret']) assert.ok(!spacedError.includes(raw), spacedError);
-    assert.match(spacedError, /<path>/);
+    const spacedError = sanitizeError(new Error('cannot read /home/alice/My Secret File.pdf and /etc'));
+    assert.equal(spacedError, 'cannot read <path> and <path>');
 
     const attrs = sanitizeAttrs({
       query: 'raw attr query',
@@ -548,20 +550,23 @@ describe('bench', () => {
     assert.ok(!raw.includes(hostname()), 'baseline must not contain hostname');
     const baseline = JSON.parse(raw);
     assert.equal(baseline.schema, 1);
-    assert.equal(baseline.policy.p50Factor, 10);
-    assert.equal(baseline.policy.p95Factor, 10);
-    assert.equal(baseline.policy.p50SlackMs, 100);
-    assert.equal(baseline.policy.p95SlackMs, 200);
     assert.equal(baseline.policy.checkAttempts, 3);
-    assert.match(baseline.note, /10x reference/);
+    assert.deepEqual(baseline.policy.benchmarks, BENCH_POLICY);
+    assert.match(baseline.note, /budget = max\(reference \* factor, noise floor\)/);
+    assert.match(baseline.note, /8x reference/);
     assert.deepEqual(Object.keys(baseline.benchmarks), BENCH_NAMES);
     for (const name of BENCH_NAMES) {
       const entry = baseline.benchmarks[name];
-      assert.ok(entry.budgetP50Ms >= entry.referenceP50Ms * 5, `${name} p50 budget too small`);
-      assert.ok(entry.budgetP95Ms >= entry.referenceP95Ms * 5, `${name} p95 budget too small`);
-      assert.ok(entry.budgetP50Ms >= entry.referenceP50Ms + 100);
-      assert.ok(entry.budgetP95Ms >= entry.referenceP95Ms + 200);
+      const policy = BENCH_POLICY[name];
+      const expectedP50 = Math.max(entry.referenceP50Ms * policy.p50Factor, policy.minP50Ms);
+      const expectedP95 = Math.max(entry.referenceP95Ms * policy.p95Factor, policy.minP95Ms);
+      assert.ok(Math.abs(entry.budgetP50Ms - Math.ceil(expectedP50 * 10) / 10) <= 0.11, `${name} p50 budget mismatch`);
+      assert.ok(Math.abs(entry.budgetP95Ms - Math.ceil(expectedP95 * 10) / 10) <= 0.11, `${name} p95 budget mismatch`);
     }
+    assert.equal(baseline.benchmarks.route.budgetP50Ms, 2);
+    assert.equal(baseline.benchmarks.route.budgetP95Ms, 5);
+    assert.ok(baseline.benchmarks.search.budgetP50Ms <= 40, 'search p50 budget should be tighter than old 100ms floor');
+    assert.ok(baseline.benchmarks.search.budgetP95Ms <= 80, 'search p95 budget should be tighter than old 200ms floor');
   });
 
   test('checkBaseline and mergeBestBenchmarks are deterministic on synthetic samples', () => {
@@ -573,6 +578,42 @@ describe('bench', () => {
     };
     const baseline = buildBaseline(synthetic, { runs: 3, warmup: 1 });
     assert.equal(baseline.schema, 1);
+    assert.deepEqual(baseline.policy.benchmarks, BENCH_POLICY);
+
+    const tiny = {
+      search: { samples: 3, p50Ms: 2, p95Ms: 4 },
+      route: { samples: 3, p50Ms: 0.05, p95Ms: 0.06 },
+      index_load: { samples: 3, p50Ms: 20, p95Ms: 30 },
+      mcp_message: { samples: 3, p50Ms: 15, p95Ms: 25 },
+    };
+    const tinyBaseline = buildBaseline(tiny, { runs: 3, warmup: 1 });
+    assert.equal(tinyBaseline.benchmarks.search.budgetP50Ms, 16);
+    assert.equal(tinyBaseline.benchmarks.search.budgetP95Ms, 32);
+    assert.equal(tinyBaseline.benchmarks.route.budgetP50Ms, 2);
+    assert.equal(tinyBaseline.benchmarks.route.budgetP95Ms, 5);
+    assert.equal(tinyBaseline.benchmarks.index_load.budgetP50Ms, 160);
+    assert.equal(tinyBaseline.benchmarks.index_load.budgetP95Ms, 240);
+    assert.equal(tinyBaseline.benchmarks.mcp_message.budgetP50Ms, 120);
+    assert.equal(tinyBaseline.benchmarks.mcp_message.budgetP95Ms, 200);
+    const boundary = structuredClone(tiny);
+    boundary.index_load.p50Ms = tinyBaseline.benchmarks.index_load.budgetP50Ms;
+    boundary.search.p95Ms = tinyBaseline.benchmarks.search.budgetP95Ms;
+    boundary.route.p50Ms = tinyBaseline.benchmarks.route.budgetP50Ms;
+    boundary.mcp_message.p95Ms = tinyBaseline.benchmarks.mcp_message.budgetP95Ms;
+    assert.equal(checkBaseline(boundary, tinyBaseline).ok, true, 'exact budgets are allowed');
+    const regressions = structuredClone(tiny);
+    regressions.search.p50Ms = tiny.search.p50Ms * 20;
+    regressions.route.p50Ms = tiny.route.p50Ms * 50;
+    const regressionCheck = checkBaseline(regressions, tinyBaseline);
+    assert.equal(regressionCheck.ok, false);
+    assert.ok(regressionCheck.failures.some((f) => f.startsWith('search:')));
+    assert.ok(regressionCheck.failures.some((f) => f.startsWith('route:')));
+    const indexBoundary = structuredClone(tiny);
+    indexBoundary.index_load.p50Ms = tiny.index_load.p50Ms * 8;
+    assert.equal(checkBaseline(indexBoundary, tinyBaseline).ok, true);
+    indexBoundary.index_load.p50Ms = tinyBaseline.benchmarks.index_load.budgetP50Ms + 0.1;
+    assert.equal(checkBaseline(indexBoundary, tinyBaseline).ok, false);
+
     const ok = checkBaseline(synthetic, baseline, { root, baselinePath: join(root, BENCH_BASELINE_REL) });
     assert.equal(ok.ok, true, JSON.stringify(ok));
     assert.deepEqual(ok.failures, []);
@@ -603,7 +644,7 @@ describe('bench', () => {
     assert.equal(merged.index_load.p95Ms, 30);
   });
 
-  test('live --check tolerates machine timing with retries and generous budgets', async () => {
+  test('live --check tolerates machine timing with batched floors and retries', async () => {
     const result = await runBench({ root, runs: 3, warmup: 1, check: true });
     assert.equal(result.ok, true, JSON.stringify(result.baseline));
     assert.equal(result.baseline.ok, true);
@@ -792,8 +833,20 @@ describe('trace CLI', () => {
     const second = runCli([pathArg], env);
     assert.equal(second.status, 2);
     assert.ok(!second.stderr.includes(pathArg), 'unknown-command stderr must not echo a raw path');
+    const spacedPath = '/home/alice/My Secret File.pdf';
+    const third = runCli([spacedPath], env);
+    assert.equal(third.status, 2);
+    for (const leaked of ['/home/alice', 'My Secret', 'File.pdf']) assert.ok(!third.stderr.includes(leaked), `spaced path stderr leaked ${leaked}: ${third.stderr}`);
+    assert.match(third.stderr, /<path>/);
+    const quoted = runCli([`"${spacedPath}"`], env);
+    assert.equal(quoted.status, 2);
+    for (const leaked of ['/home/alice', 'My Secret', 'File.pdf']) assert.ok(!quoted.stderr.includes(leaked), `quoted path stderr leaked ${leaked}: ${quoted.stderr}`);
+    assert.match(quoted.stderr, /<path>/);
 
     const raw = allTraceText(dir);
+    assert.ok(!raw.includes(spacedPath));
+    assert.ok(!raw.includes('My Secret'));
+    assert.ok(!raw.includes('File.pdf'));
     assert.ok(!raw.includes(secretArg));
     assert.ok(!raw.includes(pathArg));
     assert.ok(!raw.includes('/home/alice'));
@@ -818,6 +871,9 @@ describe('trace CLI', () => {
     assert.equal(list.status, 0, list.stderr);
     assert.ok(!list.stdout.includes(secretArg));
     assert.ok(!list.stdout.includes(pathArg));
+    assert.ok(!list.stdout.includes(spacedPath));
+    assert.ok(!list.stdout.includes('My Secret'));
+    assert.ok(!list.stdout.includes('File.pdf'));
     const runs = JSON.parse(list.stdout);
     assert.ok(runs.length >= 2);
     for (const run of runs) assert.equal(run.name, 'cli.unknown');
@@ -1058,7 +1114,7 @@ describe('MCP instrumentation', () => {
     assert.ok(byName.has('tool.bloodlang_search'));
     assert.ok(byName.has('tool.bloodlang_guide'));
     assert.ok(byName.has('tool.bloodlang_read'));
-    assert.ok(byName.has('tool.nope'));
+    assert.ok(byName.has('tool.unknown'));
     const routeSpan = byName.get('tool.bloodlang_route');
     assert.equal(routeSpan.status, 'ok');
     assert.equal(typeof routeSpan.durationMs, 'number');
@@ -1075,8 +1131,9 @@ describe('MCP instrumentation', () => {
       assert.equal(typeof s.error, 'string');
       assert.match(s.attrs.args.path, /^\[redacted /);
     }
-    const unknownSpan = byName.get('tool.nope');
+    const unknownSpan = byName.get('tool.unknown');
     assert.equal(unknownSpan.status, 'error');
+    assert.equal(unknownSpan.attrs.tool, 'unknown');
     assert.equal(unknownSpan.attrs.args.query, undefined);
     assert.equal(unknownSpan.attrs.args.__redactedKeys, 1);
     assert.ok(!JSON.stringify(unknownSpan.attrs.args).includes('hidden'));
@@ -1177,14 +1234,64 @@ describe('MCP instrumentation', () => {
     const defaultScopeSpan = searchSpans.find((s) => s.status === 'ok' && s.attrs.args.limit === undefined);
     assert.ok(defaultScopeSpan);
     assert.equal(defaultScopeSpan.attrs.args.scope, undefined);
-    const unknownSpan = spans.find((s) => s.name === 'tool.nope');
+    const unknownSpan = spans.find((s) => s.name === 'tool.unknown');
     assert.ok(unknownSpan);
     assert.equal(unknownSpan.status, 'error');
+    assert.equal(unknownSpan.attrs.tool, 'unknown');
     assert.deepEqual(unknownSpan.attrs.args, { __redactedKeys: 5 });
 
     const raw = allTraceText(obsDir);
     for (const secret of ['not-a-scope', 'raw-name-value', 'raw-command-value', 'ghp_abcdefghijklmnop', 'raw-nested-value', 'raw-query-value', 'raw-name-two', 'raw-command-two', 'raw-nested-two']) {
       assert.ok(!raw.includes(secret), `trace leaked: ${secret}`);
+    }
+  });
+
+  test('unknown nonstandard MCP tool names map to fixed tool.unknown with no raw leak', (t) => {
+    const obsDir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-mcp-unknown-'));
+    t.after(() => rmSync(obsDir, { recursive: true, force: true }));
+    const env = { ...process.env, BLOODLANG_OBSERVABILITY_DIR: obsDir };
+    const names = ['ghp_toolname_abcdefghijklmnop', 'tool-with-mysecret'];
+    const messages = [
+      { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: names[0], arguments: { query: 'arg-secret-one' } } },
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: names[1], arguments: { task: 'arg-secret-two', name: 'arg-secret-three' } } },
+      { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'bloodlang_status', arguments: {} } },
+    ];
+    const input = messages.map((m) => JSON.stringify(m)).join('\n') + '\n';
+    const child = spawnSync(process.execPath, [join(root, 'mcp', 'server.mjs')], {
+      cwd: root, env, input, encoding: 'utf8', timeout: 60000,
+    });
+    assert.equal(child.status, 0, child.stderr);
+    assert.equal(child.stderr, '');
+    const lines = child.stdout.split('\n').filter(Boolean);
+    assert.equal(lines.length, 3);
+    const responses = lines.map((l) => JSON.parse(l));
+    assert.deepEqual(responses.map((r) => r.id), [1, 2, 3]);
+    assert.equal(responses[0].error.code, -32602);
+    assert.equal(responses[1].error.code, -32602);
+    assert.equal(responses[0].error.message, 'unknown tool');
+    assert.equal(responses[1].error.message, 'unknown tool');
+    assert.ok(responses[2].result);
+
+    const traceDir = join(obsDir, 'traces');
+    const files = readdirSync(traceDir).filter((n) => n.endsWith('.jsonl'));
+    assert.equal(files.length, 3);
+    const spans = files.flatMap((n) => readJsonl(join(traceDir, n)));
+    const unknownSpans = spans.filter((s) => s.name === 'tool.unknown');
+    assert.equal(unknownSpans.length, 2);
+    for (const span of unknownSpans) {
+      assert.equal(span.status, 'error');
+      assert.equal(span.attrs.tool, 'unknown');
+      assert.ok(Object.prototype.hasOwnProperty.call(span.attrs.args, '__redactedKeys'));
+    }
+    assert.ok(spans.some((s) => s.name === 'tool.bloodlang_status' && s.status === 'ok'));
+    const metricFiles = readdirSync(join(obsDir, 'metrics')).filter((n) => n.endsWith('.json'));
+    assert.equal(metricFiles.length, 3);
+    const metricNames = metricFiles.map((n) => readJson(join(obsDir, 'metrics', n)).name).sort();
+    assert.deepEqual(metricNames, ['tool.bloodlang_status', 'tool.unknown', 'tool.unknown']);
+
+    const raw = `${child.stdout}\n${child.stderr}\n${allTraceText(obsDir)}`;
+    for (const leaked of [...names, 'arg-secret-one', 'arg-secret-two', 'arg-secret-three']) {
+      assert.ok(!raw.includes(leaked), `leaked unknown tool data: ${leaked}`);
     }
   });
 });

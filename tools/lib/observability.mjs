@@ -66,19 +66,72 @@ export function hasSecretPattern(value) {
   return SECRET_TEST_RE.test(String(value));
 }
 
+const PATH_START_RE = /(?<![\w.-])(?:\b[A-Za-z]:\\[^\s:,;)"'\]]*|\/(?:[\w.@+-]+\/)*[\w.@+-]+|(?:\.{1,2}\/)+(?:[\w.@+-]+\/)*[\w.@+-]+|(?:[\w.@+-]+\/)+[\w.@+-]+)/g;
+const PATH_EXT_RE = /[A-Za-z0-9_@+-]+\.[A-Za-z][A-Za-z0-9]{0,9}$/;
+const PATH_TOKEN_CHAR_RE = /[A-Za-z0-9_.@+\/\\-]/;
+const PATH_TOKEN_START_RE = /[A-Za-z0-9_@+-]/;
+
+function extendPathTokens(s, baseEnd) {
+  const tokens = [];
+  let pos = baseEnd;
+  while (s[pos] === ' ') {
+    const start = pos + 1;
+    if (!PATH_TOKEN_START_RE.test(s[start] ?? '')) break;
+    let end = start;
+    while (end < s.length && PATH_TOKEN_CHAR_RE.test(s[end])) end += 1;
+    if (end === start) break;
+    const word = s.slice(start, end);
+    tokens.push({
+      start,
+      end,
+      word,
+      hasExt: PATH_EXT_RE.test(word),
+      hasSlash: word.includes('/') || word.includes('\\'),
+    });
+    if (tokens.length >= 12) break;
+    pos = end;
+    if (s[pos] !== ' ') break;
+  }
+  if (!tokens.length) return baseEnd;
+  // Consume through the first extension-bearing token so multi-word filenames
+  // (/home/alice/My Secret File.pdf, /tmp/public folder/file name with spaces.md)
+  // are fully scrubbed while trailing prose ("and", "failed") is preserved.
+  const extIdx = tokens.findIndex((t) => t.hasExt);
+  if (extIdx >= 0) return tokens[extIdx].end;
+  // Otherwise only consume a leading slash-bearing continuation (folder/file),
+  // never plain prose after a bare /etc or /secret.
+  let slashIdx = -1;
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].hasSlash) slashIdx = i;
+    else break;
+  }
+  if (slashIdx >= 0) return tokens[slashIdx].end;
+  return baseEnd;
+}
+
+function scrubPaths(s) {
+  PATH_START_RE.lastIndex = 0;
+  let out = '';
+  let last = 0;
+  let match;
+  while ((match = PATH_START_RE.exec(s)) !== null) {
+    const start = match.index;
+    const baseEnd = start + match[0].length;
+    const extendedEnd = extendPathTokens(s, baseEnd);
+    out += s.slice(last, start) + '<path>';
+    last = extendedEnd;
+    PATH_START_RE.lastIndex = extendedEnd;
+  }
+  if (last === 0) return s;
+  return out + s.slice(last);
+}
+
 /** Remove secrets and path-like strings from free-form text (errors, details). */
 export function sanitizeText(value, { maxLength = 300 } = {}) {
   let s = value instanceof Error ? (value.message || value.name || 'Error') : String(value ?? '');
   s = s.replace(/\s+/g, ' ').trim();
   for (const [re, replacement] of SECRET_VALUE_PATTERNS) s = s.replace(re, replacement);
-  // Windows drive paths (including spaces inside segments).
-  s = s.replace(/\b[A-Za-z]:\\[^:\r\n;,"'\])]*/g, '<path>');
-  // Relative traversal paths such as ../../etc/passwd or ../../My File.pdf.
-  s = s.replace(/(?<![\w.-])(?:\.{1,2}\/)+(?:[\w.@+-]+(?:\/[\w.@+-]+)*)(?: (?:[\w.@+-]*\/[\w.@+-]+|[\w.@+-]*\.[A-Za-z0-9]{1,8}))*/g, '<path>');
-  // Absolute POSIX paths including single-segment (/etc, /secret) and paths with spaces.
-  s = s.replace(/(?<![\w.-])\/(?:[\w.@+-]+\/)*[\w.@+-]+(?: (?:[\w.@+-]*\/[\w.@+-]+|[\w.@+-]*\.[A-Za-z0-9]{1,8}))*/g, '<path>');
-  // Relative multi-segment paths such as knowledge/upstream/foo.md or docs/My File.pdf.
-  s = s.replace(/(?<![\w.-])(?:[\w.@+-]+\/)+[\w.@+-]+(?: (?:[\w.@+-]*\/[\w.@+-]+|[\w.@+-]*\.[A-Za-z0-9]{1,8}))*/g, '<path>');
+  s = scrubPaths(s);
   if (s.length > maxLength) s = `${s.slice(0, Math.max(0, maxLength - 1))}…`;
   return s;
 }

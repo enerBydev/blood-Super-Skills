@@ -5,7 +5,7 @@ import { join, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { P, readJson } from '../tools/lib.mjs';
 import { loadIndex, search, SCOPE_NAMES } from './search.mjs';
-import { createObservability, redactArgs, sanitizeErrorWithSecrets, hasSecretPattern } from '../tools/lib/observability.mjs';
+import { createObservability, redactArgs, sanitizeErrorWithSecrets } from '../tools/lib/observability.mjs';
 
 const PACKAGE = readJson(join(P.root, 'package.json'));
 export const SERVER_INFO = { name: 'bloodlang', version: PACKAGE.version };
@@ -106,10 +106,10 @@ function status() {
   };
 }
 
+const KNOWN_TOOL_NAMES = new Set(TOOLS.map((t) => t.name));
+
 function safeToolName(name) {
-  if (typeof name !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(name)) return 'unknown';
-  if (hasSecretPattern(name)) return 'unknown';
-  return name;
+  return typeof name === 'string' && KNOWN_TOOL_NAMES.has(name) ? name : 'unknown';
 }
 
 function collectStringValues(value, out = [], depth = 0, seen = new WeakSet()) {
@@ -161,7 +161,7 @@ async function dispatchTool(name, a) {
     case 'bloodlang_status':
       return { content: [{ type: 'text', text: JSON.stringify(status(), null, 2) }] };
     default:
-      throw new RpcError(INVALID_PARAMS, `unknown tool: ${name}`);
+      throw new RpcError(INVALID_PARAMS, 'unknown tool');
   }
 }
 

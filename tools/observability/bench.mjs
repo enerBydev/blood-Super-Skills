@@ -12,10 +12,12 @@ export const BENCH_BASELINE_REL = 'shared/bench-baseline.json';
 export const DEFAULT_BENCH_OPTIONS = { runs: 5, warmup: 2 };
 export const DEFAULT_CHECK_ATTEMPTS = 3;
 export const BENCH_NAMES = ['search', 'route', 'index_load', 'mcp_message'];
-export const BUDGET_P50_FACTOR = 10;
-export const BUDGET_P95_FACTOR = 10;
-export const BUDGET_P50_SLACK_MS = 100;
-export const BUDGET_P95_SLACK_MS = 200;
+export const BENCH_POLICY = {
+  search: { batch: 10, p50Factor: 8, p95Factor: 8, minP50Ms: 15, minP95Ms: 30 },
+  route: { batch: 50, p50Factor: 8, p95Factor: 8, minP50Ms: 2, minP95Ms: 5 },
+  index_load: { batch: 1, p50Factor: 8, p95Factor: 8, minP50Ms: 0, minP95Ms: 0 },
+  mcp_message: { batch: 1, p50Factor: 8, p95Factor: 8, minP50Ms: 0, minP95Ms: 0 },
+};
 
 const round3 = (n) => Math.round(Number(n) * 1000) / 1000;
 const round1Up = (n) => Math.ceil(Number(n) * 10) / 10;
@@ -54,25 +56,23 @@ export function buildBaseline(benchmarks, workload = DEFAULT_BENCH_OPTIONS) {
   for (const name of BENCH_NAMES) {
     const stats = benchmarks[name];
     if (!stats) continue;
+    const policy = BENCH_POLICY[name];
     const p50 = Number(stats.p50Ms) || 0;
     const p95 = Number(stats.p95Ms) || 0;
     entries[name] = {
       referenceP50Ms: round3(p50),
       referenceP95Ms: round3(p95),
-      budgetP50Ms: round1Up(Math.max(p50 * BUDGET_P50_FACTOR, p50 + BUDGET_P50_SLACK_MS)),
-      budgetP95Ms: round1Up(Math.max(p95 * BUDGET_P95_FACTOR, p95 + BUDGET_P95_SLACK_MS)),
+      budgetP50Ms: round1Up(Math.max(p50 * policy.p50Factor, policy.minP50Ms)),
+      budgetP95Ms: round1Up(Math.max(p95 * policy.p95Factor, policy.minP95Ms)),
     };
   }
   return {
     schema: BENCH_SCHEMA,
     policy: {
-      p50Factor: BUDGET_P50_FACTOR,
-      p95Factor: BUDGET_P95_FACTOR,
-      p50SlackMs: BUDGET_P50_SLACK_MS,
-      p95SlackMs: BUDGET_P95_SLACK_MS,
       checkAttempts: DEFAULT_CHECK_ATTEMPTS,
+      benchmarks: BENCH_POLICY,
     },
-    note: 'Anti-regression budgets for `bloodlang bench --check`: 10x reference timing plus minimum scheduler slack (+100ms p50, +200ms p95), with up to 3 attempts taking the best p95 per benchmark on CPU contention. Catches order-of-magnitude regressions; timings are machine-dependent; no timestamps or host data.',
+    note: 'Per-benchmark anti-regression budgets: budget = max(reference * factor, noise floor). index_load and mcp_message use 8x reference; fast microbenchmarks use 8x with load-noise floors (search 15ms p50 / 30ms p95, route 2ms p50 / 5ms p95) and batched measurements (search x10, route x50) to average scheduler preemption. --check retries up to 3 attempts taking the best p95 per benchmark. Catches >8x regressions for index_load/mcp_message and 50x-class route / 20x-class search regressions above their floors; no timestamps or host data.',
     workload: { runs: workload.runs, warmup: workload.warmup },
     benchmarks: entries,
   };
@@ -155,13 +155,17 @@ function readBaselineFile(path) {
 async function measureOnce(spec, names, runValue, warmupValue) {
   const benchmarks = {};
   for (const name of names) {
-    const fn = spec[name];
-    for (let i = 0; i < warmupValue; i++) await fn();
+    const def = spec[name];
+    const batch = Math.max(1, Number(def.batch) || 1);
+    const runBatch = async () => {
+      for (let j = 0; j < batch; j++) await def.fn();
+    };
+    for (let i = 0; i < warmupValue; i++) await runBatch();
     const samples = [];
     for (let i = 0; i < runValue; i++) {
       const start = performance.now();
-      await fn();
-      samples.push(performance.now() - start);
+      await runBatch();
+      samples.push((performance.now() - start) / batch);
     }
     benchmarks[name] = summarizeSamples(samples);
   }
@@ -190,10 +194,10 @@ export async function runBench({
   const mcpMessage = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'bloodlang_status', arguments: {} } };
 
   const benchmarksSpec = {
-    search: () => { search('ownership view clone to_owned', { scope: 'guide', limit: 8, index: loadedIndex }); },
-    route: () => { routeTask('make a film in bloodshot'); },
-    index_load: () => { loadIndex(idxPath); },
-    mcp_message: async () => { await handleMessage(mcpMessage, { trace: false }); },
+    search: { batch: BENCH_POLICY.search.batch, fn: () => { search('ownership view clone to_owned', { scope: 'guide', limit: 8, index: loadedIndex }); } },
+    route: { batch: BENCH_POLICY.route.batch, fn: () => { routeTask('make a film in bloodshot'); } },
+    index_load: { batch: 1, fn: () => { loadIndex(idxPath); } },
+    mcp_message: { batch: 1, fn: async () => { await handleMessage(mcpMessage, { trace: false }); } },
   };
 
   let benchmarks = await measureOnce(benchmarksSpec, BENCH_NAMES, runValue, warmupValue);
