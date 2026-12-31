@@ -2235,8 +2235,39 @@
       "CWE-295",
       "CWE-347"
     ],
-    "credits": [],
-    "credits_detailed": [],
+    "credits": [
+      {
+        "login": "omarirfa",
+        "type": "reporter"
+      }
+    ],
+    "credits_detailed": [
+      {
+        "user": {
+          "login": "omarirfa",
+          "id": 61637151,
+          "node_id": "MDQ6VXNlcjYxNjM3MTUx",
+          "avatar_url": "https://avatars.githubusercontent.com/u/61637151?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/omarirfa",
+          "html_url": "https://github.com/omarirfa",
+          "followers_url": "https://api.github.com/users/omarirfa/followers",
+          "following_url": "https://api.github.com/users/omarirfa/following{/other_user}",
+          "gists_url": "https://api.github.com/users/omarirfa/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/omarirfa/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/omarirfa/subscriptions",
+          "organizations_url": "https://api.github.com/users/omarirfa/orgs",
+          "repos_url": "https://api.github.com/users/omarirfa/repos",
+          "events_url": "https://api.github.com/users/omarirfa/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/omarirfa/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      }
+    ],
     "collaborating_users": null,
     "collaborating_teams": null,
     "private_fork": null,
@@ -2431,6 +2462,10 @@
       {
         "login": "l-mbert",
         "type": "reporter"
+      },
+      {
+        "login": "Allianaab2m",
+        "type": "reporter"
       }
     ],
     "credits_detailed": [
@@ -2452,6 +2487,31 @@
           "repos_url": "https://api.github.com/users/l-mbert/repos",
           "events_url": "https://api.github.com/users/l-mbert/events{/privacy}",
           "received_events_url": "https://api.github.com/users/l-mbert/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      },
+      {
+        "user": {
+          "login": "Allianaab2m",
+          "id": 56180684,
+          "node_id": "MDQ6VXNlcjU2MTgwNjg0",
+          "avatar_url": "https://avatars.githubusercontent.com/u/56180684?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/Allianaab2m",
+          "html_url": "https://github.com/Allianaab2m",
+          "followers_url": "https://api.github.com/users/Allianaab2m/followers",
+          "following_url": "https://api.github.com/users/Allianaab2m/following{/other_user}",
+          "gists_url": "https://api.github.com/users/Allianaab2m/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/Allianaab2m/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/Allianaab2m/subscriptions",
+          "organizations_url": "https://api.github.com/users/Allianaab2m/orgs",
+          "repos_url": "https://api.github.com/users/Allianaab2m/repos",
+          "events_url": "https://api.github.com/users/Allianaab2m/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/Allianaab2m/received_events",
           "type": "User",
           "user_view_type": "public",
           "site_admin": false
