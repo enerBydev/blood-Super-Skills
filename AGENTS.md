@@ -5,15 +5,17 @@ This repository is itself an Agent Skill pack. Follow these rules when changing 
 ## Quick commands
 
 ```sh
-node tools/cli.mjs status      # bundle state
-node tools/cli.mjs validate    # skills + lock + index freshness
-node tools/cli.mjs eval        # routing + golden QA
-npm test                       # full node:test suite
-node tools/cli.mjs sync        # re-ingest upstream (network; updates knowledge/)
-node tools/cli.mjs index       # rebuild knowledge/search-index.json
-npm run docs:audit             # docs federation audit (public + internal if initialized)
-npm run docs:audit:public      # public docs only
-npm run docs:audit:internal    # require both public and internal docs
+node tools/cli.mjs status       # bundle state
+node tools/cli.mjs validate     # skills + lock + index freshness
+node tools/cli.mjs eval         # routing + golden QA
+node tools/smoke-mcp.mjs        # real MCP stdio handshake
+npm test                        # full node:test suite (includes docs audit + governance)
+node tools/cli.mjs sync         # re-ingest upstream (network; updates knowledge/)
+node tools/cli.mjs index        # rebuild knowledge/search-index.json
+npm run docs:audit              # docs federation audit (public + internal if initialized)
+npm run docs:audit:public       # public docs only
+npm run docs:audit:internal     # require both public and internal docs
+git diff --check                # whitespace/conflict check
 ```
 
 ## Architecture rules
@@ -22,9 +24,22 @@ npm run docs:audit:internal    # require both public and internal docs
 - Every ingested blob must match its GitHub git-sha1; do not weaken that check.
 - The BM25 index must stay deterministic: no timestamps inside indexed sections; rebuild and commit `knowledge/search-index.json` after knowledge changes (`index --check` in CI).
 - Skills are thin routing/procedure layers; upstream truth stays in `knowledge/`. Avoid copying large upstream passages into `skills/` (drift). Link to bundle paths instead.
-- Zero runtime dependencies (Node >=20 stdlib only). Dev/test uses the built-in test runner.
-- Keep the MCP server stdout protocol-only; logs go to stderr.
-- Docs are federated as git submodules: product docs in `docs/public` (public) and program docs in `docs/internal` (private). See `docs/README.md` for classification, initialization and pin-by-commit updates. Docs changes are committed in the docs repository first, update that repo's `FILE-MANIFEST.md`, then pin the new commit in this repository; run `npm run docs:audit` after any docs change.
+- Zero runtime dependencies (Node >=20 stdlib only). Dev/test uses the built-in test runner. Do not add npm dependencies of any kind.
+- Keep the MCP server stdout protocol-only; logs go to stderr. The MCP server is local and read-only.
+- Docs are federated as git submodules: product docs in `docs/public` (public, HTTPS) and program docs in `docs/internal` (private, SSH). See `docs/README.md` for classification, initialization and pin-by-commit updates. Docs changes are committed in the docs repository first, update that repo's `FILE-MANIFEST.md`, then pin the new commit in this repository; run `npm run docs:audit` after any docs change. Relative links must stay within the same docs repository.
+- Keep version carriers consistent: `VERSION`, `package.json#version`, `.claude-plugin/plugin.json#version`, `knowledge/manifest.json#bundleVersion`. Current version is `0.1.0`; release target `v0.2.0` must not be bumped before the release issue (ISS-010).
+- Preserve critical warnings in user-facing docs, skills and adapters: Blood is pre-alpha, crypto/TLS unaudited, ownership checker gaps, no external PRs/issues to `anomalyco/blood`.
+
+## Governance and workflow
+
+- Required governance files: `CONTRIBUTING.md`, `SECURITY.md`, `SUPPORT.md`, `CODEOWNERS`, `CHANGELOG.md`, `.github/ISSUE_TEMPLATE/issue.md`, `.github/pull_request_template.md`, `.editorconfig`, `.gitattributes`, plus the federated docs. `tests/governance.test.mjs` verifies templates, version/status consistency, ADR index, links, placeholders and secret-like values in public docs.
+- Branch model: `issue/*` from `develop` → squash PR to `develop`; `staging` is a temporary release-candidate branch created on demand from `develop`; `main` only receives `develop`, `staging` or `hotfix/*`, then back-merges `main → develop`. Issue work happens in one worktree per issue with a matching branch in each docs repo.
+- Roles: dev and eval work in separate contexts/worktrees; dev commits and self-tests but never pushes, merges, opens PRs or changes settings. Eval is adversarial and independent; the orchestrator owns docs merges, gitlink pins, PRs and promotion. Handoffs must include real commits, commands, actual output, limitations and notes.
+- Commits: Conventional Commits (`feat`, `fix`, `docs`, `test`, `chore`, `ci`, `refactor`, `security`), referencing the issue when applicable.
+- `CHANGELOG.md` follows Keep a Changelog with `[Unreleased]`; add the version section only at release.
+- Public docs must not reference internal program paths or contain secrets. Internal docs live only in `docs/internal`.
+- Do not open PRs or issues upstream against `anomalyco/blood`.
+- Planned capabilities (coverage, benchmark, trace/report/pipeline, verify, scan, root file manifest, strict read allowlist, release workflows) are documented honestly as planned; do not claim they exist before their issue lands.
 
 ## Adding a source
 
@@ -36,4 +51,4 @@ npm run docs:audit:internal    # require both public and internal docs
 
 ## Releasing the skill
 
-Bump `VERSION` + `package.json` + `.claude-plugin/plugin.json`, update `CHANGELOG.md`, then follow `docs/public/guides/PUBLISHING.md` (initialize the public docs submodule with `git submodule update --init docs/public` first).
+Bump `VERSION` + `package.json` + `.claude-plugin/plugin.json` + `knowledge/manifest.json` together, update `CHANGELOG.md`, then follow `docs/public/guides/PUBLISHING.md` and `docs/public/RELEASE.md` (initialize the public docs submodule with `git submodule update --init docs/public` first). Current version is `0.1.0`; release target is `v0.2.0`.

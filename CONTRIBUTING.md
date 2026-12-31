@@ -1,0 +1,89 @@
+# Contributing — Blood Super Skills
+
+Gracias por contribuir. Este repositorio mantiene un pack de Agent Skills, un
+bundle de conocimiento verificado y un CLI/MCP cero-dependencias para Blood.
+Lee primero [README.md](README.md), [SECURITY.md](SECURITY.md) y
+[docs/README.md](docs/README.md).
+
+## Avisos obligatorios
+
+- **Blood es pre-alpha** y rompe compatibilidad antes de 1.0.
+- **Criptografía/TLS de Blood no está auditada**; no eleves garantías de seguridad.
+- **El ownership checker tiene huecos conocidos**; no afirmes corrección total de ownership.
+- **No abras PRs, issues ni contacto upstream en `anomalyco/blood`**; documenta los hallazgos en este repositorio.
+
+## Reglas de arquitectura
+
+- Sin dependencias npm (runtime, build o test): solo Node.js ≥20 stdlib y `node:test`.
+- `shared/sources.json` es el único registro de fuentes; `knowledge/upstream/` es generado y no se edita a mano.
+- Cada blob ingerido debe verificar su GitHub git blob SHA-1; no debilites esa comprobación.
+- El índice BM25 es determinista: sin timestamps en secciones; reconstruye y commitea `knowledge/search-index.json` tras cambios de conocimiento (`node tools/cli.mjs index --check`).
+- Las skills son capas finas de routing/procedimiento; el contenido canónico vive en `knowledge/`.
+- El servidor MCP es local y de solo lectura; stdout solo lleva JSON-RPC y los logs van a stderr.
+- La documentación está federada en submódulos: `docs/public` (público, HTTPS) y `docs/internal` (privado, SSH). Los cambios de docs se commitean primero en su repo de docs, actualizan su `FILE-MANIFEST.md` y luego se pinea el commit en este repo. Ver [docs/README.md](docs/README.md); la decisión está en `docs/public/adr/ADR-0005-docs-federation-submodules.md`.
+- Conserva las advertencias críticas en docs, skills y adapters.
+
+## Modelo de ramas y flujo
+
+- Ramas `issue/*` desde `develop`; PR a `develop` con squash merge.
+- `staging` es una rama temporal a demanda desde `develop` para release candidates; nunca recibe features.
+- `main` solo recibe PRs de `develop`, `staging` o `hotfix/*`; tras un release se hace back-merge `main → develop`.
+- Los PRs de docs van contra `main` de su repo de docs y se mergean antes de actualizar el gitlink en este repo.
+- Los agentes trabajan en un worktree por issue y en contexto separado de la evaluación; dev no hace push, merge, PR ni cambios de settings. Ver `docs/public/adr/ADR-0007-dev-eval-loop-worktree.md` y las reglas de operación.
+- Commits con Conventional Commits (`feat`, `fix`, `docs`, `test`, `chore`, `ci`, `refactor`, `security`), referenciando el Issue cuando aplique.
+- Un PR debe usar la plantilla [.github/pull_request_template.md](.github/pull_request_template.md), enlazar su issue (`Closes #N`/`Refs #N`) y pasar los checks.
+
+## Flujo de trabajo
+
+1. Abre o toma un issue con la plantilla [.github/ISSUE_TEMPLATE/issue.md](.github/ISSUE_TEMPLATE/issue.md) (Contexto, Alcance, Entregables, Aceptación, Evidencia).
+2. Crea un worktree y rama `issue-<n>-<slug>` desde `origin/develop`:
+   ```bash
+   git worktree add ../blood-Super-Skills-worktrees/issue-<n>-<slug> -b issue-<n>-<slug> origin/develop
+   cd ../blood-Super-Skills-worktrees/issue-<n>-<slug>
+   git submodule update --init --recursive   # o solo docs/public si no tienes SSH a docs/internal
+   ```
+3. Si tocas docs, crea la rama homónima en cada submódulo desde `main` y commitea allí primero.
+4. Implementa cambios quirúrgicos solo del alcance del issue; no toques archivos de otros issues.
+5. Ejecuta los checks locales y deja las ramas limpias; entrega handoff con comandos y salidas reales.
+6. El orquestador mergea docs (si aplica), actualiza gitlinks y mergea el PR del issue a `develop`.
+
+## Comandos de verificación
+
+```bash
+node --test tests/*.test.mjs          # suite completa (zero-dep)
+node tools/cli.mjs validate           # bundle, skills, routing, guías, índice
+node tools/cli.mjs eval               # 24 routing + 20 golden QA
+node tools/cli.mjs index --check      # frescura determinista del índice
+node tools/smoke-mcp.mjs              # smoke MCP stdio real
+node scripts/audit-docs.mjs --require-internal --json   # docs públicos + internos (si inicializados)
+npm run docs:audit:public             # docs públicos solamente (CI sin acceso privado)
+git diff --check
+```
+
+Estado actual (0.1.0): los comandos de cobertura, benchmark, `verify`, `scan`,
+`audit:files`, monitor y release aún no existen; su llegada está planificada en
+el programa interno y se documenta con honestidad en `docs/public`. No inventes
+umbrales ni salidas.
+
+## Documentación y changelog
+
+- Docs públicas (producto): `docs/public/` — requisitos, arquitectura, API, pruebas, observabilidad, harnesses, procedencia, release, guías, referencia, ADRs y `FILE-MANIFEST.md`.
+- Docs internas (programa): `docs/internal/` — programa, roadmap, catálogo de issues, plan de archivos, gates, riesgos, operaciones, decisiones y evaluación.
+- Actualiza `FILE-MANIFEST.md` del repo de docs correspondiente al añadir/renombrar archivos; el auditor falla si falta cobertura, hay enlaces rotos, marcadores pendientes en prosa o URLs incorrectas.
+- No pongas secretos, credenciales ni detalles internos del programa en `docs/public`.
+- Mantén `CHANGELOG.md` en formato Keep a Changelog con `[Unreleased]`; la sección de versión se añade al liberar.
+- Mantén consistentes `VERSION`, `package.json#version`, `.claude-plugin/plugin.json#version` y `knowledge/manifest.json#bundleVersion`. La versión actual es `0.1.0`; el release objetivo `v0.2.0` no se bumpa hasta el cierre.
+
+## Añadir una fuente
+
+1. Añade la entrada en `shared/sources.json` (`ingest: true` para repos de docs; resto solo procedencia).
+2. Ejecuta `node tools/cli.mjs sync`.
+3. Si es un dominio nuevo, ajusta skill, `shared/routing.json` y `evals/routing.json`.
+4. Añade términos golden QA cuando la fuente responda preguntas recurrentes.
+5. Ejecuta `npm test && node tools/cli.mjs validate && node tools/cli.mjs eval`.
+
+## Licencia
+
+Al contribuir aceptas que tu contribución se publique bajo la licencia MIT del
+repositorio (ver `LICENSE`); el contenido upstream conserva su licencia y
+atribución (ver `knowledge/PROVENANCE.md`).

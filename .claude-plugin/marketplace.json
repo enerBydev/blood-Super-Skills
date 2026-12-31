@@ -9,7 +9,7 @@
     {
       "name": "blood-super-skills",
       "source": "./",
-      "description": "Router + 6 Blood skills with pinned knowledge bundle and MCP.",
+      "description": "Router + 5 domain skills (6 skills total) with pinned knowledge bundle and MCP.",
       "category": "development",
       "tags": [
         "blood",

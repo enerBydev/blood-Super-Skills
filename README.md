@@ -2,9 +2,9 @@
 
 **Conocimiento vivo y universal de [Blood](https://blood-lang.org) (`anomalyco/blood`) y todo su SuperStack para agentes de IA.**
 
-Router + 6 skills interconectadas, un bundle de conocimiento **versionado, verificado con SHA y 100% offline**, un CLI cero-dependencias y un servidor **MCP** (BM25) que cualquier agente puede usar: OpenCode, Claude Code, Codex CLI, Cursor, Cline, Windsurf, Gemini, Aider…
+Un router y 5 skills de dominio (6 skills en total), un bundle de conocimiento **versionado, verificado con SHA y 100% offline**, un CLI cero-dependencias y un servidor **MCP** (BM25) que cualquier agente puede usar: OpenCode, Claude Code, Codex CLI, Cursor, Cline, Windsurf, Gemini, Aider…
 
-> Blood es **pre-alpha** y rompe compatibilidad antes de 1.0. Esta skill fija una versión verificada (hoy **Blood `v0.0.28`**, snapshot del 2026-12-30) y se **auto-actualiza por CI** cuando upstream publica cambios, mediante PR revisable.
+> Blood es **pre-alpha** y rompe compatibilidad antes de 1.0. Esta skill fija una versión verificada (hoy **Blood `v0.0.28`**, snapshot del 2026-12-31) y se **auto-actualiza por CI** cuando upstream publica cambios, mediante PR revisable.
 
 ---
 
@@ -21,7 +21,7 @@ cd blood-Super-Skills
 ./install.sh --check              # Node, bundle, índice y validación
 ```
 
-El instalador crea **symlinks** a `skills/bloodlang*` (las actualizaciones del bundle se reflejan al instante), enlaza `bloodlang` en `~/.local/bin` y muestra la configuración MCP exacta con rutas absolutas. Desinstalación: `./install.sh --uninstall`.
+El instalador crea **symlinks** a `skills/bloodlang*` (las actualizaciones del bundle se reflejan al instante), enlaza `bloodlang` en `~/.local/bin` y muestra la configuración MCP exacta con rutas absolutas. Desinstalación: `./install.sh --uninstall` (solo elimina los symlinks gestionados por esta instalación; no borra archivos del usuario). Soporte por harness y verificación en `docs/public/HARNESSES.md`.
 
 ### Uso directo del CLI (sin instalar nada)
 
@@ -37,6 +37,7 @@ node tools/cli.mjs read knowledge/upstream/blood-core/skills/blood/SKILL.md
 
 ```bash
 node mcp/server.mjs        # JSON-RPC newline sobre stdio, sin dependencias
+node tools/smoke-mcp.mjs   # smoke real del handshake MCP
 ```
 
 Herramientas expuestas: `bloodlang_search`, `bloodlang_read`, `bloodlang_guide`,
@@ -80,7 +81,7 @@ knowledge/community/ (dossier del ecosistema + awesome lists)
 shared/source-lock.json (tree SHA, conteos, fecha) · knowledge/manifest.json
         │  mcp/build-index.mjs (BM25 por secciones, salida determinista)
         ▼
-knowledge/search-index.json  (471 docs · ~2.48k secciones · ~29k términos)
+knowledge/search-index.json  (480 docs · 2523 secciones · 30161 términos)
         │
         ├── CLI `bloodlang` (search/guide/read/route/status/validate/eval/sync)
         ├── MCP stdio `bloodlang_*`
@@ -94,8 +95,8 @@ knowledge/search-index.json  (471 docs · ~2.48k secciones · ~29k términos)
 
 ### Auto-actualización con GitHub Actions
 
-- [`.github/workflows/blood-sync.yml`](.github/workflows/blood-sync.yml): cron cada 6h (`23 */6 * * *`), `workflow_dispatch` y `repository_dispatch`; ejecuta `sync → test → validate → eval → index --check` y **abre un PR** con el bundle, lock e índice renovados (nunca push directo a `main`).
-- [`.github/workflows/ci.yml`](.github/workflows/ci.yml): tests, validación, evals y frescura del índice en cada push/PR.
+- [`.github/workflows/blood-sync.yml`](.github/workflows/blood-sync.yml): cron cada 6h (`23 */6 * * *`), `workflow_dispatch` y `repository_dispatch`; ejecuta `sync → test → validate → eval → index --check` y **abre un PR** con el bundle, lock e índice renovados (nunca push directo a `main`). En `0.1.0` el PR se abre contra la rama por defecto del repositorio; el flujo de sincronización hacia `develop`, el manejo de fallos y la rama temporal `staging` están planificados para el release objetivo `v0.2.0`.
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml): tests, validación, evals y frescura del índice en push/PR. La matriz Node 20/22/24 + macOS, la auditoría de docs en CI y las políticas de PR llegan con `v0.2.0`.
 - Al publicar el repo, habilita *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests* (o usa un PAT en `GH_TOKEN`).
 
 Actualización manual:
@@ -109,10 +110,11 @@ node tools/cli.mjs sync && npm test && node tools/cli.mjs validate
 ## 4. Verificación y calidad
 
 ```bash
-npm test                 # node:test: bundle, frontmatter, determinismo, BM25, MCP JSON-RPC
+npm test                 # node:test: bundle, frontmatter, determinismo, BM25, MCP JSON-RPC, docs audit, gobernanza
 node tools/cli.mjs eval  # 24 rutas + 20 golden-QA (44/44 en el snapshot actual)
 node tools/cli.mjs validate
 node tools/cli.mjs index --check
+node tools/smoke-mcp.mjs # handshake MCP stdio real
 npm run docs:audit       # federación docs: .gitmodules, manifiestos, enlaces y marcadores
 ```
 
@@ -120,11 +122,24 @@ El índice es **determinista**: reconstruirlo produce secciones idénticas; el t
 
 La documentación pública vive en el submódulo `docs/public` y la interna en el submódulo privado `docs/internal`; consulta [`docs/README.md`](docs/README.md) para inicialización, clasificación público/internal y actualización pin por commit.
 
-## 5. Contenido del bundle (snapshot 2026-12-30)
+### Gobernanza y documentación
 
-- **482 archivos / 4.1 MiB** verificados de 16 fuentes ingestadas; 39 fuentes registradas (incluidas solo como procedencia: AUR, Homebrew, Open VSX, Discord, Reddit, HN, podcasts, cursos…).
-- Core Blood: 303 archivos (286 Markdown + ejemplos `.blood` de la skill oficial), 10 releases, 28 advisories.
-- Satélites: Bloodshot (50), Switchblade (41), blood-benchmarks (44), awesome lists (13) y más.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — flujo de contribución, ramas `issue/* → develop → staging (temporal) → main`, commits, docs y verificación.
+- [`SECURITY.md`](SECURITY.md) — reporte privado de vulnerabilidades, alcance y advertencias críticas.
+- [`SUPPORT.md`](SUPPORT.md) — canales de soporte y qué información incluir.
+- [`CODEOWNERS`](CODEOWNERS) — propietarios por defecto y de gobernanza/CI/docs.
+- [`CHANGELOG.md`](CHANGELOG.md) — historial Keep a Changelog con `[Unreleased]`.
+- [`AGENTS.md`](AGENTS.md) — reglas para agentes que modifican el repositorio.
+- Documentación pública federada (`docs/public/`, submódulo HTTPS): requisitos, arquitectura, API, testing, observabilidad (5 pilares), harnesses, procedencia, release, guías, referencia y ADR-0001..ADR-0008, indexados en `docs/public/README.md`.
+- Documentación interna federada (`docs/internal/`, submódulo privado SSH): programa, roadmap, catálogo de Issues, plan de archivos, quality gates, registro de riesgos, operaciones y log de evaluación, indexados en `docs/internal/README.md`.
+
+---
+
+## 5. Contenido del bundle (snapshot 2026-12-31)
+
+- **491 archivos / 4,562,846 bytes (~4.35 MiB)** verificados de 16 fuentes ingestadas; 39 fuentes registradas (incluidas solo como procedencia: AUR, Homebrew, Open VSX, Discord, Reddit, HN, podcasts, cursos…).
+- Core Blood: 308 archivos (incluye guías, docs, skill oficial y ejemplos `.blood`); 10 releases y 28 advisories capturados en `knowledge/_meta/`; **17 guías oficiales** registradas (incluidas `http`, `resilience` y `telemetry`).
+- Satélites: Bloodshot (52), Switchblade (44), blood-benchmarks (43), awesome lists (13) y más.
 - Dossier humano completo del ecosistema (todas las fuentes, GHSA, proyectos, colisiones de nombre): [`knowledge/community/2026-12-30-ecosystem-sources-dossier.md`](knowledge/community/2026-12-30-ecosystem-sources-dossier.md).
 
 ## 6. Layout
@@ -135,18 +150,22 @@ blood-super-skill/
 ├── shared/            sources.json · source-lock.json · routing.json · guide-topics.json
 ├── knowledge/         upstream/ · community/ · _meta/ · manifest.json · PROVENANCE.md · search-index.json
 ├── mcp/               server.mjs · search.mjs · build-index.mjs
-├── tools/             cli.mjs · ingest.mjs · lib.mjs
-├── tests/ evals/      node:test + routing/golden JSON
+├── tools/             cli.mjs · ingest.mjs · lib.mjs · register-mcp.mjs · smoke-mcp.mjs
+├── scripts/           audit-docs.mjs
+├── tests/             skill.test.mjs · docs-audit.test.mjs · governance.test.mjs
+├── evals/             routing.json · golden-qa.json
 ├── adapters/          AGENTS.md, Cursor .mdc, snippets MCP, comando /blood-sync
 ├── .claude-plugin/    plugin + marketplace; .mcp.json
-├── .github/workflows/ ci.yml · blood-sync.yml
+├── .github/           workflows/ (ci.yml · blood-sync.yml) · ISSUE_TEMPLATE/issue.md · pull_request_template.md
+├── CONTRIBUTING.md · SECURITY.md · SUPPORT.md · CODEOWNERS · CHANGELOG.md · AGENTS.md
+├── .editorconfig · .gitattributes · .gitmodules
 ├── install.sh
-└── docs/              README.md (federación) · public/ (submódulo: architecture, guides, reference, adr) · internal/ (submódulo privado: program, quality, operations, evidence, evaluation)
+└── docs/              README.md (federación) · public/ (submódulo: requisitos, arquitectura, API, testing, observabilidad, ADRs, guías) · internal/ (submódulo privado: programa, quality, operations, evidence, evaluation)
 ```
 
 ## 7. Avisos de seguridad
 
-Blood es pre-alpha; el checker de ownership tiene huecos conocidos y la criptografía/TLS no está auditada. Esta skill replica esos avisos y no eleva ninguna garantía. Los paquetes `knowledge/` son datos estáticos; el servidor MCP solo lee archivos dentro del bundle y rechaza *path traversal*.
+Blood es **pre-alpha**; el checker de ownership tiene huecos conocidos y la **criptografía/TLS no está auditada**. Esta skill replica esos avisos y no eleva ninguna garantía. **No se abren PRs ni issues externos en `anomalyco/blood`**. Los paquetes `knowledge/` son datos estáticos; el servidor MCP es local y de solo lectura, solo lee archivos dentro del bundle (jail con `realpath`; la allowlist estricta de lectura está planificada para `v0.2.0`) y rechaza *path traversal*.
 
 ## Licencia
 

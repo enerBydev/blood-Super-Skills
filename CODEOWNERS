@@ -1,0 +1,14 @@
+# Default owner for everything in this repository.
+* @enerBydev
+
+# Governance, CI and federation paths.
+/.github/ @enerBydev
+/docs/ @enerBydev
+
+# Public interfaces and release tooling.
+/tools/ @enerBydev
+/mcp/ @enerBydev
+/scripts/ @enerBydev
+/install.sh @enerBydev
+/package.json @enerBydev
+/VERSION @enerBydev
