@@ -22,6 +22,9 @@
     "validate": "node tools/cli.mjs validate",
     "test": "node --test tests/*.test.mjs",
     "eval": "node tools/cli.mjs eval",
+    "docs:audit": "node scripts/audit-docs.mjs",
+    "docs:audit:public": "node scripts/audit-docs.mjs --public-only",
+    "docs:audit:internal": "node scripts/audit-docs.mjs --require-internal",
     "mcp": "node mcp/server.mjs",
     "status": "node tools/cli.mjs status"
   },

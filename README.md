@@ -113,9 +113,12 @@ npm test                 # node:test: bundle, frontmatter, determinismo, BM25, M
 node tools/cli.mjs eval  # 24 rutas + 20 golden-QA (44/44 en el snapshot actual)
 node tools/cli.mjs validate
 node tools/cli.mjs index --check
+npm run docs:audit       # federación docs: .gitmodules, manifiestos, enlaces y marcadores
 ```
 
 El índice es **determinista**: reconstruirlo produce secciones idénticas; el test de determinismo lo comprueba.
+
+La documentación pública vive en el submódulo `docs/public` y la interna en el submódulo privado `docs/internal`; consulta [`docs/README.md`](docs/README.md) para inicialización, clasificación público/internal y actualización pin por commit.
 
 ## 5. Contenido del bundle (snapshot 2026-12-30)
 
@@ -138,7 +141,7 @@ blood-super-skill/
 ├── .claude-plugin/    plugin + marketplace; .mcp.json
 ├── .github/workflows/ ci.yml · blood-sync.yml
 ├── install.sh
-└── docs/public/       ARCHITECTURE · VERSIONING · OFFLINE-INSTALL · PUBLISHING
+└── docs/              README.md (federación) · public/ (submódulo: architecture, guides, reference, adr) · internal/ (submódulo privado: program, quality, operations, evidence, evaluation)
 ```
 
 ## 7. Avisos de seguridad

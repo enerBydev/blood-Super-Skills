@@ -11,6 +11,9 @@ node tools/cli.mjs eval        # routing + golden QA
 npm test                       # full node:test suite
 node tools/cli.mjs sync        # re-ingest upstream (network; updates knowledge/)
 node tools/cli.mjs index       # rebuild knowledge/search-index.json
+npm run docs:audit             # docs federation audit (public + internal if initialized)
+npm run docs:audit:public      # public docs only
+npm run docs:audit:internal    # require both public and internal docs
 ```
 
 ## Architecture rules
@@ -21,6 +24,7 @@ node tools/cli.mjs index       # rebuild knowledge/search-index.json
 - Skills are thin routing/procedure layers; upstream truth stays in `knowledge/`. Avoid copying large upstream passages into `skills/` (drift). Link to bundle paths instead.
 - Zero runtime dependencies (Node >=20 stdlib only). Dev/test uses the built-in test runner.
 - Keep the MCP server stdout protocol-only; logs go to stderr.
+- Docs are federated as git submodules: product docs in `docs/public` (public) and program docs in `docs/internal` (private). See `docs/README.md` for classification, initialization and pin-by-commit updates. Docs changes are committed in the docs repository first, update that repo's `FILE-MANIFEST.md`, then pin the new commit in this repository; run `npm run docs:audit` after any docs change.
 
 ## Adding a source
 
@@ -32,4 +36,4 @@ node tools/cli.mjs index       # rebuild knowledge/search-index.json
 
 ## Releasing the skill
 
-Bump `VERSION` + `package.json` + `.claude-plugin/plugin.json`, update `CHANGELOG.md`, then follow `docs/public/PUBLISHING.md`.
+Bump `VERSION` + `package.json` + `.claude-plugin/plugin.json`, update `CHANGELOG.md`, then follow `docs/public/guides/PUBLISHING.md` (initialize the public docs submodule with `git submodule update --init docs/public` first).
