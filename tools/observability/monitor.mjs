@@ -134,17 +134,20 @@ function checkRouting(root, skillNames) {
   if (!routing || typeof routing !== 'object' || Array.isArray(routing)) {
     return makeCheck('routing', ['routing is not an object'], '');
   }
-  if (typeof routing.default !== 'string' || !routing.default) problems.push('missing routing default');
+  if (typeof routing.default !== 'string' || !routing.default.trim()) problems.push('missing routing default');
   else if (!skillNames.has(routing.default)) problems.push(`routing default skill missing: ${routing.default}`);
   if (!Array.isArray(routing.rules) || routing.rules.length === 0) problems.push('routing rules missing');
   else {
-    for (const r of routing.rules) {
-      if (!r || typeof r.skill !== 'string') { problems.push('routing rule missing skill'); continue; }
+    for (let i = 0; i < routing.rules.length; i++) {
+      const r = routing.rules[i];
+      if (!r || typeof r !== 'object' || Array.isArray(r)) { problems.push(`routing rule ${i}: not an object`); continue; }
+      if (typeof r.skill !== 'string' || !r.skill.trim()) { problems.push(`routing rule ${i}: missing skill`); continue; }
       if (!skillNames.has(r.skill)) problems.push(`route target missing: ${r.skill}`);
       if (!Array.isArray(r.keywords) || r.keywords.length === 0) problems.push(`route rule ${r.skill}: keywords missing`);
+      else if (!r.keywords.every((k) => typeof k === 'string' && k.trim().length > 0)) problems.push(`route rule ${r.skill}: keywords must be non-empty strings`);
     }
   }
-  return makeCheck('routing', problems, `default=${routing.default} rules=${Array.isArray(routing.rules) ? routing.rules.length : 0}`);
+  return makeCheck('routing', problems, `default=${typeof routing.default === 'string' && routing.default ? routing.default : '?'} rules=${Array.isArray(routing.rules) ? routing.rules.length : 0}`);
 }
 
 function checkGuides(root) {
@@ -156,8 +159,10 @@ function checkGuides(root) {
     return makeCheck('guides', ['guide topics missing'], '');
   }
   for (const entry of topics) {
-    const id = Array.isArray(entry) ? entry[0] : null;
-    if (typeof id !== 'string' || !id) { problems.push('guide topic missing id'); continue; }
+    if (!Array.isArray(entry) || entry.length < 2) { problems.push('guide topic entry must be [id, title]'); continue; }
+    const [id, title] = entry;
+    if (typeof id !== 'string' || !id.trim()) { problems.push('guide topic missing id'); continue; }
+    if (typeof title !== 'string' || !title.trim()) problems.push(`guide topic ${id}: missing title`);
     const file = join(root, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide', `${id}.md`);
     if (!existsSync(file)) problems.push(`guide card missing: ${id}`);
   }

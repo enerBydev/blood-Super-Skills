@@ -98,7 +98,9 @@ export function runReport({
   let provenanceDocument = false;
   try { provenanceDocument = existsSync(proxyFile) && statSync(proxyFile).isFile() && statSync(proxyFile).size > 0; } catch { provenanceDocument = false; }
 
-  const monitor = runMonitor({ root: rootAbs, maxAgeDays, failOnStale: true, now });
+  // Staleness is a monitor warning (consistent with `bloodlang monitor`); report status becomes
+  // `warn` (exit 0). Hard monitor failures or eval failures produce status `fail` (exit 1).
+  const monitor = runMonitor({ root: rootAbs, maxAgeDays, now });
 
   let evalResult;
   try {

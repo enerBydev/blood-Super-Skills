@@ -8,7 +8,7 @@ import { loadIndex, search, SCOPE_NAMES } from '../mcp/search.mjs';
 import { buildIndex } from '../mcp/build-index.mjs';
 import { runIngest } from './ingest.mjs';
 import { routeTask, serve } from '../mcp/server.mjs';
-import { createObservability, redactArgv, resolveObservabilityDir } from './lib/observability.mjs';
+import { createObservability, redactArgv, resolveObservabilityDir, sanitizeText } from './lib/observability.mjs';
 import { validateBundle, checkIndex, evaluateBundle } from './observability/checks.mjs';
 import { runMonitor, MONITOR_MAX_AGE_DAYS_DEFAULT } from './observability/monitor.mjs';
 import { runBench, DEFAULT_BENCH_OPTIONS } from './observability/bench.mjs';
@@ -19,22 +19,27 @@ import { runPipeline, DEFAULT_PIPELINE_STEPS, listSteps } from './observability/
 const args = process.argv.slice(2);
 const cmd = args[0] ?? 'help';
 const rest = args.slice(1);
+const KNOWN_COMMANDS = new Set([
+  'status', 'search', 'guide', 'read', 'route', 'index', 'sync', 'validate', 'eval',
+  'monitor', 'bench', 'trace', 'report', 'pipeline', 'mcp', 'help', '--help', '-h',
+]);
+const traceCmd = KNOWN_COMMANDS.has(cmd) ? cmd : 'unknown';
 
 // Best-effort command tracing: never writes to stdout/stderr and never throws.
 const obs = createObservability({ service: 'bloodlang-cli' });
 let cliRun = null;
 let cliStartMs = 0;
 try {
-  cliRun = obs.startRun({ name: `cli.${cmd}` });
+  cliRun = obs.startRun({ name: `cli.${traceCmd}` });
   cliStartMs = cliRun.startMs;
-  const startSpan = cliRun.startSpan('command.start', { attrs: { command: cmd, args: redactArgv(rest) } });
+  const startSpan = cliRun.startSpan('command.start', { attrs: { command: traceCmd, args: redactArgv(rest) } });
   startSpan.end({ durationMs: 0, status: 'ok' });
 } catch { cliRun = null; }
 if (cliRun) {
   process.on('exit', (code) => {
     try {
       const exitCode = typeof code === 'number' ? code : (process.exitCode ?? 0);
-      const endSpan = cliRun.startSpan('command.end', { attrs: { command: cmd } });
+      const endSpan = cliRun.startSpan('command.end', { attrs: { command: traceCmd } });
       endSpan.end({
         durationMs: Math.max(0, obs.now() - cliStartMs),
         status: exitCode === 0 ? 'ok' : 'error',
@@ -117,7 +122,7 @@ Usage:
                                            Measure p50/p95 latency and check anti-regression baseline
   bloodlang trace [runId|--last] [--list] [--json]
                                            Inspect JSONL traces from the observability directory
-  bloodlang report [--json] [--out <dir>]  Deterministic health report (health.json + health.md)
+  bloodlang report [--json] [--out <dir>]  Deterministic health report (health.json + health.md; fail exits 1, warn exits 0)
   bloodlang pipeline [--steps a,b,c] [--json]
                                            Ordered fail-fast pipeline (default: monitor,validate,index-check,eval)
   bloodlang mcp                            Start MCP stdio server (JSON-RPC)
@@ -308,7 +313,11 @@ function cmdTrace() {
     const runs = listTraceRuns({ dir, exclude });
     if (o.flags.json) { console.log(JSON.stringify(runs, null, 2)); return; }
     if (!runs.length) { console.log('no traces'); return; }
-    for (const run of runs) console.log(`${run.runId}  ${run.status}  spans=${run.spanCount}  ${run.durationMs}ms  ${run.name}`);
+    for (const run of runs) {
+      const malformed = run.malformedLines ? ` malformed=${run.malformedLines}` : '';
+      console.log(`${run.runId}  ${run.status}  spans=${run.spanCount}  ${run.durationMs}ms  ${run.name}${malformed}`);
+      if (run.malformedLines) console.error(`warning: ${run.malformedLines} malformed line(s) skipped in trace ${run.runId}`);
+    }
     return;
   }
   let runId = o.pos[0] ?? null;
@@ -323,6 +332,7 @@ function cmdTrace() {
   if (o.flags.json) { console.log(JSON.stringify(trace, null, 2)); return; }
   console.log(`run ${trace.runId} (${trace.name}, ${trace.service ?? 'unknown'}) status=${trace.status} spans=${trace.spanCount} duration=${trace.durationMs}ms`);
   if (trace.parentRunId) console.log(`parentRunId: ${trace.parentRunId}`);
+  for (const warning of trace.warnings ?? []) console.error(`warning: ${warning}`);
   for (const span of trace.spans) {
     const indent = span.parentId ? '  ' : '';
     const parent = span.parentId ? ` parent=${span.parentId}` : '';
@@ -349,6 +359,7 @@ function cmdReport() {
     console.log(`report: ${report.status}`);
     console.log(`wrote health.json + health.md -> ${outDir}`);
   }
+  process.exit(report.status === 'fail' ? 1 : 0);
 }
 
 async function cmdPipeline() {
@@ -404,7 +415,7 @@ async function main() {
     case 'pipeline': await cmdPipeline(); break;
     case 'mcp': await serve(); break;
     case 'help': case '--help': case '-h': help(); break;
-    default: console.error(`unknown command: ${cmd}\n`); help(); process.exit(2);
+    default: console.error(`unknown command: ${sanitizeText(cmd, { maxLength: 120 })}\n`); help(); process.exit(2);
   }
 }
 main().catch((e) => { console.error('bloodlang:', e.message); process.exit(1); });

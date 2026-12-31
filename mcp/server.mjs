@@ -132,12 +132,24 @@ function collectStringValues(value, out = [], depth = 0, seen = new WeakSet()) {
   return out;
 }
 
+const TOOL_ARG_KEYS = {
+  bloodlang_search: ['query', 'scope', 'limit'],
+  bloodlang_read: ['path', 'maxChars'],
+  bloodlang_guide: ['topic'],
+  bloodlang_route: ['task'],
+  bloodlang_status: [],
+};
+
 async function dispatchTool(name, a) {
   switch (name) {
     case 'bloodlang_search': {
       if (typeof a.query !== 'string' || !a.query.trim()) throw new RpcError(INVALID_PARAMS, 'query must be a non-empty string');
-      const results = search(a.query, { limit: a.limit ?? 8, scope: a.scope ?? 'all' });
-      return { content: [{ type: 'text', text: JSON.stringify({ query: a.query, scope: a.scope ?? 'all', count: results.length, results }, null, 2) }] };
+      if (a.scope !== undefined && (typeof a.scope !== 'string' || !SCOPE_NAMES.includes(a.scope))) {
+        throw new RpcError(INVALID_PARAMS, `invalid scope; valid: ${SCOPE_NAMES.join(', ')}`);
+      }
+      const scope = a.scope ?? 'all';
+      const results = search(a.query, { limit: a.limit ?? 8, scope });
+      return { content: [{ type: 'text', text: JSON.stringify({ query: a.query, scope, count: results.length, results }, null, 2) }] };
     }
     case 'bloodlang_read':
       return { content: [{ type: 'text', text: JSON.stringify(readDoc(a.path, a.maxChars), null, 2) }] };
@@ -160,6 +172,9 @@ async function callTool(params, traceOptions = {}) {
   if (traceOptions.trace === false) return dispatchTool(name, a);
 
   const toolName = safeToolName(name);
+  const allowedKeys = a && typeof a === 'object' && !Array.isArray(a) && Array.isArray(TOOL_ARG_KEYS[name])
+    ? TOOL_ARG_KEYS[name]
+    : [];
   let run = null;
   let span = null;
   try {
@@ -170,7 +185,12 @@ async function callTool(params, traceOptions = {}) {
       parentRunId: traceOptions.parentRunId ?? null,
       parentSpanId: traceOptions.parentSpanId ?? null,
     });
-    span = run.startSpan(`tool.${toolName}`, { attrs: { tool: toolName, args: redactArgs(a) } });
+    span = run.startSpan(`tool.${toolName}`, {
+      attrs: {
+        tool: toolName,
+        args: redactArgs(a, { enums: { scope: SCOPE_NAMES }, allowedKeys }),
+      },
+    });
   } catch {
     run = null;
     span = null;
@@ -190,7 +210,9 @@ async function callTool(params, traceOptions = {}) {
   } catch (e) {
     if (span) {
       try {
-        const safeError = sanitizeErrorWithSecrets(e, collectStringValues(a));
+        const secrets = collectStringValues(a);
+        if (typeof name === 'string' && name.length >= 2) secrets.push(name);
+        const safeError = sanitizeErrorWithSecrets(e, secrets);
         span.end({ status: 'error', error: safeError });
         run.end({ status: 'error' });
       } catch { /* observability must never affect MCP responses */ }

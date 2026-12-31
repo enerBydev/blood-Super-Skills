@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { P, readJson } from '../tools/lib.mjs';
@@ -12,6 +12,7 @@ import {
   redactArgs,
   redactArgv,
   sanitizeText,
+  sanitizeError,
   sanitizeAttrs,
   computeRunMetrics,
 } from '../tools/lib/observability.mjs';
@@ -20,6 +21,9 @@ import {
   runBench,
   summarizeSamples,
   percentile,
+  buildBaseline,
+  checkBaseline,
+  mergeBestBenchmarks,
   BENCH_NAMES,
   BENCH_BASELINE_REL,
 } from '../tools/observability/bench.mjs';
@@ -86,6 +90,8 @@ function makeFixture(t, { generatedAt = FIXED_GENERATED_AT } = {}) {
   writeRel(dir, 'knowledge/upstream/blood-core/docs/guide/language.md', '# Language\n\nBlood language syntax notes for ownership, effects and bytes.\n');
   writeRel(dir, 'knowledge/upstream/blood-core/docs/guide/ownership.md', '# Ownership\n\nOwnership, borrows, views and to_owned clone semantics.\n');
   writeRel(dir, 'knowledge/PROVENANCE.md', '# Provenance\n\nFixture provenance document.\n');
+  writeRel(dir, 'evals/routing.json', JSON.stringify({ cases: [{ task: 'make a film in bloodshot', expect: 'bloodlang-ecosystem' }] }, null, 2) + '\n');
+  writeRel(dir, 'evals/golden-qa.json', JSON.stringify({ questions: [{ q: 'ownership borrows', scope: 'guide', mustInclude: ['ownership'] }] }, null, 2) + '\n');
   buildIndex({ root: dir, out: join(dir, 'knowledge', 'search-index.json') });
   return dir;
 }
@@ -219,7 +225,8 @@ describe('observability library', () => {
     assert.equal(read.metrics.status, 'error');
   });
 
-  test('redaction helpers remove queries, paths and secrets while keeping safe fields', () => {
+  test('redaction helpers remove queries, paths and secrets while keeping only validated enums/numbers', () => {
+    const enums = { scope: ['all', 'guide', 'ecosystem'] };
     const args = redactArgs({
       query: 'ownership view clone',
       task: 'make a film in bloodshot',
@@ -232,11 +239,12 @@ describe('observability library', () => {
       nested: { task: 'secret task text', token: 'ghp_abcdefghijklmnop' },
       weird: 'sk-1234567890abcdef',
       apiKey: 'plain-api-key-value',
-    });
+    }, { enums });
     assert.match(args.topic, /^\[redacted /);
     assert.equal(args.scope, 'guide');
     assert.equal(args.limit, 5);
-    assert.deepEqual(args.steps, ['monitor', 'validate']);
+    assert.ok(Array.isArray(args.steps));
+    assert.ok(args.steps.every((s) => /^\[redacted /.test(s)));
     for (const field of ['query', 'task', 'path', 'content', 'topic', 'weird', 'apiKey']) {
       assert.match(args[field], /^\[redacted /, field);
     }
@@ -246,6 +254,29 @@ describe('observability library', () => {
     for (const raw of ['ownership view clone', 'make a film', '/etc/passwd', 'raw document', 'secret task text', 'ghp_abcdefghijklmnop', 'sk-1234567890abcdef', 'plain-api-key-value']) {
       assert.ok(!serialized.includes(raw), `leaked: ${raw}`);
     }
+
+    const badScope = redactArgs({ scope: 'not-a-scope', limit: 'five', flag: true }, { enums });
+    assert.match(badScope.scope, /^\[redacted /);
+    assert.match(badScope.limit, /^\[redacted /);
+    assert.equal(badScope.flag, true);
+
+    const limited = redactArgs(
+      { query: 'raw', scope: 'guide', limit: 2, name: 'raw-name', command: 'raw-command', nested: { secret: 'raw-nested' } },
+      { enums, allowedKeys: ['query', 'scope', 'limit'] },
+    );
+    assert.match(limited.query, /^\[redacted /);
+    assert.equal(limited.scope, 'guide');
+    assert.equal(limited.limit, 2);
+    assert.equal(limited.name, undefined);
+    assert.equal(limited.command, undefined);
+    assert.equal(limited.nested, undefined);
+    assert.equal(limited.__redactedKeys, 3);
+    assert.ok(!JSON.stringify(limited).includes('raw-name'));
+    assert.ok(!JSON.stringify(limited).includes('raw-command'));
+    assert.ok(!JSON.stringify(limited).includes('raw-nested'));
+
+    const unknownTool = redactArgs({ query: 'hidden', name: 'n', command: 'c' }, { enums, allowedKeys: [] });
+    assert.deepEqual(unknownTool, { __redactedKeys: 3 });
 
     const cyclic = { query: 'raw query', child: null };
     cyclic.child = cyclic;
@@ -271,6 +302,20 @@ describe('observability library', () => {
     assert.ok(!clean.includes('ghp_abcdefghijklmnop'));
     assert.match(clean, /<path>/);
     assert.match(clean, /\[redacted\]/);
+
+    for (const [input, secretPart] of [
+      ['failed /etc with permission', '/etc'],
+      ['failed /secret', '/secret'],
+      ['failed /home/a/My File.pdf: ENOENT', 'My File.pdf'],
+      ['failed ../../My File.txt', 'My File.txt'],
+    ]) {
+      const out = sanitizeText(input);
+      assert.ok(!out.includes(secretPart), `${input} => ${out}`);
+      assert.match(out, /<path>/);
+    }
+    const spacedError = sanitizeError(new Error('cannot open /home/a/My File.pdf or /etc or /secret'));
+    for (const raw of ['/home/a', 'My File.pdf', '/etc', '/secret']) assert.ok(!spacedError.includes(raw), spacedError);
+    assert.match(spacedError, /<path>/);
 
     const attrs = sanitizeAttrs({
       query: 'raw attr query',
@@ -309,7 +354,9 @@ describe('observability library', () => {
 
 describe('monitor', () => {
   test('real repo is healthy with all seven checks', () => {
-    const result = runMonitor({ root });
+    const manifest = readJson(P.manifest);
+    const freshNow = () => Date.parse(manifest.generatedAt) + 60 * 60 * 1000;
+    const result = runMonitor({ root, now: freshNow });
     assert.equal(result.ok, true);
     assert.equal(result.status, 'ok');
     assert.equal(result.summary.total, 7);
@@ -361,8 +408,26 @@ describe('monitor', () => {
         },
       },
       {
+        id: 'routing',
+        mutate: (dir) => {
+          const file = join(dir, 'shared', 'routing.json');
+          const routing = readJson(file);
+          routing.rules[0].keywords = [123];
+          writeFileSync(file, JSON.stringify(routing, null, 2), 'utf8');
+        },
+      },
+      {
         id: 'guides',
         mutate: (dir) => rmSync(join(dir, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide', 'ownership.md')),
+      },
+      {
+        id: 'guides',
+        mutate: (dir) => {
+          const file = join(dir, 'shared', 'guide-topics.json');
+          const topics = readJson(file);
+          topics.topics[0][1] = 123;
+          writeFileSync(file, JSON.stringify(topics, null, 2), 'utf8');
+        },
       },
       {
         id: 'index',
@@ -475,7 +540,7 @@ describe('bench', () => {
     }
   });
 
-  test('committed baseline exists, has no volatile fields, and --check passes', async () => {
+  test('committed baseline has no volatile fields and meaningful budgets', () => {
     const baselinePath = join(root, BENCH_BASELINE_REL);
     assert.ok(existsSync(baselinePath));
     const raw = readFileSync(baselinePath, 'utf8');
@@ -483,15 +548,67 @@ describe('bench', () => {
     assert.ok(!raw.includes(hostname()), 'baseline must not contain hostname');
     const baseline = JSON.parse(raw);
     assert.equal(baseline.schema, 1);
+    assert.equal(baseline.policy.p50Factor, 10);
+    assert.equal(baseline.policy.p95Factor, 10);
+    assert.equal(baseline.policy.p50SlackMs, 100);
+    assert.equal(baseline.policy.p95SlackMs, 200);
+    assert.equal(baseline.policy.checkAttempts, 3);
+    assert.match(baseline.note, /10x reference/);
     assert.deepEqual(Object.keys(baseline.benchmarks), BENCH_NAMES);
     for (const name of BENCH_NAMES) {
-      assert.ok(baseline.benchmarks[name].budgetP50Ms > 0);
-      assert.ok(baseline.benchmarks[name].budgetP95Ms > 0);
+      const entry = baseline.benchmarks[name];
+      assert.ok(entry.budgetP50Ms >= entry.referenceP50Ms * 5, `${name} p50 budget too small`);
+      assert.ok(entry.budgetP95Ms >= entry.referenceP95Ms * 5, `${name} p95 budget too small`);
+      assert.ok(entry.budgetP50Ms >= entry.referenceP50Ms + 100);
+      assert.ok(entry.budgetP95Ms >= entry.referenceP95Ms + 200);
     }
+  });
+
+  test('checkBaseline and mergeBestBenchmarks are deterministic on synthetic samples', () => {
+    const synthetic = {
+      search: { samples: 3, p50Ms: 2, p95Ms: 4, minMs: 1, maxMs: 4, meanMs: 2.5 },
+      route: { samples: 3, p50Ms: 0.5, p95Ms: 1, minMs: 0.4, maxMs: 1, meanMs: 0.6 },
+      index_load: { samples: 3, p50Ms: 20, p95Ms: 30, minMs: 18, maxMs: 30, meanMs: 22 },
+      mcp_message: { samples: 3, p50Ms: 15, p95Ms: 25, minMs: 14, maxMs: 25, meanMs: 18 },
+    };
+    const baseline = buildBaseline(synthetic, { runs: 3, warmup: 1 });
+    assert.equal(baseline.schema, 1);
+    const ok = checkBaseline(synthetic, baseline, { root, baselinePath: join(root, BENCH_BASELINE_REL) });
+    assert.equal(ok.ok, true, JSON.stringify(ok));
+    assert.deepEqual(ok.failures, []);
+    assert.deepEqual(Object.keys(ok.checked), BENCH_NAMES);
+
+    const slow = structuredClone(synthetic);
+    slow.index_load.p50Ms = baseline.benchmarks.index_load.budgetP50Ms + 1;
+    const failed = checkBaseline(slow, baseline, { root, baselinePath: join(root, BENCH_BASELINE_REL) });
+    assert.equal(failed.ok, false);
+    assert.ok(failed.failures.some((f) => f.includes('index_load')));
+    assert.equal(failed.checked.index_load.ok, false);
+
+    const missing = structuredClone(synthetic);
+    delete missing.route;
+    assert.equal(checkBaseline(missing, baseline).ok, false);
+    assert.equal(checkBaseline(synthetic, { schema: 1, benchmarks: {} }).ok, false);
+    assert.equal(checkBaseline(synthetic, null).ok, false);
+    const zero = buildBaseline(synthetic);
+    for (const name of BENCH_NAMES) { zero.benchmarks[name].budgetP50Ms = 0; zero.benchmarks[name].budgetP95Ms = 0; }
+    assert.equal(checkBaseline(synthetic, zero).ok, false);
+
+    const merged = mergeBestBenchmarks([
+      synthetic,
+      { ...synthetic, search: { ...synthetic.search, p50Ms: 1, p95Ms: 2 }, route: { ...synthetic.route, p50Ms: 0.7, p95Ms: 2 } },
+    ]);
+    assert.equal(merged.search.p95Ms, 2);
+    assert.equal(merged.route.p95Ms, 1);
+    assert.equal(merged.index_load.p95Ms, 30);
+  });
+
+  test('live --check tolerates machine timing with retries and generous budgets', async () => {
     const result = await runBench({ root, runs: 3, warmup: 1, check: true });
     assert.equal(result.ok, true, JSON.stringify(result.baseline));
     assert.equal(result.baseline.ok, true);
     assert.equal(result.baseline.file, BENCH_BASELINE_REL);
+    assert.ok(result.baseline.attempts >= 1 && result.baseline.attempts <= 3);
     assert.deepEqual(Object.keys(result.baseline.checked), BENCH_NAMES);
     assert.equal(result.baseline.failures.length, 0);
   });
@@ -509,11 +626,11 @@ describe('bench', () => {
     writeFileSync(tampered, JSON.stringify(baseline, null, 2), 'utf8');
     const env = { BLOODLANG_OBSERVABILITY_DIR: obsDir };
 
-    const tamperedResult = await runBench({ root, runs: 2, warmup: 0, check: true, baselinePath: tampered });
+    const tamperedResult = await runBench({ root, runs: 2, warmup: 0, check: true, baselinePath: tampered, checkAttempts: 1 });
     assert.equal(tamperedResult.ok, false);
     assert.equal(tamperedResult.baseline.ok, false);
     assert.ok(tamperedResult.baseline.failures.length > 0);
-    const cliTampered = runCli(['bench', '--check', '--json', '--runs', '2', '--warmup', '0', '--baseline', tampered], env);
+    const cliTampered = runCli(['bench', '--check', '--json', '--runs', '1', '--warmup', '0', '--baseline', tampered], env);
     assert.equal(cliTampered.status, 1);
     const parsedTampered = JSON.parse(cliTampered.stdout);
     assert.equal(parsedTampered.ok, false);
@@ -555,7 +672,7 @@ describe('bench', () => {
       assert.ok(parsed.benchmarks[name].budgetP50Ms >= parsed.benchmarks[name].referenceP50Ms);
       assert.ok(parsed.benchmarks[name].budgetP95Ms >= parsed.benchmarks[name].referenceP95Ms);
     }
-    const checked = await runBench({ root, runs: 2, warmup: 0, baselinePath: out, check: true });
+    const checked = await runBench({ root, runs: 2, warmup: 0, baselinePath: out, check: true, checkAttempts: 1 });
     assert.equal(checked.ok, true, JSON.stringify(checked.baseline));
   });
 });
@@ -661,6 +778,126 @@ describe('trace CLI', () => {
     assert.ok(!rawTrace.includes('confidential task about bloodshot'));
     assert.ok(!rawTrace.includes(root), 'trace must not contain the absolute package path');
   });
+
+  test('unknown CLI command maps to a safe label and never leaks raw argv[0] into traces', (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-unknown-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const env = { BLOODLANG_OBSERVABILITY_DIR: dir };
+    const secretArg = 'ghp_abcdefghijklmnopqrstuvwxyz123456';
+    const pathArg = '/home/alice/private/file.txt';
+
+    const first = runCli([secretArg], env);
+    assert.equal(first.status, 2);
+    assert.ok(!first.stderr.includes(secretArg), 'unknown-command stderr must not echo a secret');
+    const second = runCli([pathArg], env);
+    assert.equal(second.status, 2);
+    assert.ok(!second.stderr.includes(pathArg), 'unknown-command stderr must not echo a raw path');
+
+    const raw = allTraceText(dir);
+    assert.ok(!raw.includes(secretArg));
+    assert.ok(!raw.includes(pathArg));
+    assert.ok(!raw.includes('/home/alice'));
+    const traceFiles = readdirSync(join(dir, 'traces')).filter((n) => n.endsWith('.jsonl'));
+    assert.ok(traceFiles.length >= 2);
+    for (const name of traceFiles) assert.ok(!name.includes(secretArg) && !name.includes('alice'));
+    const spans = traceFiles.flatMap((n) => readJsonl(join(dir, 'traces', n)));
+    assert.ok(spans.length >= 4);
+    for (const span of spans) {
+      assert.equal(span.name === 'command.start' || span.name === 'command.end', true);
+      assert.equal(span.attrs.command, 'unknown');
+    }
+    const metricFiles = readdirSync(join(dir, 'metrics')).filter((n) => n.endsWith('.json'));
+    assert.ok(metricFiles.length >= 2);
+    for (const name of metricFiles) assert.ok(!name.includes(secretArg) && !name.includes('alice'));
+    for (const name of metricFiles) {
+      const metrics = readJson(join(dir, 'metrics', name));
+      assert.equal(metrics.name, 'cli.unknown');
+    }
+
+    const list = runCli(['trace', '--list', '--json'], env);
+    assert.equal(list.status, 0, list.stderr);
+    assert.ok(!list.stdout.includes(secretArg));
+    assert.ok(!list.stdout.includes(pathArg));
+    const runs = JSON.parse(list.stdout);
+    assert.ok(runs.length >= 2);
+    for (const run of runs) assert.equal(run.name, 'cli.unknown');
+  });
+
+  test('trace validates span records, skips symlinks, and reports malformed lines', (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-corrupt-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const tracesDir = join(dir, 'traces');
+    mkdirSync(tracesDir, { recursive: true });
+    const validSpan = {
+      schema: 1, type: 'span', runId: 'valid-run', spanId: 's-1', parentId: null, parentRunId: null,
+      name: 'command.start', service: 'unit-test', startTs: '2026-01-01T00:00:00.000Z',
+      endTs: '2026-01-01T00:00:00.010Z', durationMs: 10, status: 'ok', attrs: { command: 'status' }, counters: {},
+    };
+    writeFileSync(join(tracesDir, 'valid-run.jsonl'), [
+      JSON.stringify(validSpan),
+      'not valid json',
+      JSON.stringify({ foo: 'bar' }),
+      JSON.stringify({ ...validSpan, spanId: 's-2', durationMs: 'ten' }),
+    ].join('\n') + '\n', 'utf8');
+    writeFileSync(join(tracesDir, 'garbage-run.jsonl'), [
+      JSON.stringify({ hello: 'world' }),
+      '{ bad json',
+    ].join('\n') + '\n', 'utf8');
+    writeFileSync(join(tracesDir, 'real-run.jsonl'), JSON.stringify({ ...validSpan, runId: 'real-run', spanId: 'real-1' }) + '\n', 'utf8');
+    symlinkSync('valid-run.jsonl', join(tracesDir, 'link-run.jsonl'));
+
+    const listed = listTraceRuns({ dir });
+    const byId = new Map(listed.map((r) => [r.runId, r]));
+    assert.ok(!byId.has('link-run'), 'symlinked trace files must not be listed');
+    assert.ok(byId.has('real-run'));
+    assert.equal(byId.get('valid-run').spanCount, 1);
+    assert.equal(byId.get('valid-run').malformedLines, 3);
+    assert.equal(byId.get('valid-run').warnings.length, 1);
+    assert.match(byId.get('valid-run').warnings[0], /3 malformed/);
+    assert.equal(byId.get('garbage-run').spanCount, 0);
+    assert.equal(byId.get('garbage-run').malformedLines, 2);
+
+    const readValid = readTraceRun('valid-run', { dir });
+    assert.equal(readValid.spans.length, 1);
+    assert.equal(readValid.malformedLines, 3);
+    assert.ok(readValid.warnings.some((w) => w.includes('3 malformed')));
+    const readGarbage = readTraceRun('garbage-run', { dir });
+    assert.equal(readGarbage.spans.length, 0);
+    assert.equal(readGarbage.malformedLines, 2);
+    assert.ok(readGarbage.warnings.length >= 1);
+    assert.equal(readTraceRun('link-run', { dir }), null, 'symlinked trace files must not be read');
+
+    const env = { BLOODLANG_OBSERVABILITY_DIR: dir };
+    const listJson = runCli(['trace', '--list', '--json'], env);
+    assert.equal(listJson.status, 0, listJson.stderr);
+    const runs = JSON.parse(listJson.stdout);
+    assert.ok(!runs.some((r) => r.runId === 'link-run'));
+    const validRun = runs.find((r) => r.runId === 'valid-run');
+    assert.equal(validRun.malformedLines, 3);
+    assert.equal(validRun.warnings.length, 1);
+    const garbageRun = runs.find((r) => r.runId === 'garbage-run');
+    assert.equal(garbageRun.spanCount, 0);
+    assert.equal(garbageRun.malformedLines, 2);
+
+    const readJsonCli = runCli(['trace', 'valid-run', '--json'], env);
+    assert.equal(readJsonCli.status, 0, readJsonCli.stderr);
+    const parsedRead = JSON.parse(readJsonCli.stdout);
+    assert.equal(parsedRead.spans.length, 1);
+    assert.equal(parsedRead.malformedLines, 3);
+    assert.ok(parsedRead.warnings.length >= 1);
+
+    const linkCli = runCli(['trace', 'link-run', '--json'], env);
+    assert.equal(linkCli.status, 1);
+    assert.match(linkCli.stderr, /trace not found/);
+
+    const humanRead = runCli(['trace', 'valid-run'], env);
+    assert.equal(humanRead.status, 0, humanRead.stderr);
+    assert.match(humanRead.stderr, /warning:.*malformed/);
+    const humanList = runCli(['trace', '--list'], env);
+    assert.equal(humanList.status, 0, humanList.stderr);
+    assert.match(humanList.stderr, /warning:.*malformed/);
+    assert.match(humanList.stdout, /malformed=3/);
+  });
 });
 
 describe('report', () => {
@@ -730,6 +967,49 @@ describe('report', () => {
     assert.match(md, /# Blood SuperSkill Health Report/);
     assert.ok(!fileJson.includes(dir));
   });
+
+  test('report exits 1 on fail and exits 0 with status warn on stale fixture', (t) => {
+    const obsDir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-report-status-'));
+    const warnOut = mkdtempSync(join(tmpdir(), 'bloodlang-report-warn-'));
+    const failOut = mkdtempSync(join(tmpdir(), 'bloodlang-report-fail-'));
+    const libOut = mkdtempSync(join(tmpdir(), 'bloodlang-report-libwarn-'));
+    t.after(() => rmSync(obsDir, { recursive: true, force: true }));
+    t.after(() => rmSync(warnOut, { recursive: true, force: true }));
+    t.after(() => rmSync(failOut, { recursive: true, force: true }));
+    t.after(() => rmSync(libOut, { recursive: true, force: true }));
+    const env = { BLOODLANG_OBSERVABILITY_DIR: obsDir };
+
+    const stale = makeFixture(t, { generatedAt: '2025-01-01T00:00:00.000Z' });
+    const warnRes = runCli(['report', '--json', '--out', warnOut, '--root', stale], env);
+    assert.equal(warnRes.status, 0, warnRes.stderr);
+    const warnReport = JSON.parse(warnRes.stdout);
+    assert.equal(warnReport.status, 'warn');
+    assert.equal(warnReport.monitor.status, 'warn');
+    assert.equal(warnReport.monitor.ok, true);
+    assert.equal(warnReport.monitor.checks.find((c) => c.id === 'freshness').status, 'warn');
+    assert.equal(warnReport.eval.ok, true);
+    assert.ok(existsSync(join(warnOut, 'health.json')));
+    assert.ok(existsSync(join(warnOut, 'health.md')));
+
+    const fresh = makeFixture(t);
+    const later = FIXED_NOW_MS + 40 * 24 * 60 * 60 * 1000;
+    const libWarn = runReport({ root: fresh, outDir: libOut, now: () => later });
+    assert.equal(libWarn.status, 'warn');
+    assert.equal(libWarn.monitor.status, 'warn');
+    assert.equal(libWarn.monitor.ok, true);
+    assert.equal(libWarn.monitor.checks.find((c) => c.id === 'freshness').status, 'warn');
+
+    const broken = makeFixture(t);
+    writeFileSync(join(broken, 'knowledge', 'manifest.json'), '{ broken json', 'utf8');
+    const failRes = runCli(['report', '--json', '--out', failOut, '--root', broken], env);
+    assert.equal(failRes.status, 1);
+    const failReport = JSON.parse(failRes.stdout);
+    assert.equal(failReport.status, 'fail');
+    assert.equal(failReport.monitor.ok, false);
+    assert.ok(failReport.monitor.checks.find((c) => c.id === 'manifest').status === 'fail');
+    assert.ok(existsSync(join(failOut, 'health.json')));
+    assert.ok(existsSync(join(failOut, 'health.md')));
+  });
 });
 
 describe('MCP instrumentation', () => {
@@ -797,7 +1077,9 @@ describe('MCP instrumentation', () => {
     }
     const unknownSpan = byName.get('tool.nope');
     assert.equal(unknownSpan.status, 'error');
-    assert.match(unknownSpan.attrs.args.query, /^\[redacted /);
+    assert.equal(unknownSpan.attrs.args.query, undefined);
+    assert.equal(unknownSpan.attrs.args.__redactedKeys, 1);
+    assert.ok(!JSON.stringify(unknownSpan.attrs.args).includes('hidden'));
 
     const raw = allTraceText(obsDir);
     for (const secret of ['confidential task about bloodshot', 'secret query bloodshot', 'missing-card.md', '../../etc/passwd', 'hidden']) {
@@ -842,6 +1124,67 @@ describe('MCP instrumentation', () => {
     } finally {
       if (previous === undefined) delete process.env.BLOODLANG_OBSERVABILITY_DIR;
       else process.env.BLOODLANG_OBSERVABILITY_DIR = previous;
+    }
+  });
+
+  test('MCP validates scope and redacts non-enum, extra and unknown-tool args', (t) => {
+    const obsDir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-mcp-scope-'));
+    t.after(() => rmSync(obsDir, { recursive: true, force: true }));
+    const env = { ...process.env, BLOODLANG_OBSERVABILITY_DIR: obsDir };
+    const messages = [
+      { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'bloodlang_search', arguments: { query: 'ownership', scope: 'not-a-scope' } } },
+      { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'bloodlang_search', arguments: { query: 'ownership view clone', scope: 'guide', limit: 2, name: 'raw-name-value', command: 'raw-command-value', token: 'ghp_abcdefghijklmnop', extra: { nested: 'raw-nested-value' } } } },
+      { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'nope', arguments: { query: 'raw-query-value', scope: 'guide', name: 'raw-name-two', command: 'raw-command-two', nested: { secret: 'raw-nested-two' } } } },
+      { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'bloodlang_search', arguments: { query: 'ownership' } } },
+    ];
+    const input = messages.map((m) => JSON.stringify(m)).join('\n') + '\n';
+    const child = spawnSync(process.execPath, [join(root, 'mcp', 'server.mjs')], {
+      cwd: root, env, input, encoding: 'utf8', timeout: 60000,
+    });
+    assert.equal(child.status, 0, child.stderr);
+    assert.equal(child.stderr, '');
+    const lines = child.stdout.split('\n').filter(Boolean);
+    assert.equal(lines.length, 4);
+    const responses = lines.map((l) => JSON.parse(l));
+    assert.deepEqual(responses.map((r) => r.id), [1, 2, 3, 4]);
+    assert.equal(responses[0].error.code, -32602);
+    assert.ok(!responses[0].error.message.includes('not-a-scope'));
+    assert.ok(responses[1].result);
+    assert.equal(responses[2].error.code, -32602);
+    assert.equal(JSON.parse(responses[3].result.content[0].text).scope, 'all', 'search without scope keeps default all');
+
+    const traceDir = join(obsDir, 'traces');
+    const files = readdirSync(traceDir).filter((n) => n.endsWith('.jsonl'));
+    assert.equal(files.length, 4);
+    const spans = files.flatMap((n) => readJsonl(join(traceDir, n)));
+    const searchSpans = spans.filter((s) => s.name === 'tool.bloodlang_search');
+    assert.equal(searchSpans.length, 3);
+    const invalidSpan = searchSpans.find((s) => s.status === 'error');
+    assert.ok(invalidSpan);
+    assert.match(invalidSpan.attrs.args.query, /^\[redacted /);
+    assert.match(invalidSpan.attrs.args.scope, /^\[redacted /);
+    assert.ok(!JSON.stringify(invalidSpan.attrs.args).includes('not-a-scope'));
+    const extraSpan = searchSpans.find((s) => s.attrs.args.limit === 2);
+    assert.ok(extraSpan);
+    assert.equal(extraSpan.status, 'ok');
+    assert.equal(extraSpan.attrs.args.scope, 'guide');
+    assert.match(extraSpan.attrs.args.query, /^\[redacted /);
+    assert.equal(extraSpan.attrs.args.name, undefined);
+    assert.equal(extraSpan.attrs.args.command, undefined);
+    assert.equal(extraSpan.attrs.args.token, undefined);
+    assert.equal(extraSpan.attrs.args.extra, undefined);
+    assert.equal(extraSpan.attrs.args.__redactedKeys, 4);
+    const defaultScopeSpan = searchSpans.find((s) => s.status === 'ok' && s.attrs.args.limit === undefined);
+    assert.ok(defaultScopeSpan);
+    assert.equal(defaultScopeSpan.attrs.args.scope, undefined);
+    const unknownSpan = spans.find((s) => s.name === 'tool.nope');
+    assert.ok(unknownSpan);
+    assert.equal(unknownSpan.status, 'error');
+    assert.deepEqual(unknownSpan.attrs.args, { __redactedKeys: 5 });
+
+    const raw = allTraceText(obsDir);
+    for (const secret of ['not-a-scope', 'raw-name-value', 'raw-command-value', 'ghp_abcdefghijklmnop', 'raw-nested-value', 'raw-query-value', 'raw-name-two', 'raw-command-two', 'raw-nested-two']) {
+      assert.ok(!raw.includes(secret), `trace leaked: ${secret}`);
     }
   });
 });

@@ -1,5 +1,5 @@
 // Trace inspection: read append-only JSONL traces + per-run metrics.
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveObservabilityDir, TRACES_DIRNAME, METRICS_DIRNAME, round3 } from '../lib/observability.mjs';
 
@@ -7,6 +7,26 @@ export const RUN_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
 export function isValidRunId(runId) {
   return typeof runId === 'string' && RUN_ID_RE.test(runId);
+}
+
+export function isValidSpanRecord(record) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return false;
+  if (record.schema !== 1 || record.type !== 'span') return false;
+  if (typeof record.runId !== 'string' || !record.runId) return false;
+  if (typeof record.spanId !== 'string' || !record.spanId) return false;
+  if (typeof record.name !== 'string' || !record.name) return false;
+  if (record.status !== 'ok' && record.status !== 'error') return false;
+  if (typeof record.durationMs !== 'number' || !Number.isFinite(record.durationMs) || record.durationMs < 0) return false;
+  if (typeof record.startTs !== 'string' || !record.startTs) return false;
+  if (typeof record.endTs !== 'string' || !record.endTs) return false;
+  if (record.parentId !== null && record.parentId !== undefined && typeof record.parentId !== 'string') return false;
+  if (record.attrs !== undefined && (!record.attrs || typeof record.attrs !== 'object' || Array.isArray(record.attrs))) return false;
+  if (record.counters !== undefined && (!record.counters || typeof record.counters !== 'object' || Array.isArray(record.counters))) return false;
+  return true;
+}
+
+function safeLstat(path) {
+  try { return lstatSync(path); } catch { return null; }
 }
 
 function parseTraceFile(path) {
@@ -19,7 +39,7 @@ function parseTraceFile(path) {
     if (!line) continue;
     try {
       const parsed = JSON.parse(line);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) spans.push(parsed);
+      if (isValidSpanRecord(parsed)) spans.push(parsed);
       else malformed += 1;
     } catch {
       malformed += 1;
@@ -42,12 +62,17 @@ function parseTraceFile(path) {
 function readMetricsFile(dir, runId) {
   const path = join(dir, METRICS_DIRNAME, `${runId}.json`);
   try {
-    if (!existsSync(path)) return null;
+    const stats = safeLstat(path);
+    if (!stats || stats.isSymbolicLink() || !stats.isFile()) return null;
     const parsed = JSON.parse(readFileSync(path, 'utf8'));
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
   } catch {
     return null;
   }
+}
+
+function warningsFor(malformed) {
+  return malformed > 0 ? [`skipped ${malformed} malformed line(s)`] : [];
 }
 
 function deriveSummary(runId, spans, metrics) {
@@ -107,12 +132,17 @@ function collectRuns(dir, exclude = []) {
     const runId = name.slice(0, -'.jsonl'.length);
     if (!isValidRunId(runId) || excludeSet.has(runId)) continue;
     const path = join(tracesDir, name);
+    const stats = safeLstat(path);
+    if (!stats || stats.isSymbolicLink() || !stats.isFile()) continue;
     const parsed = parseTraceFile(path);
-    if (!parsed.spans.length) continue;
+    if (parsed.missing) continue;
+    if (!parsed.spans.length && parsed.malformed === 0) continue;
     const metrics = readMetricsFile(dir, runId);
-    let mtimeMs = 0;
-    try { mtimeMs = statSync(path).mtimeMs; } catch { /* ignore */ }
-    collected.push({ ...deriveSummary(runId, parsed.spans, metrics), malformedLines: parsed.malformed, mtimeMs });
+    collected.push({
+      ...deriveSummary(runId, parsed.spans, metrics),
+      malformedLines: parsed.malformed,
+      mtimeMs: stats.mtimeMs,
+    });
   }
   collected.sort((a, b) => {
     const sa = String(a.startTs ?? '');
@@ -134,6 +164,8 @@ function publicRunSummary(entry) {
     status: entry.status,
     spanCount: entry.spanCount,
     errorCount: entry.errorCount,
+    malformedLines: entry.malformedLines || 0,
+    warnings: warningsFor(entry.malformedLines || 0),
     startTs: entry.startTs,
     endTs: entry.endTs,
     durationMs: entry.durationMs,
@@ -165,12 +197,19 @@ export function lastTraceRun({ dir = resolveObservabilityDir(), exclude = [] } =
 export function readTraceRun(runId, { dir = resolveObservabilityDir() } = {}) {
   if (!isValidRunId(runId)) return null;
   const path = join(dir, TRACES_DIRNAME, `${runId}.jsonl`);
-  if (!existsSync(path)) return null;
+  const stats = safeLstat(path);
+  if (!stats || stats.isSymbolicLink() || !stats.isFile()) return null;
   const parsed = parseTraceFile(path);
-  if (!parsed.spans.length) return null;
+  if (parsed.missing) return null;
+  if (!parsed.spans.length && parsed.malformed === 0) return null;
   const metrics = readMetricsFile(dir, runId);
   const summary = deriveSummary(runId, parsed.spans, metrics);
-  const out = { ...summary, spans: parsed.spans };
+  const out = {
+    ...summary,
+    malformedLines: parsed.malformed,
+    warnings: warningsFor(parsed.malformed),
+    spans: parsed.spans,
+  };
   if (metrics) out.metrics = metrics;
   return out;
 }

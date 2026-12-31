@@ -192,7 +192,7 @@ describe('pipeline', () => {
     });
     registerStep('test-fail', () => {
       order.push('fail');
-      return { ok: false, errors: ['boom at /home/secret/file.txt with token=abc123'] };
+      return { ok: false, errors: ['boom at /etc and /secret and /home/a/My File.pdf with token=abc123'] };
     });
     registerStep('test-never', () => {
       neverRan = true;
@@ -214,13 +214,11 @@ describe('pipeline', () => {
       assert.equal(result.steps[1].status, 'error');
       assert.ok(result.steps[1].errors.length >= 1);
       const errorText = result.steps[1].errors.join('\n');
-      assert.ok(!errorText.includes('/home/secret'));
-      assert.ok(!errorText.includes('token=abc123'));
+      for (const raw of ['/etc', '/secret', 'My File.pdf', 'token=abc123']) assert.ok(!errorText.includes(raw), errorText);
       const allTraceText = traceFiles(obsDir)
         .map((f) => readFileSync(join(obsDir, 'traces', f), 'utf8'))
         .join('\n');
-      assert.ok(!allTraceText.includes('/home/secret'));
-      assert.ok(!allTraceText.includes('token=abc123'));
+      for (const raw of ['/etc', '/secret', 'My File.pdf', 'token=abc123']) assert.ok(!allTraceText.includes(raw), `trace leaked ${raw}`);
       assert.equal(traceFiles(obsDir).length, 3, 'pipeline + pass + fail runs');
       assert.equal(existsSync(join(obsDir, 'traces', `${result.steps[0].runId}.jsonl`)), true);
       assert.equal(existsSync(join(obsDir, 'traces', `${result.steps[1].runId}.jsonl`)), true);

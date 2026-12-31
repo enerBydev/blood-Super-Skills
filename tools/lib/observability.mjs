@@ -71,14 +71,14 @@ export function sanitizeText(value, { maxLength = 300 } = {}) {
   let s = value instanceof Error ? (value.message || value.name || 'Error') : String(value ?? '');
   s = s.replace(/\s+/g, ' ').trim();
   for (const [re, replacement] of SECRET_VALUE_PATTERNS) s = s.replace(re, replacement);
-  // Windows drive paths.
-  s = s.replace(/\b[A-Za-z]:\\(?:[^\\\s]+\\)*[^\\\s]*/g, '<path>');
-  // Relative traversal paths such as ../../etc/passwd.
-  s = s.replace(/(?<![\w.-])(?:\.{1,2}\/)+(?:[\w.@+-]+\/?)+/g, '<path>');
-  // Absolute POSIX paths such as /home/user/file or /etc/passwd.
-  s = s.replace(/(?<![\w.-])\/(?:[\w.@+-]+\/)+[\w.@+-]*/g, '<path>');
-  // Multi-segment relative paths such as knowledge/upstream/foo.md.
-  s = s.replace(/(?<![\w.-])(?:[\w.@+-]+\/){2,}[\w.@+-]*/g, '<path>');
+  // Windows drive paths (including spaces inside segments).
+  s = s.replace(/\b[A-Za-z]:\\[^:\r\n;,"'\])]*/g, '<path>');
+  // Relative traversal paths such as ../../etc/passwd or ../../My File.pdf.
+  s = s.replace(/(?<![\w.-])(?:\.{1,2}\/)+(?:[\w.@+-]+(?:\/[\w.@+-]+)*)(?: (?:[\w.@+-]*\/[\w.@+-]+|[\w.@+-]*\.[A-Za-z0-9]{1,8}))*/g, '<path>');
+  // Absolute POSIX paths including single-segment (/etc, /secret) and paths with spaces.
+  s = s.replace(/(?<![\w.-])\/(?:[\w.@+-]+\/)*[\w.@+-]+(?: (?:[\w.@+-]*\/[\w.@+-]+|[\w.@+-]*\.[A-Za-z0-9]{1,8}))*/g, '<path>');
+  // Relative multi-segment paths such as knowledge/upstream/foo.md or docs/My File.pdf.
+  s = s.replace(/(?<![\w.-])(?:[\w.@+-]+\/)+[\w.@+-]+(?: (?:[\w.@+-]*\/[\w.@+-]+|[\w.@+-]*\.[A-Za-z0-9]{1,8}))*/g, '<path>');
   if (s.length > maxLength) s = `${s.slice(0, Math.max(0, maxLength - 1))}…`;
   return s;
 }
@@ -128,32 +128,86 @@ function isSensitiveKey(key) {
   return false;
 }
 
-const SAFE_STRING_KEYS = new Set([
-  'scope', 'name', 'step', 'steps', 'command', 'service', 'status', 'mode',
-  'kind', 'tool', 'version', 'bundle', 'flag', 'check',
-]);
-const SAFE_STRING_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,47}$/;
 const SAFE_KEY_RE = /^[A-Za-z0-9_.-]{1,64}$/;
+const MAX_ARG_KEYS = 32;
+
+function normalizeEnums(enums) {
+  const map = new Map();
+  if (!enums || typeof enums !== 'object') return map;
+  for (const [key, values] of Object.entries(enums)) {
+    if (typeof key !== 'string' || !key) continue;
+    if (Array.isArray(values) || values instanceof Set) {
+      map.set(key, new Set([...values].filter((v) => typeof v === 'string')));
+    }
+  }
+  return map;
+}
+
+function isAllowedEnum(enums, key, value) {
+  const allowed = enums.get(String(key));
+  return Boolean(allowed && typeof value === 'string' && allowed.has(value) && !hasSecretPattern(value));
+}
+
+function redactAllowedValue(key, value, enums) {
+  if (value === null || value === undefined) return value ?? null;
+  const t = typeof value;
+  if (t === 'string') {
+    if (!isSensitiveKey(key) && isAllowedEnum(enums, key, value)) return value;
+    if (isRedactionMarker(value)) return value;
+    return redactString(value);
+  }
+  if (t === 'number') {
+    if (isSensitiveKey(key)) return redactString(safeJson(value));
+    return Number.isFinite(value) ? value : redactString(String(value));
+  }
+  if (t === 'boolean') {
+    if (isSensitiveKey(key)) return redactString(safeJson(value));
+    return value;
+  }
+  if (t === 'bigint') return redactString(String(value));
+  if (t === 'function' || t === 'symbol') return '[redacted]';
+  return redactString(safeJson(value));
+}
 
 /**
  * Deep redact an argument bag (e.g. MCP tool arguments).
- * Keeps only allow-listed safe scalar fields; everything else becomes a
- * non-reversible redaction marker with length + sha256 prefix.
+ * Strings are kept only when the key is in the enum allowlist and the value is
+ * an exact validated enum member; numbers/booleans stay safe; everything else
+ * becomes a non-reversible redaction marker. With allowedKeys, unknown keys are
+ * omitted and counted in __redactedKeys.
  */
-export function redactArgs(args) {
+export function redactArgs(args, { enums = {}, allowedKeys = null } = {}) {
   if (args === undefined || args === null) return {};
-  return redactWalk(args, '', 0, new WeakSet());
+  const enumMap = normalizeEnums(enums);
+  if (allowedKeys !== null && allowedKeys !== undefined) {
+    const allowed = allowedKeys instanceof Set ? allowedKeys : new Set(Array.isArray(allowedKeys) ? allowedKeys : []);
+    if (typeof args !== 'object' || Array.isArray(args)) return {};
+    const out = {};
+    let omitted = 0;
+    let included = 0;
+    for (const rawKey of Object.keys(args)) {
+      if (!allowed.has(rawKey) || !SAFE_KEY_RE.test(rawKey) || hasSecretPattern(rawKey) || included >= MAX_ARG_KEYS) {
+        omitted += 1;
+        continue;
+      }
+      out[rawKey] = redactAllowedValue(rawKey, args[rawKey], enumMap);
+      included += 1;
+    }
+    if (omitted > 0) out.__redactedKeys = omitted;
+    return out;
+  }
+  return redactGenericWalk(args, '', 0, new WeakSet(), enumMap);
 }
 
-function redactWalk(value, key, depth, seen) {
+function redactGenericWalk(value, key, depth, seen, enums) {
   if (value === null || value === undefined) return value ?? null;
   const t = typeof value;
-  if (t === 'number') return Number.isFinite(value) ? value : String(value);
-  if (t === 'boolean') return value;
+  if (t === 'number') return isSensitiveKey(key) ? redactString(String(value)) : (Number.isFinite(value) ? value : String(value));
+  if (t === 'boolean') return isSensitiveKey(key) ? redactString(String(value)) : value;
   if (t === 'bigint') return redactString(String(value));
   if (t === 'string') {
     if (isRedactionMarker(value)) return value;
-    if (key && !isSensitiveKey(key) && SAFE_STRING_KEYS.has(String(key).toLowerCase()) && SAFE_STRING_RE.test(value) && !hasSecretPattern(value)) return value;
+    if (key && !isSensitiveKey(key) && isAllowedEnum(enums, key, value)) return value;
     return redactString(value);
   }
   if (t === 'function' || t === 'symbol') return '[redacted]';
@@ -163,7 +217,7 @@ function redactWalk(value, key, depth, seen) {
     if (isSensitiveKey(key)) return redactString(safeJson(value));
     seen.add(value);
     try {
-      return value.map((item) => redactWalk(item, key, depth + 1, seen));
+      return value.map((item) => redactGenericWalk(item, key, depth + 1, seen, enums));
     } finally {
       seen.delete(value);
     }
@@ -172,10 +226,13 @@ function redactWalk(value, key, depth, seen) {
   seen.add(value);
   try {
     const out = {};
+    let count = 0;
     for (const rawKey of Object.keys(value)) {
+      if (count >= MAX_ARG_KEYS) break;
       const keyOk = SAFE_KEY_RE.test(rawKey) && !hasSecretPattern(rawKey);
       const safeKey = keyOk ? rawKey : '[redacted-key]';
-      out[safeKey] = redactWalk(value[rawKey], safeKey === '[redacted-key]' ? 'secret' : rawKey, depth + 1, seen);
+      out[safeKey] = redactGenericWalk(value[rawKey], safeKey === '[redacted-key]' ? 'secret' : rawKey, depth + 1, seen, enums);
+      count += 1;
     }
     return out;
   } finally {
