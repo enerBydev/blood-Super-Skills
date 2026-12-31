@@ -21,7 +21,7 @@ cd blood-Super-Skills
 ./install.sh --check              # Node, bundle, índice y validación
 ```
 
-El instalador crea **symlinks** a `skills/bloodlang*` (las actualizaciones del bundle se reflejan al instante), enlaza `bloodlang` en `~/.local/bin` y muestra la configuración MCP exacta con rutas absolutas. Desinstalación: `./install.sh --uninstall`. Soporte por harness y verificación en `docs/public/HARNESSES.md`.
+El instalador crea **symlinks** a `skills/bloodlang*` (las actualizaciones del bundle se reflejan al instante), enlaza `bloodlang` en `~/.local/bin` y muestra la configuración MCP exacta con rutas absolutas. Desinstalación: `./install.sh --uninstall` (solo elimina los symlinks gestionados por esta instalación; no borra archivos del usuario). Soporte por harness y verificación en `docs/public/HARNESSES.md`.
 
 ### Uso directo del CLI (sin instalar nada)
 

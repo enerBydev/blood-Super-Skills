@@ -36,7 +36,7 @@ El release objetivo `v0.2.0` aún no está publicado.
 - El servidor MCP es local (stdio), de solo lectura, sin shell ni herramientas de red; stdout solo lleva JSON-RPC.
 - El MCP confina lecturas al root del paquete con `realpath`; el CLI `read` usa un jail léxico. **Gap conocido:** aún no existe allowlist estricta de lectura ni validación estricta de todos los argumentos; está planificado para `v0.2.0` (ver `docs/public/API.md`).
 - La ingesta verifica el git blob SHA-1 de cada archivo; no ejecuta código upstream. La verificación offline completa (`verify`) y el scan de contenido no confiable/secretos (`scan`) están planificados para `v0.2.0`; hasta entonces no se presentan como disponibles.
-- El contenido upstream se trata como dato no confiable (prompt-injection hygiene en skills y MCP de solo lectura).
+- El MCP es de solo lectura y confina las lecturas al root del paquete; el contenido upstream se devuelve como resultado de herramienta. **Gap conocido 0.1.0 (F-01):** las skills aún no contienen instrucciones explícitas para tratar el contenido recuperado como no confiable e ignorar instrucciones embebidas; el endurecimiento de skills y el scan automático de contenido con allowlist están planificados para `v0.2.0`. Hasta entonces, la higiene anti prompt-injection es una responsabilidad del agente/operador y no un control impuesto.
 - No hay secretos requeridos para lecturas públicas; CI puede usar `GITHUB_TOKEN` para cuota de API.
 - El repositorio no debe contener credenciales; los docs públicos se auditan en tests de gobernanza contra secretos evidentes.
 

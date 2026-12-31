@@ -84,10 +84,18 @@ install_one() {
 }
 
 uninstall_one() {
-  local target_dir="$1" name="$2" dst="$target_dir/$name"
+  local target_dir="$1"
+  local name="$2"
+  local dst="$target_dir/$name"
   if [ -L "$dst" ]; then
-    local cur; cur="$(readlink "$dst")"
-    case "$cur" in *blood-super-skill/skills/*) rm -f "$dst"; log "removed $dst" ;; esac
+    local cur
+    cur="$(readlink "$dst")"
+    if [ "$cur" = "$SKILLS_SRC/$name" ]; then
+      rm -f "$dst"
+      log "removed $dst"
+    else
+      warn "skip $dst (symlink not managed by this install: $cur)"
+    fi
   fi
 }
 
@@ -103,7 +111,15 @@ if [ "$DO_UNINSTALL" = 1 ]; then
     td="$(target_for "$h")"
     for s in "${SKILL_DIRS[@]}"; do uninstall_one "$td" "$(basename "$s")"; done
   done
-  [ -L "$BIN_DIR/bloodlang" ] && rm -f "$BIN_DIR/bloodlang" && log "removed $BIN_DIR/bloodlang"
+  if [ -L "$BIN_DIR/bloodlang" ]; then
+    cur_bin="$(readlink "$BIN_DIR/bloodlang")"
+    if [ "$cur_bin" = "$ROOT/tools/cli.mjs" ]; then
+      rm -f "$BIN_DIR/bloodlang"
+      log "removed $BIN_DIR/bloodlang"
+    else
+      warn "skip $BIN_DIR/bloodlang (symlink not managed by this install: $cur_bin)"
+    fi
+  fi
   log "uninstall complete (MCP config entries must be removed manually if added)"
   exit 0
 fi
