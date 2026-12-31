@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // audit-docs.mjs — deterministic audit of the docs/{public,internal} federation.
 // Zero dependencies, Node >= 20 ESM. Exit codes: 0 ok, 1 audit failure, 2 usage.
-import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -39,25 +39,66 @@ export const REQUIRED_FILES = {
   ],
 };
 
-// Uppercase standalone marker tokens only: lowercase Spanish/English prose ("todo")
-// and words that merely contain the letters (e.g. "TODOS", "mastodon") do not match.
-export const PLACEHOLDER_RE = /(?<![A-Za-z0-9_])(?:TODO|TBD|FIXME)(?![A-Za-z0-9_])/;
+// Prose-only placeholder policy: uppercase tokens at token boundaries. ASCII
+// letters/digits block a match; underscore, punctuation and whitespace are
+// boundaries (so TODO_ITEM is flagged while todo, TODOS and mastodon are not).
+export const PLACEHOLDER_RE = /(?<![A-Za-z0-9])(?:TODO|TBD|FIXME)(?![A-Za-z0-9])/;
 
 const EXTERNAL_LINK_RE = /^(?:[A-Za-z][A-Za-z0-9+.-]*:|\/\/)/;
 const FENCE_RE = /^(`{3,}|~{3,})/;
+const URL_RE = /(?:\b[A-Za-z][A-Za-z0-9+.-]*:\/\/|\bmailto:|\bwww\.)\S+/gi;
+const MANIFEST_HEADER_RE = /^(?:file|files|file\s*name|path|paths|file\s*path|filepath|relative\s*path)$/i;
 
 function addError(errors, repo, code, message) {
   errors.push({ repo, code, message });
 }
 
-/** Parse .gitmodules into [{ name, path, url }] (simple git-config subset). */
+function stripGitConfigComment(line) {
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '\\' && inQuotes && i + 1 < line.length) { i++; continue; }
+    if (ch === '"') { inQuotes = !inQuotes; continue; }
+    if (!inQuotes && (ch === '#' || ch === ';')) return line.slice(0, i);
+  }
+  return line;
+}
+
+function parseGitConfigValue(raw) {
+  const s = stripGitConfigComment(raw).trim();
+  let out = '';
+  let inQuotes = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inQuotes) {
+      if (ch === '\\' && i + 1 < s.length) {
+        const next = s[++i];
+        if (next === 'n') out += '\n';
+        else if (next === 't') out += '\t';
+        else if (next === 'b') out += '\b';
+        else out += next;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        out += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else {
+      out += ch;
+    }
+  }
+  return out.trim();
+}
+
+/** Parse .gitmodules into [{ name, path, url }] with git-config semantics. */
 export function parseGitmodules(text) {
   const sections = [];
   let current = null;
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line || line.startsWith('#') || line.startsWith(';')) continue;
-    const header = /^\[submodule\s+"([^"]+)"\]$/.exec(line);
+    const line = stripGitConfigComment(raw).trim();
+    if (!line) continue;
+    const header = /^\[submodule\s+"([^"]+)"\]$/i.exec(line);
     if (header) {
       current = { name: header[1], path: null, url: null };
       sections.push(current);
@@ -68,12 +109,8 @@ export function parseGitmodules(text) {
     const kv = /^([A-Za-z][A-Za-z0-9-]*)\s*=\s*(.*)$/.exec(line);
     if (!kv) continue;
     const key = kv[1].toLowerCase();
-    let value = kv[2].trim();
-    if (value.length >= 2 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))) {
-      value = value.slice(1, -1);
-    }
-    if (key === 'path') current.path = value;
-    else if (key === 'url') current.url = value;
+    if (key === 'path') current.path = parseGitConfigValue(kv[2]);
+    else if (key === 'url') current.url = parseGitConfigValue(kv[2]);
   }
   return sections;
 }
@@ -86,7 +123,7 @@ export function isInitializedRepo(dir) {
   return readdirSync(dir).some((name) => name !== '.git');
 }
 
-/** Sorted repo-relative paths of all regular files, skipping .git. */
+/** Sorted repo-relative paths of all entries except directories and .git (symlinks included). */
 export function listRepoFiles(dir) {
   const out = [];
   const walk = (abs, rel) => {
@@ -117,10 +154,9 @@ function normalizeManifestEntry(cell) {
   return p;
 }
 
-/** Extract file paths from markdown tables in FILE-MANIFEST.md (first column after header). */
-export function parseManifestPaths(text) {
-  const entries = [];
+function extractMarkdownTables(text) {
   const lines = text.split(/\r?\n/);
+  const tables = [];
   let i = 0;
   while (i < lines.length) {
     if (!/^\s*\|/.test(lines[i])) { i++; continue; }
@@ -131,41 +167,123 @@ export function parseManifestPaths(text) {
     }
     const sepIndex = rows.findIndex((cells) => cells.length > 0 && cells.every((c) => /^:?-{1,}:?$/.test(c)));
     if (sepIndex < 0) continue;
-    for (let r = sepIndex + 1; r < rows.length; r++) {
-      const first = rows[r][0] ?? '';
-      if (!first.trim()) continue;
-      entries.push(normalizeManifestEntry(first));
-    }
+    const headerRows = rows.slice(0, sepIndex);
+    tables.push({
+      header: headerRows[headerRows.length - 1] ?? [],
+      rows: rows.slice(sepIndex + 1),
+    });
   }
-  return entries;
+  return tables;
 }
 
-function stripMarkdownForLinks(text) {
+/**
+ * Extract file paths from the inventory table in FILE-MANIFEST.md.
+ * The inventory is the first Markdown table whose first header cell is a
+ * path-like name (File, Files, Path, Paths, File path, Filepath, Relative path;
+ * case-insensitive). If no table has such a header, the first Markdown table is
+ * used. Any other explanatory tables are ignored.
+ */
+export function parseManifestPaths(text) {
+  const tables = extractMarkdownTables(text);
+  if (!tables.length) return [];
+  const inventory = tables.find((t) => MANIFEST_HEADER_RE.test((t.header[0] ?? '').replace(/`/g, '').trim()))
+    ?? tables[0];
+  return inventory.rows
+    .map((row) => normalizeManifestEntry(row[0] ?? ''))
+    .filter(Boolean);
+}
+
+export function stripMarkdownNonProse(text) {
   const lines = text.split(/\r?\n/);
   const out = [];
   let fence = null;
   for (const line of lines) {
     const trimmed = line.trim();
-    if (!fence) {
-      const m = FENCE_RE.exec(trimmed);
-      if (m) {
-        fence = { char: m[1][0], len: m[1].length };
-        out.push('');
-        continue;
-      }
-      out.push(line);
-    } else {
+    if (fence) {
       const close = /^(`{3,}|~{3,})\s*$/.exec(trimmed);
       if (close && close[1][0] === fence.char && close[1].length >= fence.len) fence = null;
       out.push('');
+      continue;
     }
+    if (trimmed !== '') {
+      const open = FENCE_RE.exec(trimmed);
+      if (open) {
+        fence = { char: open[1][0], len: open[1].length };
+        out.push('');
+        continue;
+      }
+    }
+    // Indented code blocks: 4 spaces or a leading tab (treated like fenced code).
+    if (/^(?: {4}| {0,3}\t)/.test(line)) {
+      out.push('');
+      continue;
+    }
+    out.push(line);
   }
   return out.join('\n')
     .replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' '))
     .replace(/(`+)([^`]*?)\1/g, (m) => ' '.repeat(m.length));
 }
 
-function linkTargetFromRaw(raw) {
+export function stripUrls(text) {
+  return text.replace(URL_RE, (m) => ' '.repeat(m.length));
+}
+
+function findClosingBracket(text, openIndex) {
+  let depth = 0;
+  for (let i = openIndex; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '\\') { i++; continue; }
+    if (ch === '[') depth++;
+    else if (ch === ']') {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function findClosingParen(text, openIndex) {
+  let depth = 0;
+  for (let i = openIndex; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === '\\') { i++; continue; }
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+/** Balanced inline link/image scanner: returns [{ start, end, openParen, text, rawTarget }]. */
+export function findInlineMarkdownLinks(text) {
+  const links = [];
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '\\') { i += 2; continue; }
+    if (ch !== '[') { i++; continue; }
+    const closeBracket = findClosingBracket(text, i);
+    if (closeBracket < 0) { i++; continue; }
+    if (text[closeBracket + 1] !== '(') { i++; continue; }
+    const openParen = closeBracket + 1;
+    const closeParen = findClosingParen(text, openParen);
+    if (closeParen < 0) { i++; continue; }
+    links.push({
+      start: i > 0 && text[i - 1] === '!' ? i - 1 : i,
+      end: closeParen + 1,
+      openParen,
+      text: text.slice(i + 1, closeBracket),
+      rawTarget: text.slice(openParen + 1, closeParen),
+    });
+    i = closeParen + 1;
+  }
+  return links;
+}
+
+function parseLinkDestination(raw) {
   const s = raw.trim();
   if (!s) return null;
   if (s.startsWith('<')) {
@@ -181,12 +299,24 @@ function isExternalTarget(target) {
   return target.startsWith('#') || EXTERNAL_LINK_RE.test(target);
 }
 
+function stripLinkDestinations(text) {
+  let out = text;
+  for (const link of [...findInlineMarkdownLinks(text)].reverse()) {
+    out = out.slice(0, link.openParen)
+      + out.slice(link.openParen, link.end).replace(/[^\n]/g, ' ')
+      + out.slice(link.end);
+  }
+  return out.replace(
+    /^( {0,3}\[[^\]]+\]:\s*)(<[^>]+>|\S+)/gm,
+    (m, prefix, target) => prefix + ' '.repeat(target.length),
+  );
+}
+
 export function extractMarkdownLinkTargets(text) {
-  const clean = stripMarkdownForLinks(text);
+  const clean = stripMarkdownNonProse(text);
   const targets = [];
-  const inlineRe = /!?\[[^\]]*\]\(([^)]*)\)/g;
-  for (const m of clean.matchAll(inlineRe)) {
-    const target = linkTargetFromRaw(m[1]);
+  for (const link of findInlineMarkdownLinks(clean)) {
+    const target = parseLinkDestination(link.rawTarget);
     if (target) targets.push(target);
   }
   const defRe = /^ {0,3}\[[^\]]+\]:\s*(<[^>]+>|\S+)/gm;
@@ -204,6 +334,7 @@ function auditGitmodules(root, errors) {
     return;
   }
   const sections = parseGitmodules(readFileSync(gmPath, 'utf8'));
+  const allowedPaths = new Set(SUBMODULE_SPECS.map((s) => s.path));
   for (const spec of SUBMODULE_SPECS) {
     const byPath = sections.filter((s) => s.path === spec.path);
     if (byPath.length === 0) {
@@ -217,6 +348,11 @@ function auditGitmodules(root, errors) {
       if (entry.url !== spec.url) {
         addError(errors, 'project', 'gitmodules-mapping', `.gitmodules ${spec.path} url must be ${spec.url} (found ${entry.url ?? 'none'})`);
       }
+    }
+  }
+  for (const section of sections) {
+    if (!allowedPaths.has(section.path)) {
+      addError(errors, 'project', 'gitmodules-mapping', `.gitmodules has unexpected submodule section "${section.name}" (path: ${section.path ?? 'none'}); only docs/public and docs/internal are allowed`);
     }
   }
 }
@@ -240,12 +376,12 @@ function auditManifest(repoDir, repo, errors) {
       continue;
     }
     const abs = join(repoDir, entry);
-    let isFile = false;
+    let ok = false;
     if (existsSync(abs)) {
       const st = lstatSync(abs);
-      isFile = st.isFile();
+      ok = st.isFile() || st.isSymbolicLink();
     }
-    if (!isFile) {
+    if (!ok) {
       addError(errors, repo, 'manifest-entry-missing', `FILE-MANIFEST.md lists a missing file: ${entry}`);
     }
   }
@@ -255,6 +391,41 @@ function auditManifest(repoDir, repo, errors) {
     }
   }
   return { files, manifestAudited: true };
+}
+
+function auditSymlinks(repoDir, repo, errors) {
+  const repoRoot = resolve(repoDir);
+  const inside = (p) => p === repoRoot || p.startsWith(repoRoot + sep);
+  const walk = (abs, rel) => {
+    for (const name of readdirSync(abs).sort()) {
+      if (name === '.git') continue;
+      const childAbs = join(abs, name);
+      const childRel = rel ? `${rel}/${name}` : name;
+      const st = lstatSync(childAbs);
+      if (st.isSymbolicLink()) {
+        let target = '';
+        try { target = readlinkSync(childAbs); } catch { target = '(unreadable)'; }
+        const lexical = resolve(dirname(childAbs), target);
+        let reason = null;
+        if (!inside(lexical)) {
+          reason = 'target escapes the repository';
+        } else {
+          try {
+            const real = realpathSync(childAbs);
+            if (!inside(real)) reason = 'resolves outside the repository';
+          } catch {
+            reason = 'broken target';
+          }
+        }
+        if (reason) {
+          addError(errors, repo, 'symlink-invalid', `symlink rejected (${reason}): ${childRel} -> ${target}`);
+        }
+      } else if (st.isDirectory()) {
+        walk(childAbs, childRel);
+      }
+    }
+  };
+  walk(repoDir, '');
 }
 
 function auditRequiredFiles(repoDir, repo, errors) {
@@ -269,10 +440,12 @@ function auditRequiredFiles(repoDir, repo, errors) {
 function auditPlaceholders(repoDir, repo, files, errors) {
   for (const rel of files) {
     const abs = join(repoDir, rel);
-    const buf = readFileSync(abs);
+    let buf;
+    try { buf = readFileSync(abs); } catch { continue; }
     if (buf.includes(0)) continue; // binary file
     const text = buf.toString('utf8');
-    const matches = [...new Set(text.match(new RegExp(PLACEHOLDER_RE, 'g')) ?? [])].sort();
+    const prose = stripUrls(stripLinkDestinations(stripMarkdownNonProse(text)));
+    const matches = [...new Set(prose.match(new RegExp(PLACEHOLDER_RE.source, 'g')) ?? [])].sort();
     if (matches.length) {
       addError(errors, repo, 'placeholder-marker', `${rel} contains placeholder marker(s): ${matches.join(', ')}`);
     }
@@ -283,7 +456,8 @@ function auditLinks(repoDir, repo, files, errors) {
   const repoRoot = resolve(repoDir);
   for (const rel of files) {
     if (!rel.toLowerCase().endsWith('.md')) continue;
-    const text = readFileSync(join(repoDir, rel), 'utf8');
+    let text;
+    try { text = readFileSync(join(repoDir, rel), 'utf8'); } catch { continue; }
     for (const rawTarget of extractMarkdownLinkTargets(text)) {
       if (isExternalTarget(rawTarget)) continue;
       let target = rawTarget;
@@ -308,6 +482,7 @@ function auditLinks(repoDir, repo, files, errors) {
 function auditRepo(root, repo, errors) {
   const repoDir = join(root, repo);
   const manifest = auditManifest(repoDir, repo, errors);
+  auditSymlinks(repoDir, repo, errors);
   auditRequiredFiles(repoDir, repo, errors);
   auditPlaceholders(repoDir, repo, manifest.files, errors);
   auditLinks(repoDir, repo, manifest.files, errors);
@@ -415,12 +590,12 @@ export function parseArgs(argv) {
 export const USAGE = `Usage: node scripts/audit-docs.mjs [options]
 
 Audits the federated documentation layout of this repository:
-  - .gitmodules maps docs/public (HTTPS) and docs/internal (SSH) exactly
+  - .gitmodules maps exactly docs/public (HTTPS) and docs/internal (SSH)
   - docs/README.md exists
   - each audited docs repo has README.md, FILE-MANIFEST.md and required files
-  - FILE-MANIFEST.md covers every file, lists no duplicates and no missing paths
+  - FILE-MANIFEST.md inventory table covers every file, no duplicates/missing paths
   - relative Markdown links resolve inside the docs repo
-  - no TODO/TBD/FIXME placeholder markers in docs repos
+  - no prose placeholder markers (TODO/TBD/FIXME) remain
 
 Options:
   --json              Print the report as JSON

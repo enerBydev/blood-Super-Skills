@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { auditDocs, parseGitmodules, parseManifestPaths } from '../scripts/audit-docs.mjs';
@@ -242,6 +242,70 @@ describe('docs audit: manifest failures', () => {
       assert.equal(report.errors.some((e) => e.repo === 'docs/internal'), true);
     });
   });
+
+  test('parses only the inventory table and ignores auxiliary explanatory tables', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/public/FILE-MANIFEST.md', [
+        '',
+        '## Directory legend',
+        '',
+        '| Directory | Purpose |',
+        '| --- | --- |',
+        '| guides | User-facing guides |',
+        '| architecture | Architecture notes |',
+        '',
+        '## Later path-like table',
+        '',
+        '| File | Notes |',
+        '| --- | --- |',
+        '| not-a-real-file.md | ignored because it is not the first path-like table |',
+        '',
+      ].join('\n'));
+      const report = auditDocs(root, { publicOnly: true });
+      assert.equal(report.ok, true, JSON.stringify(report.errors));
+      const parsed = parseManifestPaths([
+        '| Notes | Value |',
+        '| --- | --- |',
+        '| ignore | me |',
+        '',
+        '| Path | Purpose |',
+        '| --- | --- |',
+        '| \`README.md\` | docs |',
+        '',
+      ].join('\n'));
+      assert.deepEqual(parsed, ['README.md']);
+    });
+  });
+
+  test('accepts in-repository symlinks that are listed in the manifest', () => {
+    withFixture((root) => {
+      symlinkSync('README.md', join(root, 'docs/public/alias.md'));
+      addManifestEntry(root, 'docs/public', 'alias.md');
+      const report = auditDocs(root, { publicOnly: true });
+      assert.equal(report.ok, true, JSON.stringify(report.errors));
+    });
+  });
+
+  test('rejects symlinks that escape the docs repository', () => {
+    withFixture((root) => {
+      writeFile(root, 'outside.md', '# Outside\n');
+      symlinkSync('../../outside.md', join(root, 'docs/public/escape.md'));
+      addManifestEntry(root, 'docs/public', 'escape.md');
+      const report = auditDocs(root, { publicOnly: true });
+      assertFailure(report, 'symlink-invalid', 'escape.md');
+      assertFailure(report, 'symlink-invalid', 'escapes the repository');
+    });
+  });
+
+  test('rejects broken symlinks in the docs repository', () => {
+    withFixture((root) => {
+      symlinkSync('missing-target.md', join(root, 'docs/public/guides/broken.md'));
+      addManifestEntry(root, 'docs/public', 'guides/broken.md');
+      const report = auditDocs(root, { publicOnly: true });
+      assertFailure(report, 'symlink-invalid', 'guides/broken.md');
+      assertFailure(report, 'symlink-invalid', 'broken target');
+    });
+  });
 });
 
 describe('docs audit: markdown link failures', () => {
@@ -279,6 +343,31 @@ describe('docs audit: markdown link failures', () => {
       assert.equal(report.ok, true, JSON.stringify(report.errors));
     });
   });
+
+  test('accepts balanced parentheses and nested brackets in valid inline links/images', () => {
+    withFixture((root) => {
+      writeFile(root, 'docs/public/guides/a(1).md', '# Parenthesized filename\n');
+      addManifestEntry(root, 'docs/public', 'guides/a(1).md');
+      appendFile(root, 'docs/public/README.md', '\n[see [1]](guides/a(1).md) and ![img [v1]](guides/a(1).md)\n');
+      const report = auditDocs(root, { publicOnly: true });
+      assert.equal(report.ok, true, JSON.stringify(report.errors));
+    });
+  });
+
+  test('detects broken links with nested brackets in link text', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/public/README.md', '\n[see [1]](missing.md)\n');
+      assertFailure(auditDocs(root, { publicOnly: true }), 'broken-link', 'missing.md');
+    });
+  });
+
+  test('ignores link-like lines inside indented code blocks', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/public/README.md', '\n\n    [indented](missing.md)\n\n\t[tabbed](also-missing.md)\n    [immediate](third-missing.md)\n');
+      const report = auditDocs(root, { publicOnly: true });
+      assert.equal(report.ok, true, JSON.stringify(report.errors));
+    });
+  });
 });
 
 describe('docs audit: placeholder markers', () => {
@@ -302,7 +391,43 @@ describe('docs audit: placeholder markers', () => {
 
   test('does not flag lowercase prose or words containing marker letters', () => {
     withFixture((root) => {
-      appendFile(root, 'docs/public/README.md', '\nTodo list, todos los días, mastodon, XTBDX, TODO_LIST.\n');
+      appendFile(root, 'docs/public/README.md', '\nTodo list, todos los días, mastodon, XTBDX, XTODO, TODO2.\n');
+      const report = auditDocs(root, { publicOnly: true });
+      assert.equal(report.ok, true, JSON.stringify(report.errors));
+    });
+  });
+
+  test('flags underscore-delimited marker tokens such as TODO_ITEM', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/public/README.md', '\nTODO_ITEM FIXME_LATER TBD_NOTE\n');
+      const report = auditDocs(root, { publicOnly: true });
+      assertFailure(report, 'placeholder-marker', 'TODO');
+      assertFailure(report, 'placeholder-marker', 'FIXME');
+      assertFailure(report, 'placeholder-marker', 'TBD');
+    });
+  });
+
+  test('ignores markers in fenced code, indented code, inline code, comments and URLs', () => {
+    withFixture((root) => {
+      writeFile(root, 'docs/public/TODO_ref.md', '# Ref target\n');
+      addManifestEntry(root, 'docs/public', 'TODO_ref.md');
+      appendFile(root, 'docs/public/README.md', [
+        '',
+        '',
+        '\`\`\`md',
+        'TODO in fenced code',
+        '\`\`\`',
+        '',
+        '    TODO in indented code',
+        '',
+        'Inline \`TODO in inline code\` and <!-- TODO in comment --> and',
+        'https://example.com/TODO/path and www.example.com/TBD/page and mailto:TODO@example.com.',
+        'A [link](https://example.com/FIXME/path) destination is not prose.',
+        'A reference definition destination is not prose either:',
+        '',
+        '[ref]: TODO_ref.md',
+        '',
+      ].join('\n'));
       const report = auditDocs(root, { publicOnly: true });
       assert.equal(report.ok, true, JSON.stringify(report.errors));
     });
@@ -331,6 +456,38 @@ describe('docs audit: federation structure', () => {
       assertFailure(auditDocs(root), 'gitmodules-mapping', 'docs/internal');
       writeFileSync(gm, original.replace('path = docs/public', 'path = docs/public-other'));
       assertFailure(auditDocs(root, { publicOnly: true }), 'gitmodules-mapping', 'docs/public');
+    });
+  });
+
+  test('accepts case-insensitive section names, git-config comments and quoted values', () => {
+    withFixture((root) => {
+      const gm = join(root, '.gitmodules');
+      writeFileSync(gm, [
+        '[Submodule "docs/public"]',
+        '\tPATH = "docs/public"',
+        '\tURL = https://github.com/enerBydev/blood-Super-Skills-docs.git # public docs',
+        '[SUBMODULE "docs/internal"]',
+        '\tpath = docs/internal ; private docs',
+        '\turl = "git@github.com:enerBydev/blood-Super-Skills-docs-internal.git" # ssh',
+        '',
+      ].join('\n'));
+      const report = auditDocs(root, { publicOnly: true });
+      assert.equal(report.ok, true, JSON.stringify(report.errors));
+    });
+  });
+
+  test('rejects unexpected extra submodule sections', () => {
+    withFixture((root) => {
+      appendFile(root, '.gitmodules', [
+        '',
+        '[submodule "extra"]',
+        '\tpath = docs/extra',
+        '\turl = https://example.com/extra.git',
+        '',
+      ].join('\n'));
+      const report = auditDocs(root, { publicOnly: true });
+      assertFailure(report, 'gitmodules-mapping', 'extra');
+      assertFailure(report, 'gitmodules-mapping', 'docs/extra');
     });
   });
 
@@ -444,6 +601,9 @@ describe('docs audit: CLI usage and parsing', () => {
   });
 });
 
+// Real-repository checks skip gracefully for public-only checkouts: the public
+// test needs an initialized docs/public submodule, and the internal test runs
+// only when docs/internal/README.md exists.
 describe('docs audit: real repository', () => {
   const publicReady = existsSync(join(repoRoot, 'docs/public/.git')) && existsSync(join(repoRoot, 'docs/public/README.md'));
   const internalReady = existsSync(join(repoRoot, 'docs/internal/README.md'));

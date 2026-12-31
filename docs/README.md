@@ -99,19 +99,44 @@ same way.
 `node scripts/audit-docs.mjs` (zero dependencies) validates:
 
 - `.gitmodules` maps `docs/public` to the HTTPS URL above and `docs/internal` to
-  the SSH URL above, with no credentials embedded.
+  the SSH URL above, with no credentials embedded. Parsing follows git-config
+  semantics: section and key names are case-insensitive, quoted values and
+  inline `#`/`;` comments are handled, and the file must declare exactly these
+  two submodule sections (any unexpected extra submodule section fails).
 - `docs/README.md` exists.
 - Each audited docs repository has `README.md`, `FILE-MANIFEST.md` and its
   required files.
 - `FILE-MANIFEST.md` covers every file in that repository exactly once (including
-  itself), and every listed path exists.
-- Relative Markdown links resolve within the docs repository (HTTP/HTTPS,
-  mailto and anchor links are ignored).
-- No pending placeholder markers remain (the uppercase placeholder tokens defined by
-  `scripts/audit-docs.mjs`).
+  itself), and every listed path exists. The inventory is the first Markdown
+  table whose first header cell is a path-like name (`File`, `Files`, `Path`,
+  `Paths`, `File path`, `Filepath`, `Relative path`; case-insensitive). If no
+  table has such a header, the first Markdown table is used. Additional
+  explanatory tables are ignored.
+- Symlinks inside a docs repository are handled explicitly: in-repository
+  symlinks are accepted and must be listed in `FILE-MANIFEST.md`; broken
+  symlinks and symlinks whose target lexically or physically escapes the docs
+  repository are rejected with `symlink-invalid`.
+- Relative Markdown links resolve within the docs repository. Inline links and
+  images are extracted with balanced bracket and parenthesis matching (link text
+  may contain `[nested]` brackets and destinations may contain `(parentheses)`),
+  and reference definitions are checked. Links inside fenced code,
+  4-space/tab-indented code blocks, inline code and HTML comments are ignored;
+  external scheme URLs, `mailto:` and anchors are ignored.
+- Placeholder detection is prose-only. Fenced code, 4-space/tab-indented code
+  blocks, inline code, HTML comments, link destinations and URLs are stripped
+  before scanning. Markers are the uppercase placeholder tokens defined in
+  `scripts/audit-docs.mjs` at token boundaries: ASCII letters and digits block a
+  match, while underscore, punctuation and whitespace are boundaries. Thus
+  underscore-delimited uppercase variants (a marker followed by `_ITEM`, for
+  example) are flagged, while lowercase prose (`todo`), pluralized uppercase
+  forms, marker words followed by a digit and words such as `mastodon` are not.
 
 By default `docs/public` is required and `docs/internal` is audited only when
 initialized. `--require-internal` makes a missing `docs/internal` a failure;
 `--public-only` skips `docs/internal` even when present; `--json` emits a
 machine-readable report. Exit codes: `0` success, `1` audit failure, `2` usage
 error.
+
+The real-repository tests in `tests/docs-audit.test.mjs` skip the public check
+when `docs/public` is not initialized and run the internal check only when
+`docs/internal/README.md` exists, so public-only CI stays green.
