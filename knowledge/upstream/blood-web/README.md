@@ -3,7 +3,7 @@
 > [!WARNING]
 > This is experimental and very early — do not rely on it. It may change entirely or be removed without notice.
 
-A web framework for [Blood](https://github.com/anomalyco/blood) (`v4`, Blood `0.0.28`). Write pages, servers, and islands in one language; each page ships only the runtime it uses, from **0 B of JS and WASM** up to a full-stack app with state-preserving hot reload.
+A web framework for [Blood](https://github.com/anomalyco/blood) (`v4`, Blood `0.0.29`). Write pages, servers, and islands in one language; each page ships only the runtime it uses, from **0 B of JS and WASM** up to a full-stack app with state-preserving hot reload.
 
 - **No user-written JS or TS.** Apps are Blood only. The framework ships its own dependency-free JS in `js/` (and embeds the core bundles in `web.runtime`): a tiny Tier 1 tap runtime, single-request Tier 2 boot+core bundles with lazy motion/net/host chunks, and optional Canvas 2D, WebGL2, Web Audio, and Worker adapters.
 - **Zero-import WASM.** Islands are freestanding `wasm32-unknown-unknown` modules exporting `bw_call` with no host imports, no `wasm-bindgen`, and no Node, npm, or Vite in the build.
@@ -30,19 +30,19 @@ A web framework for [Blood](https://github.com/anomalyco/blood) (`v4`, Blood `0.
 
 ## Measured sizes
 
-Measured Dec 31, 2026 (`bun scripts/sizes.mjs`, Blood `0.0.28`, `--opt z --lto full`, direct compiler output without `wasm-opt`):
+Measured Dec 31, 2026 (`bun scripts/sizes.mjs`, Blood `0.0.29`, `--opt z --lto full`, direct compiler output without `wasm-opt`):
 
 ### JS runtime
 
 | File | Loaded when | Raw | Gzip (-9) | Brotli (-11) |
 | --- | --- | ---: | ---: | ---: |
 | `blood-tap.min.js` | Tier 1 (declarative actions, 0 WASM) | 2,155 B | 1,080 B | **928 B** |
-| `blood-boot-slots-pure.min.js` | Tier 2, pure `web.slots` (no VDOM or lazy chunks) | 18,427 B | 7,247 B | **6,484 B** |
-| `blood-boot-prod.min.js` | Tier 2 default (boot + core; no HMR, trap names, or trace) | 32,326 B | 11,759 B | **10,537 B** |
-| `blood-boot.min.js` | Tier 2 dev/HMR (boot + core + HMR swap + `bw:trace`) | 34,624 B | 12,716 B | **11,459 B** |
+| `blood-boot-slots-pure.min.js` | Tier 2, pure `web.slots` (no VDOM or lazy chunks) | 18,468 B | 7,273 B | **6,531 B** |
+| `blood-boot-prod.min.js` | Tier 2 default (boot + core; no HMR, trap names, or trace) | 32,367 B | 11,786 B | **10,552 B** |
+| `blood-boot.min.js` | Tier 2 dev/HMR (boot + core + HMR swap + `bw:trace`) | 34,665 B | 12,747 B | **11,391 B** |
 | `blood-motion.min.js` | Lazy, when an island uses motion | 2,283 B | 1,019 B | **912 B** |
 | `blood-net.min.js` | Lazy, when an island uses fetch/SSE/routes/timers | 6,809 B | 2,712 B | **2,412 B** |
-| `blood-host.min.js` | Lazy, when an island uses browser hooks/observers | 33,389 B | 11,769 B | **10,589 B** |
+| `blood-host.min.js` | Lazy, when an island uses browser hooks/observers | 38,588 B | 13,514 B | **12,145 B** |
 | `blood-canvas2d.min.js` | Optional Canvas 2D | 5,564 B | 1,989 B | **1,786 B** |
 | `blood-gpu.min.js` | Optional WebGL2 | 9,221 B | 3,018 B | **2,716 B** |
 | `blood-audio.min.js` | Optional Web Audio | 11,966 B | 4,342 B | **3,966 B** |
@@ -53,13 +53,13 @@ Measured Dec 31, 2026 (`bun scripts/sizes.mjs`, Blood `0.0.28`, `--opt z --lto f
 
 | Module | Raw | Gzip (-9) | Brotli (-11) |
 | --- | ---: | ---: | ---: |
-| `slots-counter.wasm` (`web.slots.dispatch`) | 19,265 B | 9,511 B | **8,666 B** |
-| `counter.wasm` (`web.host.dispatch_bare`) | 65,047 B | 29,642 B | **25,863 B** |
-| `todo-mini.wasm` (`web.host.dispatch_bare`, keyed list + forms) | 80,895 B | 36,034 B | **31,183 B** |
-| `crud.wasm` (`web.host.dispatch`, routes, auth, forms, 1k rows) | 213,225 B | 90,087 B | **75,818 B** |
-| `todo.release.wasm` (full-stack To-Do showcase) | 310,567 B | 129,145 B | **107,274 B** |
+| `slots-counter.wasm` (`web.slots.dispatch`) | 17,975 B | 8,954 B | **8,204 B** |
+| `counter.wasm` (`web.host.dispatch_bare`) | 61,028 B | 27,788 B | **24,396 B** |
+| `todo-mini.wasm` (`web.host.dispatch_bare`, keyed list + forms) | 75,256 B | 33,325 B | **29,153 B** |
+| `crud.wasm` (`web.host.dispatch`, routes, auth, forms, 1k rows) | 195,080 B | 82,957 B | **70,971 B** |
+| `todo.release.wasm` (full-stack To-Do showcase) | 292,846 B | 120,015 B | **100,893 B** |
 
-Combined `slots-counter.wasm` + `blood-boot-slots-pure.min.js` is **37,692 B** raw, **16,758 B** gzip (-9), and **15,150 B** (14.79 KiB) Brotli (-11). Pass `--wasm-opt` to `bun scripts/sizes.mjs` to also measure `wasm-opt -Oz` when Binaryen is installed.
+Combined `slots-counter.wasm` + `blood-boot-slots-pure.min.js` is **36,443 B** raw, **16,227 B** gzip (-9), and **14,735 B** (14.39 KiB) Brotli (-11). Pass `--wasm-opt` to `bun scripts/sizes.mjs` to also measure `wasm-opt -Oz` when Binaryen is installed.
 
 `web.host.dispatch_bare` is for single-`App` production islands that do not need HMR snapshot/restore, springs, or `net`/SSE/timer/route/shortcut effects. It supports `init`, `App.on_mount`, DOM events, `Cmds.send`, `Cmds.focus`, and `Cmds.skip_draw`; other `Cmds.*` calls are ignored, so use `web.host.dispatch` for those. For tiny standalone islands or large flat keyed lists, use `pkg/web/slots` (`web.slots.dispatch`).
 
@@ -111,7 +111,7 @@ Package {
 }
 ```
 
-- **Build:** use the Blood version this commit pins in `workspace.blood` (`0.0.28`), and the same `blood build ... --target wasm32-unknown-unknown` flags as [below](#build--test). `examples/counter` and `examples/slots-counter` are small packages to start from.
+- **Build:** use the Blood version this commit pins in `workspace.blood` (`0.0.29`), and the same `blood build ... --target wasm32-unknown-unknown` flags as [below](#build--test). `examples/counter` and `examples/slots-counter` are small packages to start from.
 - **Update:** to move to another commit, change `rev` and run `blood pkg lock`. To follow `dev` instead, run `blood pkg add https://github.com/anomalyco/blood-web.git --branch dev --path pkg/web`; `package.lock` still pins one commit until you run `blood pkg update web`.
 - **Companion packages:** add the same `.Git` source with its `path` and `name`, e.g. `--path pkg/web/slots --name web.slots`, `--path pkg/web/runtime --name web.runtime`, `--path pkg/web/build --name web.build`, `--path pkg/web/http --name web.http`, `--path pkg/web/auth --name web.auth`, `--path pkg/web/auth/sql --name web.auth.sql`, `--path pkg/sync --name sync`, `--path pkg/sync/sql --name sync.sql`, or `--path pkg/web/sync --name web.sync`.
 - **JS runtime (no manual copying):** `web.runtime` embeds `blood-tap`, `blood-boot-prod`, `blood-boot`, `blood-boot-slots-pure`, `blood-motion`, `blood-net`, and `blood-host`. `web.build.Site` falls back to them automatically when `js/` is absent (defaulting to `blood-boot-prod.min.js`), and live servers can call `web.http.serve_runtime_prefix(req, "/assets/")` alongside `web.runtime.boot_url()` / `tap_url()` / `slots_boot_url()`. Browser islands depending only on `web` pay zero bytes. Optional adapters (`blood-{canvas2d,gpu,audio,worklet,worker}.min.js`) are copied from `js/` at the same commit when used.
@@ -144,10 +144,10 @@ bun js/serve.mjs target/landing-dist 4173
 
 ### Windows x64
 
-Requires LLVM 16+ (`clang.exe`, `lld-link.exe`, and `wasm-ld.exe`), MSVC C++ Build Tools with the Windows SDK, and [Bun](https://bun.sh) for the JS test suites and `js/serve.mjs` (pass `-SkipJs` to skip the JS step). `scripts/build-windows.ps1` works in Windows PowerShell 5.1 and PowerShell 7, downloads and SHA-256-verifies the official Blood `0.0.28` Windows x64 archive (unless `-BloodBin` or `BLOOD_BIN` is set), and keeps `BLOOD_CACHE_DIR` and `--db` outside the checkout:
+Requires LLVM 16+ (`clang.exe`, `lld-link.exe`, and `wasm-ld.exe`), MSVC C++ Build Tools with the Windows SDK, and [Bun](https://bun.sh) for the JS test suites and `js/serve.mjs` (pass `-SkipJs` to skip the JS step). `scripts/build-windows.ps1` works in Windows PowerShell 5.1 and PowerShell 7, downloads and SHA-256-verifies the official Blood `0.0.29` Windows x64 archive (unless `-BloodBin` or `BLOOD_BIN` is set), and keeps `BLOOD_CACHE_DIR` and `--db` outside the checkout:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows.ps1
 ```
 
-Pass `-LlvmBin <dir>` if LLVM is not in `C:\Program Files\LLVM\bin` or on `PATH`, or `-BloodZip <path>` to reuse a pre-downloaded `blood-0.0.28-windows-x86_64.zip` (still SHA-256-verified).
+Pass `-LlvmBin <dir>` if LLVM is not in `C:\Program Files\LLVM\bin` or on `PATH`, or `-BloodZip <path>` to reuse a pre-downloaded `blood-0.0.29-windows-x86_64.zip` (still SHA-256-verified).

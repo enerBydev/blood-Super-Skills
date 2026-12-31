@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-31T14:43:59.902Z",
-  "bloodLatest": "v0.0.28",
+  "generatedAt": "2026-12-31T23:43:03.199Z",
+  "bloodLatest": "v0.0.29",
   "sources": {
     "blood-core": {
       "id": "blood-core",
       "title": "Blood compiler, std, pkg, apps, docs, skill, editors, releases",
       "repo": "anomalyco/blood",
       "branch": "dev",
-      "treeSha": "aa64b49356779b30a746c8f324cce5b77333f4bd",
+      "treeSha": "911c8b2ff3f0e0f341b18bd9ffbf339a16286989",
       "fileCount": 308,
-      "bytes": 2173658,
+      "bytes": 2138946,
       "files": [
         {
           "path": ".github/ISSUE_TEMPLATE/bug_report.md",
@@ -134,8 +134,8 @@
         },
         {
           "path": "apps/bdev/README.md",
-          "sha": "2a309ebca799d4e68526e8f0a72146fda495ef75",
-          "bytes": 3463
+          "sha": "03a2a9959164b2782d5054a1cd2f1dc3c0617bb9",
+          "bytes": 3777
         },
         {
           "path": "apps/bdiff/CHANGELOG.md",
@@ -599,8 +599,8 @@
         },
         {
           "path": "pkg/README.md",
-          "sha": "db2d8baeb421f7576c66a2365374d359a6f4add2",
-          "bytes": 6953
+          "sha": "d1c6cf5cc40f7b9e9df4ab84572cc12a2fda6dc5",
+          "bytes": 7014
         },
         {
           "path": "pkg/abi/README.md",
@@ -664,8 +664,8 @@
         },
         {
           "path": "pkg/bsqlite/README.md",
-          "sha": "5e18270fdc375997d1f8725bde008b5ad30da76d",
-          "bytes": 15942
+          "sha": "ba8f901f5b9514e2409d5ae14787aae62446b254",
+          "bytes": 17475
         },
         {
           "path": "pkg/bsqlite/cabi/README.md",
@@ -674,8 +674,8 @@
         },
         {
           "path": "pkg/bsqlite/compat/README.md",
-          "sha": "55ccf5fa2889ac330d2b78af839196fc7290b329",
-          "bytes": 15111
+          "sha": "956e466d6173530f702bdde29addcad738c5f485",
+          "bytes": 15344
         },
         {
           "path": "pkg/cache/README.md",
@@ -689,8 +689,8 @@
         },
         {
           "path": "pkg/color/README.md",
-          "sha": "564016e91c193b52bc73e6b59b35aa112f579708",
-          "bytes": 3544
+          "sha": "c893c19d057aa31d8ec783dafc350f14b7c2fd30",
+          "bytes": 3645
         },
         {
           "path": "pkg/config/README.md",
@@ -816,6 +816,11 @@
           "path": "pkg/jsonrpc/README.md",
           "sha": "f45dfc81424f8a5e69392d88046c1286fa2047b5",
           "bytes": 4964
+        },
+        {
+          "path": "pkg/jsonschema/README.md",
+          "sha": "662ead33aec4c0ae4a09524300dcd2bb2ebdfd1f",
+          "bytes": 5963
         },
         {
           "path": "pkg/jwt/README.md",
@@ -949,8 +954,8 @@
         },
         {
           "path": "pkg/otel/README.md",
-          "sha": "0f260b3d182b8ecb3e764dcb6c82fae6cb2b959f",
-          "bytes": 10404
+          "sha": "4aa1644b1bed40427b6eecbd7804eebae7241dc0",
+          "bytes": 10460
         },
         {
           "path": "pkg/otel/grpc/README.md",
@@ -1069,8 +1074,8 @@
         },
         {
           "path": "pkg/sql/pg/README.md",
-          "sha": "073028799a62c66986b38e440b6681a0db22bf9c",
-          "bytes": 11535
+          "sha": "bd5e1d86690161047bb4ed665fafb6541458d9d5",
+          "bytes": 13834
         },
         {
           "path": "pkg/sql/sqlite/README.md",
@@ -1134,8 +1139,8 @@
         },
         {
           "path": "pkg/tls/tls-audit-onboarding.md",
-          "sha": "2f4d5cef1388b47e30f8d6846a475bccd02561ec",
-          "bytes": 53921
+          "sha": "465dae8e0a0fac709569e6d5e26a6c4e71cba285",
+          "bytes": 55727
         },
         {
           "path": "pkg/toml/README.md",
@@ -1164,8 +1169,8 @@
         },
         {
           "path": "pkg/ui/AGENTS.md",
-          "sha": "d300907c3f819d93d56607ad89dc6783186fde59",
-          "bytes": 28407
+          "sha": "4a0dc58b7d9e3bd7776a9d80f9fbe95bd5c8764f",
+          "bytes": 28417
         },
         {
           "path": "pkg/ui/README.md",
@@ -1259,8 +1264,8 @@
         },
         {
           "path": "pkg/xz/README.md",
-          "sha": "5481285d1637188b84c70af6fbc5b988b19f2c16",
-          "bytes": 13339
+          "sha": "fd7aa82d9f06c7fffb7bc119ddcc07ae4fe9606c",
+          "bytes": 26889
         },
         {
           "path": "pkg/yaml/README.md",
@@ -1271,16 +1276,6 @@
           "path": "pkg/zip/README.md",
           "sha": "84e65a8b7b82e1ed73c457f705ddd5f0f34a0979",
           "bytes": 9227
-        },
-        {
-          "path": "releases/pending/v0.0.29.md",
-          "sha": "9d60a4a332e1c042623531b9e3a77a34cc109e7b",
-          "bytes": 30427
-        },
-        {
-          "path": "releases/pending/v0.0.29.upgrade.md",
-          "sha": "f05ed1ff99756e0871317254b54fe184c0386801",
-          "bytes": 62883
         },
         {
           "path": "releases/v0.0.19.md",
@@ -1333,14 +1328,19 @@
           "bytes": 8747
         },
         {
+          "path": "releases/v0.0.29.md",
+          "sha": "ea52b528b992cd55a908e51d485fc36ef0376566",
+          "bytes": 31614
+        },
+        {
           "path": "site/llms.txt",
           "sha": "c965b6a5b070a6b7ef6c38aa6be9210891cde8ce",
           "bytes": 1869
         },
         {
           "path": "skills/blood/SKILL.md",
-          "sha": "c1a4f356c8d409f8b0b68d31e88d0decfe644cae",
-          "bytes": 19136
+          "sha": "1aeab89870df51b4f35c76965a5d30f22b8eccbf",
+          "bytes": 19134
         },
         {
           "path": "skills/blood/examples/byte_keys.blood",
@@ -1434,8 +1434,8 @@
         },
         {
           "path": "skills/blood/references/packages.md",
-          "sha": "1674ba18961648ef21bc256fbc5f8da269d61bb0",
-          "bytes": 12267
+          "sha": "381a2acb6e056ed75ccd7a49642c136499eaa1c6",
+          "bytes": 12338
         },
         {
           "path": "skills/blood/references/traps.md",
@@ -1469,8 +1469,8 @@
         },
         {
           "path": "tools/binsec/README.md",
-          "sha": "549c7517cd35d100ba3f7cc566e281a10cb9b9cf",
-          "bytes": 12839
+          "sha": "ab648cd9112717935e85625b1ef557e172c96d86",
+          "bytes": 13791
         },
         {
           "path": "tools/blood-swift/README.md",
@@ -1504,8 +1504,8 @@
         },
         {
           "path": "tools/mcp-conformance/README.md",
-          "sha": "28bab2ae28da173892d7592dfe20f236f4785d6c",
-          "bytes": 3668
+          "sha": "0556863fe865d04c058e80955cf094452c41f746",
+          "bytes": 3705
         },
         {
           "path": "tools/mutants/README.md",
@@ -1553,16 +1553,16 @@
           "bytes": 7273
         }
       ],
-      "fetchedAt": "2026-12-31T14:43:50.754Z"
+      "fetchedAt": "2026-12-31T23:42:57.432Z"
     },
     "bloodshot": {
       "id": "bloodshot",
       "title": "Bloodshot code-first film studio",
       "repo": "anomalyco/bloodshot",
       "branch": "dev",
-      "treeSha": "9594ff247f56d84ec14ee73507ff9ed52935cb6d",
+      "treeSha": "b3410cf13dd76f8be7ca1764714662fd9fe2e0d2",
       "fileCount": 52,
-      "bytes": 731662,
+      "bytes": 732432,
       "files": [
         {
           "path": ".github/ISSUE_TEMPLATE/bug_report.md",
@@ -1581,13 +1581,13 @@
         },
         {
           "path": "AGENTS.md",
-          "sha": "3f9a108dc5a129a9717f8d81e0fbe1b2c6eba102",
-          "bytes": 13147
+          "sha": "6989cc23aa7e1512069916cf00cc8714c9cba5d4",
+          "bytes": 13301
         },
         {
           "path": "ARCHITECTURE.md",
-          "sha": "f09d6a07fc4fd0d1a2afaaa808a7c70ae7987fa3",
-          "bytes": 47298
+          "sha": "6ecf35f9a3279ceea2d9f1afc64e056a506a42ae",
+          "bytes": 47368
         },
         {
           "path": "CODE_OF_CONDUCT.md",
@@ -1601,13 +1601,13 @@
         },
         {
           "path": "README.md",
-          "sha": "d974dc6b2595b2940f8dc3f2102e19202eb355d4",
+          "sha": "2d6e8b36bac8b003bd151e47b5b6b2f11d85f370",
           "bytes": 6361
         },
         {
           "path": "THIRD-PARTY-NOTICES.md",
-          "sha": "984b775efa05a9cebd505504770f21fa2c934a69",
-          "bytes": 28490
+          "sha": "50b6c0e688ef747663f095eab86d4893742a4a74",
+          "bytes": 28891
         },
         {
           "path": "assets/instruments/README.md",
@@ -1636,8 +1636,8 @@
         },
         {
           "path": "docs/GLOSSARY.md",
-          "sha": "902ddf06359b8aca9ef0088a00e1110308c84d90",
-          "bytes": 28043
+          "sha": "b3ae4b8e8868e3df40ad43e1563deb83098b1698",
+          "bytes": 28127
         },
         {
           "path": "docs/README.md",
@@ -1661,13 +1661,13 @@
         },
         {
           "path": "docs/setup.md",
-          "sha": "f7177f7abb5ce23a98091ea9f51b49653c3da788",
-          "bytes": 21296
+          "sha": "6791ae1c106847dbb2b5a7ea590d3af23ada728e",
+          "bytes": 21636
         },
         {
           "path": "docs/style.md",
-          "sha": "75718ef42d099e5fe8f700a92c2d6c90551c3afa",
-          "bytes": 14285
+          "sha": "f92f81f5f3f38d2d8c4d0637d3465a54a8f4604c",
+          "bytes": 14593
         },
         {
           "path": "docs/tonemap.md",
@@ -1726,8 +1726,8 @@
         },
         {
           "path": "skills/bloodshot/SKILL.md",
-          "sha": "92826391c418c8f12e1c08678a0abbdbb4f2fc8e",
-          "bytes": 13244
+          "sha": "3503baa509dbdcd79701b391bd17f8323941b633",
+          "bytes": 13115
         },
         {
           "path": "skills/bloodshot/references/acting.md",
@@ -1791,18 +1791,18 @@
         },
         {
           "path": "skills/bloodshot/references/materials.md",
-          "sha": "012203e95600fa8f907ab2056bf88866340f9f30",
-          "bytes": 48841
+          "sha": "64de2fd0b95abf684a9620b0b401cc59d8371476",
+          "bytes": 48799
         },
         {
           "path": "skills/bloodshot/references/qa.md",
-          "sha": "cb2df69584a97d3c7b15f4df5b4ce04ff0d85d69",
-          "bytes": 23053
+          "sha": "01557786e5e6f71437c8551fa6b7db93d6644e41",
+          "bytes": 22246
         },
         {
           "path": "skills/bloodshot/references/rendering.md",
-          "sha": "4e6d8264b45ab152444e61cbbcefad595b22a36c",
-          "bytes": 29592
+          "sha": "4bc72b619585304301f9bb882bd20f4005f1fb37",
+          "bytes": 29983
         },
         {
           "path": "skills/bloodshot/references/sim-limits.md",
@@ -1825,16 +1825,16 @@
           "bytes": 5224
         }
       ],
-      "fetchedAt": "2026-12-31T14:43:51.992Z"
+      "fetchedAt": "2026-12-31T23:42:58.043Z"
     },
     "switchblade": {
       "id": "switchblade",
       "title": "Switchblade launcher (docs + agent llms/skill)",
       "repo": "anomalyco/switchblade",
       "branch": "dev",
-      "treeSha": "6f5661c1fae0dda759de1fceb835215560c52765",
-      "fileCount": 44,
-      "bytes": 361495,
+      "treeSha": "d98001f3d08b7409a909e646c2d4a4aca99cd441",
+      "fileCount": 48,
+      "bytes": 379991,
       "files": [
         {
           "path": "AGENTS.md",
@@ -1947,9 +1947,29 @@
           "bytes": 4998
         },
         {
+          "path": "changelog/0.1.27.md",
+          "sha": "d26feac5e94f5142f26b68a281735ddaaf8f28a0",
+          "bytes": 3788
+        },
+        {
+          "path": "changelog/0.1.28.md",
+          "sha": "9c45a729ca3e0cae3c1fcf971ce1af777bf9cc54",
+          "bytes": 3445
+        },
+        {
+          "path": "changelog/0.1.29.md",
+          "sha": "107ad6c1612f01fe1bd0e21f194fadd33381cce0",
+          "bytes": 5720
+        },
+        {
           "path": "changelog/0.1.3.md",
           "sha": "b57306572fe605d696ed3a6ab880c4d4da7df282",
           "bytes": 8761
+        },
+        {
+          "path": "changelog/0.1.30.md",
+          "sha": "3e7fafd83280b7a8f179b831b6c95a004d09f98e",
+          "bytes": 5543
         },
         {
           "path": "changelog/0.1.4.md",
@@ -2043,12 +2063,12 @@
         },
         {
           "path": "site/llms-full.txt",
-          "sha": "b79956acaebb4d380b7c890210d515c3685d3fa0",
+          "sha": "0bf727cf7e946df523d75154253bcb3c839966d4",
           "bytes": 5572
         },
         {
           "path": "site/llms.txt",
-          "sha": "bb5d9eb5b86ba129eeb76f3afd8c9b3e093e7234",
+          "sha": "a3d566a4a38a9cefa5fbe229e6395b3655b80173",
           "bytes": 2436
         },
         {
@@ -2057,14 +2077,14 @@
           "bytes": 8282
         }
       ],
-      "fetchedAt": "2026-12-31T14:43:53.216Z"
+      "fetchedAt": "2026-12-31T23:42:58.676Z"
     },
     "bleed": {
       "id": "bleed",
       "title": "Bleed browser design tool (skill + docs)",
       "repo": "anomalyco/bleed",
       "branch": "main",
-      "treeSha": "4a9075c5777456ed94dd373474e5fd99a200234e",
+      "treeSha": "72560cf5e57fcd8b5388b27e1c35616d24c0f3bd",
       "fileCount": 3,
       "bytes": 66314,
       "files": [
@@ -2084,20 +2104,20 @@
           "bytes": 53592
         }
       ],
-      "fetchedAt": "2026-12-31T14:43:53.577Z"
+      "fetchedAt": "2026-12-31T23:42:58.936Z"
     },
     "blood-web": {
       "id": "blood-web",
       "title": "Blood Web framework",
       "repo": "anomalyco/blood-web",
       "branch": "dev",
-      "treeSha": "d911f71ef4308dad524a250ea89bcdeea77603f5",
+      "treeSha": "98c9d05c78384852852ad37d87c95b8115143d75",
       "fileCount": 5,
       "bytes": 50216,
       "files": [
         {
           "path": "AGENTS.md",
-          "sha": "220ad36852660a9b2e1a09827b0fbe44f1025f33",
+          "sha": "84aad23a85ca317ad10cb679a18cefbeefc2e42f",
           "bytes": 5602
         },
         {
@@ -2107,12 +2127,12 @@
         },
         {
           "path": "README.md",
-          "sha": "893f257eecef136fb53d001214f408002315bc2c",
+          "sha": "9f8cbbd2e741191da181cc6044617269c3d52a7d",
           "bytes": 14394
         },
         {
           "path": "docs/migrating-a-landing-page.md",
-          "sha": "5238570a1d175b0756f7396c3055428ffdc50a68",
+          "sha": "2f9466b23032ebf8f24e5c86aadac2b8afb929fb",
           "bytes": 9376
         },
         {
@@ -2121,14 +2141,14 @@
           "bytes": 19778
         }
       ],
-      "fetchedAt": "2026-12-31T14:43:54.000Z"
+      "fetchedAt": "2026-12-31T23:42:59.200Z"
     },
     "thorn": {
       "id": "thorn",
       "title": "Thorn package manager/build system",
       "repo": "anomalyco/thorn",
       "branch": "dev",
-      "treeSha": "495057a4337ec8c5060f48488cee2eac86d5a32b",
+      "treeSha": "d6be4d459b319fa8deaea4b9eae579bf1a84df36",
       "fileCount": 11,
       "bytes": 81542,
       "files": [
@@ -2188,7 +2208,7 @@
           "bytes": 9665
         }
       ],
-      "fetchedAt": "2026-12-31T00:31:13.115Z"
+      "fetchedAt": "2026-12-31T23:42:59.557Z"
     },
     "thorn-packages": {
       "id": "thorn-packages",
@@ -2217,9 +2237,9 @@
       "title": "Reproducible Blood benchmarks + methodology",
       "repo": "anomalyco/blood-benchmarks",
       "branch": "main",
-      "treeSha": "ea998302e1b75bf83ada955fad752a2c7487bb68",
+      "treeSha": "3834e197aa3d716287d1f4e27a5f9e0a0bc3dbf5",
       "fileCount": 43,
-      "bytes": 555395,
+      "bytes": 555220,
       "files": [
         {
           "path": "AGENTS.md",
@@ -2233,7 +2253,7 @@
         },
         {
           "path": "README.md",
-          "sha": "1a65f10e7ed24c8b8f7aeae85d7822ca0a84639c",
+          "sha": "d9424840cbadd25fdbcfe2cb0adf629614c132bc",
           "bytes": 30497
         },
         {
@@ -2303,13 +2323,13 @@
         },
         {
           "path": "benches/http-c10k/BUILD.md",
-          "sha": "216154a57b1228ee7a7f4885fe6e7a55f38a2edd",
-          "bytes": 14171
+          "sha": "cfd054da5469f76abe7924326413ac7b2db200f6",
+          "bytes": 14097
         },
         {
           "path": "benches/http-c10k/blood/README.md",
-          "sha": "e7c2dfef4ce0abe52222fc62877f3be453441932",
-          "bytes": 2720
+          "sha": "bf4c6433a5a5d38cc70bbbfbca4e694218af5264",
+          "bytes": 2662
         },
         {
           "path": "benches/http/BUILD.md",
@@ -2413,8 +2433,8 @@
         },
         {
           "path": "benches/wasm/BUILD.md",
-          "sha": "15f4a1569f923ad30da4464a4f123550f45915e9",
-          "bytes": 6146
+          "sha": "f0c329271d9c105c3085caf6c06acaafe3bc6f67",
+          "bytes": 6103
         },
         {
           "path": "benches/wireguard/BUILD.md",
@@ -2437,7 +2457,7 @@
           "bytes": 17963
         }
       ],
-      "fetchedAt": "2026-12-31T14:43:56.305Z"
+      "fetchedAt": "2026-12-31T23:43:00.463Z"
     },
     "blood-watch": {
       "id": "blood-watch",
@@ -2581,9 +2601,9 @@
       "title": "HOL Awesome Blood + scanner/registry",
       "repo": "hashgraph-online/awesome-blood",
       "branch": "main",
-      "treeSha": "bc4c4d6529d9c893572d54cf06080421e6d6913a",
+      "treeSha": "0e59f384e0afee953666ce04e7249c043498fc9f",
       "fileCount": 6,
-      "bytes": 92278,
+      "bytes": 98470,
       "files": [
         {
           "path": "AGENTS.md",
@@ -2602,8 +2622,8 @@
         },
         {
           "path": "README.md",
-          "sha": "d8318dbc8d4c6618e738073774b4782367158f98",
-          "bytes": 70097
+          "sha": "73d6a15ea4b90109fb72b00d3db719763fc9e19c",
+          "bytes": 76289
         },
         {
           "path": "SCANNER_GUIDE.md",
@@ -2616,16 +2636,16 @@
           "bytes": 905
         }
       ],
-      "fetchedAt": "2026-12-31T14:43:58.829Z"
+      "fetchedAt": "2026-12-31T23:43:02.249Z"
     },
     "neiii-awesome-blood": {
       "id": "neiii-awesome-blood",
       "title": "neiii Awesome Blood (star-ranked)",
       "repo": "neiii/awesome-blood",
       "branch": "main",
-      "treeSha": "9b88420df872eabf550899e09a8b7944a2ba4bb3",
+      "treeSha": "c33db4c7f28f5ebc6e53d53aaebbcd49d6380915",
       "fileCount": 4,
-      "bytes": 154825,
+      "bytes": 154932,
       "files": [
         {
           "path": "CODE_OF_CONDUCT.md",
@@ -2639,8 +2659,8 @@
         },
         {
           "path": "README.md",
-          "sha": "81bd641570ab7d739d5e541d8eeb20118674f23b",
-          "bytes": 151932
+          "sha": "364f3c9d6ad6b0381316bd748eb52b7b7243087c",
+          "bytes": 152039
         },
         {
           "path": "README.template.md",
@@ -2648,7 +2668,7 @@
           "bytes": 1815
         }
       ],
-      "fetchedAt": "2026-12-31T00:31:17.278Z"
+      "fetchedAt": "2026-12-31T23:43:02.524Z"
     }
   }
 }
