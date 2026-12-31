@@ -1,0 +1,142 @@
+# Documentation federation
+
+This repository keeps its documentation in two git submodules so that public
+product documentation and private program documentation have separate homes,
+history and access control.
+
+## Layout
+
+| Path | Repository | Visibility | Contents |
+| --- | --- | --- | --- |
+| `docs/README.md` | this repository | public | This federation guide. |
+| `docs/public/` | https://github.com/enerBydev/blood-Super-Skills-docs.git (HTTPS) | public | Product documentation: architecture, installation and publishing guides, versioning reference, ADRs. |
+| `docs/internal/` | git@github.com:enerBydev/blood-Super-Skills-docs-internal.git (SSH) | private | Program records: program, quality, operations, evidence and evaluation indexes. |
+
+Each docs repository inventories every one of its own files in its
+`FILE-MANIFEST.md` (`docs/public/FILE-MANIFEST.md` and
+`docs/internal/FILE-MANIFEST.md`). Manifest updates belong in the docs repository
+commit, not in this repository.
+
+## Public vs internal classification
+
+- If a document describes **how the product works** (architecture, behavior,
+  interfaces, installation, publishing, versioning, decisions that shape the
+  product), it belongs in `docs/public/`.
+- If a document describes **how the program is run, measured or evaluated**
+  (phases, issue catalog, schedules, quality gates, review protocols, operations,
+  evidence logs, risk registers, evaluation plans and results), it belongs in
+  `docs/internal/`.
+- When in doubt, classify as internal. Moving a document from internal to public
+  later is a deliberate, reviewable change; leaking program details is not.
+
+Never commit secrets, credentials or internal-only program details to
+`docs/public/`.
+
+## Initialization
+
+Public documentation is served over HTTPS and needs no credentials:
+
+```bash
+git submodule update --init docs/public
+```
+
+Internal documentation requires SSH access to the private repository:
+
+```bash
+git submodule update --init docs/internal
+```
+
+Both can be initialized explicitly in one command:
+
+```bash
+git submodule update --init docs/public docs/internal
+```
+
+> Warning: `git clone --recurse-submodules` and `git submodule update --init --recursive`
+> also initialize the private internal repository. If SSH authentication for
+> `docs/internal` fails, the command can abort before or while checking out the
+> public documentation. Public-only clones and CI should initialize `docs/public`
+> explicitly with `git submodule update --init docs/public`.
+
+## Updating (pin by commit)
+
+The superproject pins each docs repository to an exact commit through its gitlink;
+submodule contents are never edited directly from this repository's commits.
+
+Update order:
+
+1. Merge the documentation change in the docs repository (`docs/public` first, then
+   `docs/internal` if it depends on the public change; each commit updates that
+   repository's `FILE-MANIFEST.md` when files change).
+2. In this repository, check out the exact merged commit inside each submodule:
+   ```bash
+   git -C docs/public fetch origin
+   git -C docs/public checkout <public-commit-sha>
+   git -C docs/internal fetch origin
+   git -C docs/internal checkout <internal-commit-sha>
+   ```
+3. Run the docs audit and the regular gates:
+   ```bash
+   npm run docs:audit          # public + internal when initialized
+   npm run docs:audit:public   # public only (no private access required)
+   npm run docs:audit:internal # requires both, including internal
+   npm test
+   ```
+4. Stage the new gitlinks and commit this repository:
+   ```bash
+   git add docs/public docs/internal
+   git commit -m "docs: pin docs submodules"
+   ```
+   Record both pinned commits in the commit message or handoff. Avoid relying on
+   branch tips or `git submodule update --remote` in automation: the committed
+   gitlink is the source of truth.
+
+If only one docs repository changed, update and commit just that gitlink in the
+same way.
+
+## Audit rules
+
+`node scripts/audit-docs.mjs` (zero dependencies) validates:
+
+- `.gitmodules` maps `docs/public` to the HTTPS URL above and `docs/internal` to
+  the SSH URL above, with no credentials embedded. Parsing follows git-config
+  semantics: section and key names are case-insensitive, quoted values and
+  inline `#`/`;` comments are handled, and the file must declare exactly these
+  two submodule sections (any unexpected extra submodule section fails).
+- `docs/README.md` exists.
+- Each audited docs repository has `README.md`, `FILE-MANIFEST.md` and its
+  required files.
+- `FILE-MANIFEST.md` covers every file in that repository exactly once (including
+  itself), and every listed path exists. The inventory is the first Markdown
+  table whose first header cell is a path-like name (`File`, `Files`, `Path`,
+  `Paths`, `File path`, `Filepath`, `Relative path`; case-insensitive). If no
+  table has such a header, the first Markdown table is used. Additional
+  explanatory tables are ignored.
+- Symlinks inside a docs repository are handled explicitly: in-repository
+  symlinks are accepted and must be listed in `FILE-MANIFEST.md`; broken
+  symlinks and symlinks whose target lexically or physically escapes the docs
+  repository are rejected with `symlink-invalid`.
+- Relative Markdown links resolve within the docs repository. Inline links and
+  images are extracted with balanced bracket and parenthesis matching (link text
+  may contain `[nested]` brackets and destinations may contain `(parentheses)`),
+  and reference definitions are checked. Links inside fenced code,
+  4-space/tab-indented code blocks, inline code and HTML comments are ignored;
+  external scheme URLs, `mailto:` and anchors are ignored.
+- Placeholder detection is prose-only. Fenced code, 4-space/tab-indented code
+  blocks, inline code, HTML comments, link destinations and URLs are stripped
+  before scanning. Markers are the uppercase placeholder tokens defined in
+  `scripts/audit-docs.mjs` at token boundaries: ASCII letters and digits block a
+  match, while underscore, punctuation and whitespace are boundaries. Thus
+  underscore-delimited uppercase variants (a marker followed by `_ITEM`, for
+  example) are flagged, while lowercase prose (`todo`), pluralized uppercase
+  forms, marker words followed by a digit and words such as `mastodon` are not.
+
+By default `docs/public` is required and `docs/internal` is audited only when
+initialized. `--require-internal` makes a missing `docs/internal` a failure;
+`--public-only` skips `docs/internal` even when present; `--json` emits a
+machine-readable report. Exit codes: `0` success, `1` audit failure, `2` usage
+error.
+
+The real-repository tests in `tests/docs-audit.test.mjs` skip the public check
+when `docs/public` is not initialized and run the internal check only when
+`docs/internal/README.md` exists, so public-only CI stays green.

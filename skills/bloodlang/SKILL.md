@@ -105,7 +105,7 @@ code under `compiler/` → `bloodlang-compiler`; a test/security gate →
 - CI: `.github/workflows/blood-sync.yml` polls upstream on a schedule and on
   `workflow_dispatch`/`repository_dispatch`, runs sync + tests + determinism check,
   and opens a PR with the new lock/manifest/index. See
-  `docs/public/ARCHITECTURE.md` and `docs/public/PUBLISHING.md`.
+  `docs/public/architecture/ARCHITECTURE.md` and `docs/public/guides/PUBLISHING.md`.
 - If the user asks to update now: run `node tools/cli.mjs sync`, then
   `npm test && node tools/cli.mjs validate`, review `shared/source-lock.json`, and
   commit. Never skip the index rebuild.

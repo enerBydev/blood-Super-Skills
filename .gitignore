@@ -2,5 +2,7 @@ node_modules/
 .cache/
 dist/
 coverage/
+reports/
+.bloodlang/
 *.log
 .DS_Store
