@@ -26,7 +26,11 @@
     "docs:audit:public": "node scripts/audit-docs.mjs --public-only",
     "docs:audit:internal": "node scripts/audit-docs.mjs --require-internal",
     "mcp": "node mcp/server.mjs",
-    "status": "node tools/cli.mjs status"
+    "status": "node tools/cli.mjs status",
+    "observe:monitor": "node tools/cli.mjs monitor --json",
+    "observe:bench": "node tools/cli.mjs bench --json",
+    "observe:report": "node tools/cli.mjs report --json",
+    "observe:pipeline": "node tools/cli.mjs pipeline --json"
   },
   "files": [
     "skills",
