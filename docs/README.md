@@ -9,8 +9,8 @@ history and access control.
 | Path | Repository | Visibility | Contents |
 | --- | --- | --- | --- |
 | `docs/README.md` | this repository | public | This federation guide. |
-| `docs/public/` | https://github.com/enerBydev/blood-Super-Skills-docs.git (HTTPS) | public | Product documentation: architecture, installation and publishing guides, versioning reference, ADRs. |
-| `docs/internal/` | git@github.com:enerBydev/blood-Super-Skills-docs-internal.git (SSH) | private | Program records: program, quality, operations, evidence and evaluation indexes. |
+| `docs/public/` | https://github.com/enerBydev/blood-Super-Skills-docs.git (HTTPS) | public | Product documentation: requirements, architecture, API, testing, observability, harnesses, provenance, release, installation and publishing guides, versioning reference, ADRs (ADR-0001..ADR-0008) and manifest. |
+| `docs/internal/` | git@github.com:enerBydev/blood-Super-Skills-docs-internal.git (SSH) | private | Program records: program, roadmap, issue catalog, file plan, quality gates, risk register, operations, decision log, evidence and evaluation indexes. |
 
 Each docs repository inventories every one of its own files in its
 `FILE-MANIFEST.md` (`docs/public/FILE-MANIFEST.md` and
@@ -139,4 +139,7 @@ error.
 
 The real-repository tests in `tests/docs-audit.test.mjs` skip the public check
 when `docs/public` is not initialized and run the internal check only when
-`docs/internal/README.md` exists, so public-only CI stays green.
+`docs/internal/README.md` exists, so public-only CI stays green. The governance
+test `tests/governance.test.mjs` additionally verifies required public/internal
+documents, ADR index consistency, templates, version consistency and secret /
+placeholder hygiene in public docs when the submodules are initialized.
