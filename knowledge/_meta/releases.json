@@ -68,7 +68,7 @@
         "state": "uploaded",
         "size": 7748,
         "digest": "sha256:83c93220651f27afe7ab42e2012e9b829a580230c8c4d9bac142797534abb964",
-        "download_count": 919,
+        "download_count": 930,
         "created_at": "2026-12-30T09:29:02Z",
         "updated_at": "2026-12-30T09:29:02Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.28/api-diff.txt"
@@ -140,7 +140,7 @@
         "state": "uploaded",
         "size": 147749385,
         "digest": "sha256:657610f36a2c0b04148a651f2f1308f58ef304e11f2991a4b7e0ad2207db1bce",
-        "download_count": 4172,
+        "download_count": 4247,
         "created_at": "2026-12-30T09:29:01Z",
         "updated_at": "2026-12-30T09:29:09Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-arm64.tar.gz"
@@ -176,7 +176,7 @@
         "state": "uploaded",
         "size": 149681457,
         "digest": "sha256:6722f48ec0407017595c0539682077132385607710f1657e3766884a6483365b",
-        "download_count": 21212,
+        "download_count": 21450,
         "created_at": "2026-12-30T09:29:01Z",
         "updated_at": "2026-12-30T09:29:08Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz"
@@ -212,7 +212,7 @@
         "state": "uploaded",
         "size": 144471951,
         "digest": "sha256:67037f4b13d6e8eacfd9f320dac2a02f9f6fe393263bed06d02ba281db2d9ee1",
-        "download_count": 8817,
+        "download_count": 8903,
         "created_at": "2026-12-30T09:29:01Z",
         "updated_at": "2026-12-30T09:29:21Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-macos-arm64.tar.gz"
@@ -248,7 +248,7 @@
         "state": "uploaded",
         "size": 129425723,
         "digest": "sha256:096ab95093b94792736121437f43f5eed7a240d14030196c126db79dd1f6aa0b",
-        "download_count": 11306,
+        "download_count": 11419,
         "created_at": "2026-12-30T09:29:01Z",
         "updated_at": "2026-12-30T09:29:19Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-windows-x86_64.zip"
@@ -284,7 +284,7 @@
         "state": "uploaded",
         "size": 631,
         "digest": "sha256:4aeba791cf32f29ca111e3b9774d04d0cbb91a7f79244fd4e271384c8a890150",
-        "download_count": 25398,
+        "download_count": 25642,
         "created_at": "2026-12-30T09:29:04Z",
         "updated_at": "2026-12-30T09:29:04Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.28/SHA256SUMS.txt"
@@ -320,7 +320,7 @@
         "state": "uploaded",
         "size": 8097,
         "digest": "sha256:34c3cd5235948ec4c146a093ac40543cc0b104efbae07a57be6a61ce447ed544",
-        "download_count": 1866,
+        "download_count": 1887,
         "created_at": "2026-12-30T09:29:01Z",
         "updated_at": "2026-12-30T09:29:01Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.28/UPGRADE.md"
@@ -411,7 +411,7 @@
         "state": "uploaded",
         "size": 170377,
         "digest": "sha256:e677efe10427e11ab2acb676cd35d6918479ec673b2afccf4aa3de1c26630aff",
-        "download_count": 915,
+        "download_count": 921,
         "created_at": "2026-12-30T03:18:10Z",
         "updated_at": "2026-12-30T03:18:10Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.27/api-diff.txt"
@@ -519,7 +519,7 @@
         "state": "uploaded",
         "size": 149756344,
         "digest": "sha256:cf8ed8424b7a6bf28425c3464ba9f4d4c005bd0a3c424a14df612ece0e28878a",
-        "download_count": 14471,
+        "download_count": 14537,
         "created_at": "2026-12-30T03:18:09Z",
         "updated_at": "2026-12-30T03:18:43Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz"
@@ -555,7 +555,7 @@
         "state": "uploaded",
         "size": 144592470,
         "digest": "sha256:cc95dee3f8a31e936fe7514a99278d6b0498cbb72079a117b37cb08515e1ce2a",
-        "download_count": 4957,
+        "download_count": 4977,
         "created_at": "2026-12-30T03:18:09Z",
         "updated_at": "2026-12-30T03:19:03Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-macos-arm64.tar.gz"
@@ -591,7 +591,7 @@
         "state": "uploaded",
         "size": 129353260,
         "digest": "sha256:38552892462cdf22eb3e1cf50a91ad9946105e298c2b87b2864ae0acc6eb0051",
-        "download_count": 4431,
+        "download_count": 4436,
         "created_at": "2026-12-30T03:18:09Z",
         "updated_at": "2026-12-30T03:18:40Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-windows-x86_64.zip"
@@ -627,7 +627,7 @@
         "state": "uploaded",
         "size": 631,
         "digest": "sha256:7601c4ded26900f8f0223a9a6fa65b8d715552dbe40bd9b4fd11b62ae6e5ca65",
-        "download_count": 13605,
+        "download_count": 13642,
         "created_at": "2026-12-30T03:18:13Z",
         "updated_at": "2026-12-30T03:18:13Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.27/SHA256SUMS.txt"
@@ -663,7 +663,7 @@
         "state": "uploaded",
         "size": 40615,
         "digest": "sha256:01ef624f7ccfc81e1c314393ff19d3edb1515035e8edef6d2547d8ff53d79174",
-        "download_count": 2026,
+        "download_count": 2035,
         "created_at": "2026-12-30T03:18:09Z",
         "updated_at": "2026-12-30T03:18:09Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.27/UPGRADE.md"
@@ -826,7 +826,7 @@
         "state": "uploaded",
         "size": 141922079,
         "digest": "sha256:5dfb7513c951b806aa32caf6c2bfedefd07e509571634624f5f27062ad219870",
-        "download_count": 10128,
+        "download_count": 10149,
         "created_at": "2026-12-28T19:12:56Z",
         "updated_at": "2026-12-28T19:13:17Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-arm64.tar.gz"
@@ -862,7 +862,7 @@
         "state": "uploaded",
         "size": 144212448,
         "digest": "sha256:48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6",
-        "download_count": 56055,
+        "download_count": 56185,
         "created_at": "2026-12-28T19:12:56Z",
         "updated_at": "2026-12-28T19:13:03Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-x86_64.tar.gz"
@@ -898,7 +898,7 @@
         "state": "uploaded",
         "size": 139697893,
         "digest": "sha256:d057a989731a975d68da322a5cee546b72dff5a0553ae9a7df0bf3cdbe2bf028",
-        "download_count": 20162,
+        "download_count": 20186,
         "created_at": "2026-12-28T19:12:56Z",
         "updated_at": "2026-12-28T19:13:14Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-macos-arm64.tar.gz"
@@ -934,7 +934,7 @@
         "state": "uploaded",
         "size": 127526587,
         "digest": "sha256:99ce754484151e748bb0a02d67c5e2889c25ba56f1b1a805a28bc4d96d3f3cbb",
-        "download_count": 18164,
+        "download_count": 18174,
         "created_at": "2026-12-28T19:12:56Z",
         "updated_at": "2026-12-28T19:13:03Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-windows-x86_64.zip"
@@ -970,7 +970,7 @@
         "state": "uploaded",
         "size": 631,
         "digest": "sha256:52d9e93dadad7a858957e3ec37fc831cbd6251f8b777c04eb5026dcd41285f61",
-        "download_count": 47737,
+        "download_count": 47793,
         "created_at": "2026-12-28T19:12:59Z",
         "updated_at": "2026-12-28T19:13:00Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.26/SHA256SUMS.txt"
@@ -1006,7 +1006,7 @@
         "state": "uploaded",
         "size": 4089,
         "digest": "sha256:0b8aa0b5bac3c93c7c3550a361444dba860bc60936816bb17f07aaf27b014502",
-        "download_count": 2638,
+        "download_count": 2641,
         "created_at": "2026-12-28T19:12:56Z",
         "updated_at": "2026-12-28T19:12:57Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.26/UPGRADE.md"
@@ -1169,7 +1169,7 @@
         "state": "uploaded",
         "size": 138045866,
         "digest": "sha256:68a0dd09f4386ee8a39c4120857e015fc94afa1830ca98341bb7a0fb294b2249",
-        "download_count": 14434,
+        "download_count": 14438,
         "created_at": "2026-12-27T06:46:28Z",
         "updated_at": "2026-12-27T06:46:34Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-arm64.tar.gz"
@@ -1205,7 +1205,7 @@
         "state": "uploaded",
         "size": 140098080,
         "digest": "sha256:0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84",
-        "download_count": 92232,
+        "download_count": 92328,
         "created_at": "2026-12-27T06:46:28Z",
         "updated_at": "2026-12-27T06:46:34Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz"
@@ -1241,7 +1241,7 @@
         "state": "uploaded",
         "size": 136220119,
         "digest": "sha256:d480f13c805a11a829297fd5dcc9cb0cef71fbcbbacae87725dd3edaabdbe566",
-        "download_count": 22068,
+        "download_count": 22089,
         "created_at": "2026-12-27T06:46:28Z",
         "updated_at": "2026-12-27T06:46:43Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-macos-arm64.tar.gz"
@@ -1277,7 +1277,7 @@
         "state": "uploaded",
         "size": 123827721,
         "digest": "sha256:5a1b0c39c73243f5371d05e60f9f9880255f1d8e3b5069a86c4c77f4bf81b914",
-        "download_count": 28741,
+        "download_count": 28753,
         "created_at": "2026-12-27T06:46:28Z",
         "updated_at": "2026-12-27T06:46:57Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-windows-x86_64.zip"
@@ -1313,7 +1313,7 @@
         "state": "uploaded",
         "size": 631,
         "digest": "sha256:d7dd09e1e62810dd0f5e1f4718a248fb5ba74f5f84a6119ba427ac52635c12f9",
-        "download_count": 70412,
+        "download_count": 70448,
         "created_at": "2026-12-27T06:46:30Z",
         "updated_at": "2026-12-27T06:46:31Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/SHA256SUMS.txt"
@@ -1620,7 +1620,7 @@
         "state": "uploaded",
         "size": 123969269,
         "digest": "sha256:4ccd1918b849cb54553112a2b00e8241a4e9b2b5f195dd6adef20937a86e1ab2",
-        "download_count": 6219,
+        "download_count": 6222,
         "created_at": "2026-12-26T19:17:04Z",
         "updated_at": "2026-12-26T19:17:10Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.24/blood-0.0.24-windows-x86_64.zip"
@@ -1891,7 +1891,7 @@
         "state": "uploaded",
         "size": 134322005,
         "digest": "sha256:22bc7b4896607dfc0d69dab91db54416b94367b81646e77d12054f682866ec9a",
-        "download_count": 95677,
+        "download_count": 95747,
         "created_at": "2026-12-25T08:48:14Z",
         "updated_at": "2026-12-25T08:48:51Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-linux-x86_64.tar.gz"
@@ -1927,7 +1927,7 @@
         "state": "uploaded",
         "size": 130238671,
         "digest": "sha256:f211878a859e2c230a952092a10b07979783afc18d68ab321f4ea927c3e34355",
-        "download_count": 32005,
+        "download_count": 32022,
         "created_at": "2026-12-25T08:48:14Z",
         "updated_at": "2026-12-25T08:48:21Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-macos-arm64.tar.gz"
@@ -1963,7 +1963,7 @@
         "state": "uploaded",
         "size": 119491657,
         "digest": "sha256:5db3eb5c56217271f373b0000e5e6f8943a2eb22bf043af9d9da8aa95a2869dc",
-        "download_count": 22909,
+        "download_count": 22936,
         "created_at": "2026-12-25T08:48:14Z",
         "updated_at": "2026-12-25T08:48:21Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.23/blood-0.0.23-windows-x86_64.zip"
@@ -1999,7 +1999,7 @@
         "state": "uploaded",
         "size": 631,
         "digest": "sha256:94ebc7de3960f5c4b0279d58216e9520788a4a682a566a12838d08e8ea55ffbb",
-        "download_count": 48996,
+        "download_count": 49021,
         "created_at": "2026-12-25T08:48:17Z",
         "updated_at": "2026-12-25T08:48:17Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.23/SHA256SUMS.txt"
@@ -2234,7 +2234,7 @@
         "state": "uploaded",
         "size": 132112845,
         "digest": "sha256:f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b",
-        "download_count": 70077,
+        "download_count": 70094,
         "created_at": "2026-12-24T05:32:54Z",
         "updated_at": "2026-12-24T05:33:08Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-linux-x86_64.tar.gz"
@@ -2306,7 +2306,7 @@
         "state": "uploaded",
         "size": 119121645,
         "digest": "sha256:52292dd17861f8f33edab7b8f395e52487d184c5da01c6e2392d2cb2132cfbff",
-        "download_count": 13089,
+        "download_count": 13090,
         "created_at": "2026-12-24T05:32:54Z",
         "updated_at": "2026-12-24T05:33:21Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-windows-x86_64.zip"
@@ -2342,7 +2342,7 @@
         "state": "uploaded",
         "size": 631,
         "digest": "sha256:2f390491c65fba7e82cec9e2d680a1e6ef62ddf54d19ce5fdf1f4ad56272b083",
-        "download_count": 40730,
+        "download_count": 40735,
         "created_at": "2026-12-24T05:32:57Z",
         "updated_at": "2026-12-24T05:32:57Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.22/SHA256SUMS.txt"
@@ -2577,7 +2577,7 @@
         "state": "uploaded",
         "size": 131614177,
         "digest": "sha256:d04da5052614a835d88a8b8f8e6a49d1a0351bdb8d20b0428f71d397247ab53c",
-        "download_count": 26011,
+        "download_count": 26079,
         "created_at": "2026-12-23T22:05:20Z",
         "updated_at": "2026-12-23T22:05:26Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.21/blood-0.0.21-linux-x86_64.tar.gz"
@@ -2685,7 +2685,7 @@
         "state": "uploaded",
         "size": 631,
         "digest": "sha256:a4171763d617b10ab8adf0ba11562330093665c62884bbc460217a55904073b5",
-        "download_count": 21495,
+        "download_count": 21562,
         "created_at": "2026-12-23T22:05:23Z",
         "updated_at": "2026-12-23T22:05:23Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.21/SHA256SUMS.txt"
@@ -3191,7 +3191,7 @@
         "state": "uploaded",
         "size": 122922046,
         "digest": "sha256:248d179c4d42c238a05ab8508b5de2c9ee32782290532274e8056393e46d1e90",
-        "download_count": 7598,
+        "download_count": 7603,
         "created_at": "2026-12-22T20:37:44Z",
         "updated_at": "2026-12-22T20:38:13Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.19/blood-0.0.19-linux-arm64.tar.gz"
@@ -3227,7 +3227,7 @@
         "state": "uploaded",
         "size": 125343511,
         "digest": "sha256:1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8",
-        "download_count": 73937,
+        "download_count": 73962,
         "created_at": "2026-12-22T20:37:44Z",
         "updated_at": "2026-12-22T20:38:12Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.19/blood-0.0.19-linux-x86_64.tar.gz"
@@ -3299,7 +3299,7 @@
         "state": "uploaded",
         "size": 533,
         "digest": "sha256:4239c925e789e1dfeb44410f66206391fb010a5b4da4722b37b9037a80002ae2",
-        "download_count": 42531,
+        "download_count": 42539,
         "created_at": "2026-12-22T20:37:45Z",
         "updated_at": "2026-12-22T20:37:45Z",
         "browser_download_url": "https://github.com/anomalyco/blood/releases/download/v0.0.19/SHA256SUMS.txt"
