@@ -1,0 +1,2609 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-12-31T00:31:17.992Z",
+  "bloodLatest": "v0.0.28",
+  "sources": {
+    "blood-core": {
+      "id": "blood-core",
+      "title": "Blood compiler, std, pkg, apps, docs, skill, editors, releases",
+      "repo": "anomalyco/blood",
+      "branch": "dev",
+      "treeSha": "b636d01e51a1faaa2ab3efbf9a56324802f27ec7",
+      "fileCount": 303,
+      "bytes": 2038868,
+      "files": [
+        {
+          "path": ".github/ISSUE_TEMPLATE/bug_report.md",
+          "sha": "f71dfdc4485b071dc86cd41a3a397a1df8d8af2f",
+          "bytes": 912
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/compiler_bug.md",
+          "sha": "b7554e3098a350d3859166283001bed18ed8bc97",
+          "bytes": 1535
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/feature_request.md",
+          "sha": "ca54d39120b393059b465e3f57312382ff721f04",
+          "bytes": 953
+        },
+        {
+          "path": ".github/PULL_REQUEST_TEMPLATE.md",
+          "sha": "acec2731ec1aaa996ba957da5f7b5248618744aa",
+          "bytes": 560
+        },
+        {
+          "path": ".github/SECURITY.md",
+          "sha": "1a98cd99d6e77e518db5f2a417654ae2462a2eda",
+          "bytes": 4006
+        },
+        {
+          "path": "AGENTS.md",
+          "sha": "befbc25a1df1a79966c7997d3c3dbc2f708ca87c",
+          "bytes": 8191
+        },
+        {
+          "path": "CLAUDE.md",
+          "sha": "43c994c2d3617f947bcb5adf1933e21dabe46bb5",
+          "bytes": 11
+        },
+        {
+          "path": "CODE_OF_CONDUCT.md",
+          "sha": "fc1ffb07c993bf5ce9b7da59e6946b213fef72c2",
+          "bytes": 11
+        },
+        {
+          "path": "CONTRIBUTING.md",
+          "sha": "d3c35d3cc9be32d83956fe795eb58e7cbd50fbe1",
+          "bytes": 3524
+        },
+        {
+          "path": "README.md",
+          "sha": "d2de03a92ab9c0f3d9e1a228f80630340af95032",
+          "bytes": 11559
+        },
+        {
+          "path": "README.zh.md",
+          "sha": "6c8e658b29f1e3be00852bc5762e9678f80e0a9e",
+          "bytes": 10164
+        },
+        {
+          "path": "README.zht.md",
+          "sha": "ea1d545b3aa4b87269ff2810b941b23630be3cb5",
+          "bytes": 10331
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.md",
+          "sha": "ad21f9a88a629dd46891d932d5edbbb173e68402",
+          "bytes": 27971
+        },
+        {
+          "path": "apps/README.md",
+          "sha": "f88cfeab75932eeecfd174da7af636c00f90d0fe",
+          "bytes": 2122
+        },
+        {
+          "path": "apps/bawk2/CHANGELOG.md",
+          "sha": "1d74734f15f13a540bc7d2fb8b53db3ef774f8bb",
+          "bytes": 656
+        },
+        {
+          "path": "apps/bawk2/INTERFACE.md",
+          "sha": "8b0892df22df524eb06e6086ffbcab9e163b2852",
+          "bytes": 8889
+        },
+        {
+          "path": "apps/bawk2/README.md",
+          "sha": "377ae340acd3d0225d4b457c5e3d5edea1d437f7",
+          "bytes": 405
+        },
+        {
+          "path": "apps/bbat/CHANGELOG.md",
+          "sha": "7d08c252fb24b9622bb9d75db08b72c3a0877447",
+          "bytes": 361
+        },
+        {
+          "path": "apps/bbat/README.md",
+          "sha": "90f3d891ada94daeb7512ef116bafd819d2d0091",
+          "bytes": 5379
+        },
+        {
+          "path": "apps/bbench/CHANGELOG.md",
+          "sha": "0ec7dd11c92c425ab62de474ec3dbc00dc1c905f",
+          "bytes": 3261
+        },
+        {
+          "path": "apps/bbench/README.md",
+          "sha": "686a305a1ca27249e7599529c19b7ff9d7294c9a",
+          "bytes": 9654
+        },
+        {
+          "path": "apps/bcsv/CHANGELOG.md",
+          "sha": "ee519345860b6b6b9dcef022e741d4d3db235169",
+          "bytes": 5732
+        },
+        {
+          "path": "apps/bcsv/README.md",
+          "sha": "5a7648d19cbe6d8a0d8c947a167a8544cf47b0fb",
+          "bytes": 2187
+        },
+        {
+          "path": "apps/bdev/CHANGELOG.md",
+          "sha": "d05b6b4668ce27f2dc1a8904d5ce42d9e9d09db6",
+          "bytes": 1046
+        },
+        {
+          "path": "apps/bdev/README.md",
+          "sha": "99109a4f4618311e135d4e14416ee83b55b9d0fa",
+          "bytes": 3184
+        },
+        {
+          "path": "apps/bdiff/CHANGELOG.md",
+          "sha": "bfb3a58c504e5bea75f8a3a4607b57725859e12a",
+          "bytes": 3379
+        },
+        {
+          "path": "apps/bdiff/README.md",
+          "sha": "6a53fbb6a5e60a3bfd8c0f62c91846fa954f37ad",
+          "bytes": 1374
+        },
+        {
+          "path": "apps/bdu/CHANGELOG.md",
+          "sha": "df58d6a350988b4159a4a993b60a476169bdf22c",
+          "bytes": 10031
+        },
+        {
+          "path": "apps/bdu/README.md",
+          "sha": "b711f274a57fccfed19aed603933b53bf0c2de70",
+          "bytes": 11146
+        },
+        {
+          "path": "apps/bfd/CHANGELOG.md",
+          "sha": "9fb8c6391408a92d1081a1af1ea5a78c8b84c6a5",
+          "bytes": 11824
+        },
+        {
+          "path": "apps/bfd/README.md",
+          "sha": "2ef453600b658dfb957f83af165ceb86f1faf9bd",
+          "bytes": 4012
+        },
+        {
+          "path": "apps/bfzf/CHANGELOG.md",
+          "sha": "bae155d708cabd352d3fec8f77cefb8776d94840",
+          "bytes": 1903
+        },
+        {
+          "path": "apps/bfzf/README.md",
+          "sha": "24c2b56f4431bb6e9710dd9d1fa3fd4c7dc4245a",
+          "bytes": 1255
+        },
+        {
+          "path": "apps/bgrep/AGENTS.md",
+          "sha": "c5aa3e11662122498cbe24ab1bd0c0bcfcefb6b7",
+          "bytes": 7272
+        },
+        {
+          "path": "apps/bgrep/CHANGELOG.md",
+          "sha": "d4cdfcedf97a3063513fceaeb478cfe718c7eda0",
+          "bytes": 2577
+        },
+        {
+          "path": "apps/bgrep/README.md",
+          "sha": "b58c1d787c091d7b8cacee5bac71bb650a3ad3dd",
+          "bytes": 18259
+        },
+        {
+          "path": "apps/bhash/CHANGELOG.md",
+          "sha": "4c33eb3cfaba5d97d26b0ec4fcb2b03f9fb08aad",
+          "bytes": 974
+        },
+        {
+          "path": "apps/bhash/README.md",
+          "sha": "767632dad1d2fda04465670e63797a9cd4193187",
+          "bytes": 1070
+        },
+        {
+          "path": "apps/bjq/CHANGELOG.md",
+          "sha": "0d1ad7d228968434cb91bd57322f03b6cc9db358",
+          "bytes": 8402
+        },
+        {
+          "path": "apps/bjq/README.md",
+          "sha": "2d01202216e7136a063c0a57dd408203448f0dac",
+          "bytes": 7299
+        },
+        {
+          "path": "apps/blood-loc/CHANGELOG.md",
+          "sha": "48e3bddddbe82ee03a34bd7bb886ee1adfb2f2ec",
+          "bytes": 799
+        },
+        {
+          "path": "apps/blood-loc/README.md",
+          "sha": "71dd818ae07971db04a9030e98fcca850c6298ba",
+          "bytes": 1216
+        },
+        {
+          "path": "apps/blood-sd/CHANGELOG.md",
+          "sha": "35dcbd4b0904df1d13cf54277312ecf889004841",
+          "bytes": 2605
+        },
+        {
+          "path": "apps/blood-sd/README.md",
+          "sha": "aa50a76f644586966c820f78cda775fa2356728f",
+          "bytes": 1912
+        },
+        {
+          "path": "apps/blood-tools/README.md",
+          "sha": "1372faed4abd92311b3cf34185f3bf191b61807c",
+          "bytes": 10699
+        },
+        {
+          "path": "apps/bmd/CHANGELOG.md",
+          "sha": "accb1b5109585e648abcad2fad66e172c009956b",
+          "bytes": 1527
+        },
+        {
+          "path": "apps/bmd/README.md",
+          "sha": "5fcd232ca0bae021bdd55817c770121a35efc398",
+          "bytes": 759
+        },
+        {
+          "path": "apps/bpm/CHANGELOG.md",
+          "sha": "19b3fdf348325696b39a8ef6370b50e11997ddef",
+          "bytes": 1188
+        },
+        {
+          "path": "apps/bpm/README.md",
+          "sha": "ba7eabf82b1c7bab2c19d9b3d2b62c3d052e0804",
+          "bytes": 5433
+        },
+        {
+          "path": "apps/bproto/README.md",
+          "sha": "c104360aa29a066e985faf5f933a18f8442228ea",
+          "bytes": 5906
+        },
+        {
+          "path": "apps/bsed/CHANGELOG.md",
+          "sha": "da38363db8cb671d69f8ad0d6f79d3ac4cf59da5",
+          "bytes": 815
+        },
+        {
+          "path": "apps/bsed/README.md",
+          "sha": "c74e1c4296d5ceb90c63c830c73a5cef5784f7b5",
+          "bytes": 4552
+        },
+        {
+          "path": "apps/bsort/CHANGELOG.md",
+          "sha": "feb49ad7458da32160602e009f3b161923e852d2",
+          "bytes": 1899
+        },
+        {
+          "path": "apps/bsort/README.md",
+          "sha": "3f7886105921519c76034a561db6a5510948d9ff",
+          "bytes": 7461
+        },
+        {
+          "path": "apps/bsqlite/README.md",
+          "sha": "ac3cff42bcf231447678321126c2256cbb920159",
+          "bytes": 589
+        },
+        {
+          "path": "apps/bterm/README.md",
+          "sha": "e9ad46f07c57ba0408abd3018d85ad88cfe77b84",
+          "bytes": 10184
+        },
+        {
+          "path": "apps/btoml/CHANGELOG.md",
+          "sha": "98ddba68cf5c41a06e566e99ba18b581b5c2b0d2",
+          "bytes": 1451
+        },
+        {
+          "path": "apps/btoml/README.md",
+          "sha": "7e2691b16c958ed2afed6650d3aef63879df8e1a",
+          "bytes": 4365
+        },
+        {
+          "path": "apps/bwc/CHANGELOG.md",
+          "sha": "8c3d2b0169d9736bc8d741abf2f69112c591b2de",
+          "bytes": 3001
+        },
+        {
+          "path": "apps/bwc/README.md",
+          "sha": "34f99c942bbe40675b34b2dbaf6e15712656aae8",
+          "bytes": 5241
+        },
+        {
+          "path": "bench/README.md",
+          "sha": "f4471e235356d0102613a2c4acbd785a9f7b7297",
+          "bytes": 21695
+        },
+        {
+          "path": "bench/blood-test/README.md",
+          "sha": "d6f59d1f2a2a821bfebecfeb8703c884210eea55",
+          "bytes": 8347
+        },
+        {
+          "path": "bench/bsqlite/README.md",
+          "sha": "49415eaf849c0f2e55e8474ba8c3c92076829f3f",
+          "bytes": 7085
+        },
+        {
+          "path": "bench/compress/README.md",
+          "sha": "809495e6fc7f4a6790610934ad803a0e4c929462",
+          "bytes": 7748
+        },
+        {
+          "path": "bench/concurrency-arena/README.md",
+          "sha": "28b06921e607a0515d49aa73e08afad30c256df3",
+          "bytes": 6945
+        },
+        {
+          "path": "bench/concurrency.md",
+          "sha": "f9fab1674cd164c91ce1fe699a2fb35faac829eb",
+          "bytes": 3008
+        },
+        {
+          "path": "bench/everyday/README.md",
+          "sha": "83489f2c6c23d6de102b6ee473f9f494df895e1e",
+          "bytes": 2012
+        },
+        {
+          "path": "bench/everyday/todobackend/README.md",
+          "sha": "544b4341bbe550d139ba9c4b182bf9234e715d45",
+          "bytes": 1261
+        },
+        {
+          "path": "bench/ingress/README.md",
+          "sha": "f80b815b8d8463e0df9ce9714e88d79fea26c055",
+          "bytes": 3645
+        },
+        {
+          "path": "bench/io-uring/README.md",
+          "sha": "10600bbda20b7bc6398d4597c28704ff3336196e",
+          "bytes": 6991
+        },
+        {
+          "path": "bench/jsonbench/README.md",
+          "sha": "35ed63036830a207d2e607c479d6cbf9a4e72232",
+          "bytes": 1149
+        },
+        {
+          "path": "bench/scheduler-eval/README.md",
+          "sha": "f466b8088f6e83d681c51164552ca5b17bb5214b",
+          "bytes": 21337
+        },
+        {
+          "path": "bench/tasks/README.md",
+          "sha": "26bf3e47937963750fc9790bad65ead580dd0b93",
+          "bytes": 1472
+        },
+        {
+          "path": "bench/tui-stack/README.md",
+          "sha": "142e63b2ded7adcd649d32ed973856904edce833",
+          "bytes": 6856
+        },
+        {
+          "path": "bench/ui/README.md",
+          "sha": "5223bfa281ba805142bd12ffff5aa7db4fc9d5f1",
+          "bytes": 5792
+        },
+        {
+          "path": "bench/wasm/README.md",
+          "sha": "15bf413113382f74de3bcc6a88b7e016599fef02",
+          "bytes": 10454
+        },
+        {
+          "path": "bench/zoekt/README.md",
+          "sha": "8baa5a09bff9f045c48eca22e29c789883d8536d",
+          "bytes": 9363
+        },
+        {
+          "path": "compiler/README.md",
+          "sha": "fe419a0e11360ff073f7d636c9a8d21295124cd4",
+          "bytes": 1165
+        },
+        {
+          "path": "compiler/llvm/AGENTS.md",
+          "sha": "77fc0fedbe15d84a986c2e3c543aff6d669ce28e",
+          "bytes": 3165
+        },
+        {
+          "path": "compiler/prove/README.md",
+          "sha": "39900ab104b17c8073c57d7d51f6e42392c19742",
+          "bytes": 6048
+        },
+        {
+          "path": "compiler/syntax/README.md",
+          "sha": "6e45d91d50c4a9c1a58d552ba18151f1ac5b90d8",
+          "bytes": 1462
+        },
+        {
+          "path": "docs/README.md",
+          "sha": "3e1f299fe5098473788569e1a9cd9084a2841b29",
+          "bytes": 1324
+        },
+        {
+          "path": "docs/blood-defaults.md",
+          "sha": "63046ba96646f93841971a77c4bd417cc6c82afa",
+          "bytes": 8186
+        },
+        {
+          "path": "docs/compiler-workflow.md",
+          "sha": "536ac686c2ccb40267fd97caf6e9ff2c08f25902",
+          "bytes": 7492
+        },
+        {
+          "path": "docs/features/ownership-spec.md",
+          "sha": "8618c81c7ab8e0ccb91a88a22fd4eb85597cdfc3",
+          "bytes": 7980
+        },
+        {
+          "path": "docs/guide/README.md",
+          "sha": "fc248c95207d31272ed96924ed849ade53c65203",
+          "bytes": 2418
+        },
+        {
+          "path": "docs/guide/bytes.md",
+          "sha": "421f7700b311c841138feb076b91020494dfdd98",
+          "bytes": 3984
+        },
+        {
+          "path": "docs/guide/concurrency.md",
+          "sha": "82321a8d3095235a3d7dc1e0dcfcd0a7c3fc4c05",
+          "bytes": 4646
+        },
+        {
+          "path": "docs/guide/effects.md",
+          "sha": "04767ac19eb5555ae690a9ea5848488bc9d9ce34",
+          "bytes": 4595
+        },
+        {
+          "path": "docs/guide/ffi.md",
+          "sha": "b150028ef8cbc33c27f07783829f213ac18465bf",
+          "bytes": 7795
+        },
+        {
+          "path": "docs/guide/language.md",
+          "sha": "40561c7b1539822cbc596593f20b8a5ce0b1ae9c",
+          "bytes": 4805
+        },
+        {
+          "path": "docs/guide/naming.md",
+          "sha": "6797f532873537ed403afe61486bc5798abd7af5",
+          "bytes": 4085
+        },
+        {
+          "path": "docs/guide/ownership.md",
+          "sha": "72ec0a8dcc7766ac52b6b61515e6923e497cf89d",
+          "bytes": 4142
+        },
+        {
+          "path": "docs/guide/packages.md",
+          "sha": "d6c0763dcbdafb5a63ff6f9e7070411e44765fdf",
+          "bytes": 8829
+        },
+        {
+          "path": "docs/guide/perf.md",
+          "sha": "0b80e0d3a7218b983b94ce1b72f2ff05f5555562",
+          "bytes": 5597
+        },
+        {
+          "path": "docs/guide/style.md",
+          "sha": "fdf9bc29bcb7563884b33663ad98ab865771da5c",
+          "bytes": 3898
+        },
+        {
+          "path": "docs/guide/testing.md",
+          "sha": "78bd7e884a7b1cba2284a44013e82d485a7df9ab",
+          "bytes": 4249
+        },
+        {
+          "path": "docs/guide/traps.md",
+          "sha": "d6b7eecff66ca83b168e0dfe58ffa7a2dfc87385",
+          "bytes": 4342
+        },
+        {
+          "path": "docs/guide/ui.md",
+          "sha": "d0f2e75dbedbf4571a7534d0ef6c917547f74fef",
+          "bytes": 7196
+        },
+        {
+          "path": "docs/guide/upgrading.md",
+          "sha": "93d048dd9d68bd66c66720cfa69b6f1f64ad29fb",
+          "bytes": 4818
+        },
+        {
+          "path": "docs/invariants.md",
+          "sha": "31bb0a262f7a0f5bd656e9d77cc35843e65148b2",
+          "bytes": 8149
+        },
+        {
+          "path": "docs/releasing.md",
+          "sha": "f761c5af1635895674354f6cf92f3c6116344e2b",
+          "bytes": 8491
+        },
+        {
+          "path": "docs/style.md",
+          "sha": "d520f665b765bae76832730ff447bfd145f64ca0",
+          "bytes": 33963
+        },
+        {
+          "path": "docs/targets.md",
+          "sha": "d210f591fc6eb02ce9d42d7195659f5eda02df1a",
+          "bytes": 4495
+        },
+        {
+          "path": "docs/windows-bootstrap.md",
+          "sha": "cec4bf8c91bb5ac33059e331cb04fd22cd108de3",
+          "bytes": 5491
+        },
+        {
+          "path": "editors/README.md",
+          "sha": "bf0e0744656250ff9caa48409d6b4859c8b1d093",
+          "bytes": 9394
+        },
+        {
+          "path": "editors/nvim/README.md",
+          "sha": "07425633a8207280a64adb001301129879e70e5a",
+          "bytes": 4420
+        },
+        {
+          "path": "editors/sublime/README.md",
+          "sha": "81f9dcd4463c3c9857d27c4f8fbec580964db09f",
+          "bytes": 1777
+        },
+        {
+          "path": "editors/textmate/README.md",
+          "sha": "52a55420c4eba4fbf8a5d99a11ecd3aaa82633f7",
+          "bytes": 4013
+        },
+        {
+          "path": "examples/README.md",
+          "sha": "e3ae78a8c5f3814fc6946c11be88333c37ea07e9",
+          "bytes": 3486
+        },
+        {
+          "path": "examples/c-host/README.md",
+          "sha": "144e7cc3b59772d1dab3e140d65e77d9283f159c",
+          "bytes": 3572
+        },
+        {
+          "path": "examples/c-library/README.md",
+          "sha": "d74f5a54f849fe6c75c927885e3b868593475c50",
+          "bytes": 1108
+        },
+        {
+          "path": "examples/easyracer/README.md",
+          "sha": "ce996f91ad72f190a11fde89203091cdb217cdeb",
+          "bytes": 3254
+        },
+        {
+          "path": "examples/llm-gateway/README.md",
+          "sha": "88c9a7ebaaf98f1b0fc3d1498775b472d4a53cd0",
+          "bytes": 3781
+        },
+        {
+          "path": "pkg/README.md",
+          "sha": "db2d8baeb421f7576c66a2365374d359a6f4add2",
+          "bytes": 6953
+        },
+        {
+          "path": "pkg/abi/README.md",
+          "sha": "a3346844e857e03afafa41ff1cc01dc5a156b39c",
+          "bytes": 562
+        },
+        {
+          "path": "pkg/ansi/README.md",
+          "sha": "d9f5c360103f08c55d58b341e14b0977ba6262cd",
+          "bytes": 401
+        },
+        {
+          "path": "pkg/arrow/README.md",
+          "sha": "2ea511a81d7f8cfcda1bf21b5b7c5d0b12dc5a96",
+          "bytes": 8890
+        },
+        {
+          "path": "pkg/audio/README.md",
+          "sha": "3ea345b012809ff92f91fd7132d42e72d6ca6eec",
+          "bytes": 3953
+        },
+        {
+          "path": "pkg/audio/sfx/README.md",
+          "sha": "c7ff9306b3f3074100b0ef52b588c96f27e350ab",
+          "bytes": 3344
+        },
+        {
+          "path": "pkg/bibtex/README.md",
+          "sha": "a33b58f6c028427413ac05b6c02dc2b593b31c75",
+          "bytes": 3427
+        },
+        {
+          "path": "pkg/binfmt/README.md",
+          "sha": "4814e8b14d3ab9005eff231b1239b905943c0820",
+          "bytes": 686
+        },
+        {
+          "path": "pkg/bitmap/README.md",
+          "sha": "10798a8bc99717a3b9f7befef75d69c656145bd7",
+          "bytes": 3855
+        },
+        {
+          "path": "pkg/blas/README.md",
+          "sha": "6bc1aa154729b71944fa150129994d47fa64c7d4",
+          "bytes": 5627
+        },
+        {
+          "path": "pkg/blas/cblas/README.md",
+          "sha": "66cae32f3e218ea3668b022714d5e9ece6dcd761",
+          "bytes": 7046
+        },
+        {
+          "path": "pkg/bls/README.md",
+          "sha": "2e0d9022ae4be61a8b8c65f7c8fe895572f38a90",
+          "bytes": 9637
+        },
+        {
+          "path": "pkg/brotli/README.md",
+          "sha": "96446efafd58f1082b51484022e56dbdf6212742",
+          "bytes": 946
+        },
+        {
+          "path": "pkg/bsqlite/README.md",
+          "sha": "8036a7fb9c9da864ff672d1f8ac7dee8e07e7340",
+          "bytes": 15838
+        },
+        {
+          "path": "pkg/bsqlite/cabi/README.md",
+          "sha": "cc8b209b7c932cff076be991421613c9d557bebd",
+          "bytes": 1129
+        },
+        {
+          "path": "pkg/bsqlite/compat/README.md",
+          "sha": "55ccf5fa2889ac330d2b78af839196fc7290b329",
+          "bytes": 15111
+        },
+        {
+          "path": "pkg/cache/README.md",
+          "sha": "d8de181f3fc856927914cead09433696520d5d64",
+          "bytes": 7423
+        },
+        {
+          "path": "pkg/cbor/README.md",
+          "sha": "8b8ad8d0bab9ddad0dc8ff950c824f4aa7ab89cc",
+          "bytes": 5517
+        },
+        {
+          "path": "pkg/color/README.md",
+          "sha": "564016e91c193b52bc73e6b59b35aa112f579708",
+          "bytes": 3544
+        },
+        {
+          "path": "pkg/config/README.md",
+          "sha": "b2d43941ba1d93cba3b07bbc6f163f0b9af4dfcb",
+          "bytes": 4240
+        },
+        {
+          "path": "pkg/core/README.md",
+          "sha": "d607da23a4eb4027b6f7b1dc46c88d0604755a14",
+          "bytes": 557
+        },
+        {
+          "path": "pkg/crypto/README.md",
+          "sha": "472296e135add3e7805cb370ea3e8d4ac5b08fd4",
+          "bytes": 2800
+        },
+        {
+          "path": "pkg/crypto/awslc/README.md",
+          "sha": "f61ec1464f46f5b9c10cd5a9e5585eeb56bf4676",
+          "bytes": 4583
+        },
+        {
+          "path": "pkg/csv/README.md",
+          "sha": "3eeb6ae6f0a9a9ec21db610ca92d235e8c36909f",
+          "bytes": 9257
+        },
+        {
+          "path": "pkg/decimal/README.md",
+          "sha": "9ee29aa81ce38b5884a68575192aa1b84502a769",
+          "bytes": 5123
+        },
+        {
+          "path": "pkg/diff/README.md",
+          "sha": "b60bc11b010964c892c2da8924eae7b50138ff0c",
+          "bytes": 5078
+        },
+        {
+          "path": "pkg/epub/README.md",
+          "sha": "7329e62663463e0f65508eb942d46bcf78ef8cbf",
+          "bytes": 10661
+        },
+        {
+          "path": "pkg/ffv1/README.md",
+          "sha": "e1553302cba8dfa44cf92175e3e0cdb8110b00cf",
+          "bytes": 10718
+        },
+        {
+          "path": "pkg/flac/README.md",
+          "sha": "cee06b1e5a252c0c4758e04c7333bd880da2b287",
+          "bytes": 6879
+        },
+        {
+          "path": "pkg/fuzzy/README.md",
+          "sha": "9a02ffc73e8204905268bdf5fb7c2bab2e808a58",
+          "bytes": 4371
+        },
+        {
+          "path": "pkg/gguf/README.md",
+          "sha": "498642f4ae8063313511d7b8a4eaaa2289fcb278",
+          "bytes": 5081
+        },
+        {
+          "path": "pkg/git/README.md",
+          "sha": "b48f91845d3b06818f111c1948e85a90f5a71752",
+          "bytes": 5288
+        },
+        {
+          "path": "pkg/gpu/README.md",
+          "sha": "21e1ea3fd08b192ece7aa23ce15b0975a2eaf981",
+          "bytes": 3487
+        },
+        {
+          "path": "pkg/grammar/README.md",
+          "sha": "1730cb95b6e447b463d79d0b606c5d211c427361",
+          "bytes": 4922
+        },
+        {
+          "path": "pkg/graph/README.md",
+          "sha": "18ffaef3abc03e0102273fb76a03def613defbbe",
+          "bytes": 5565
+        },
+        {
+          "path": "pkg/grpc/README.md",
+          "sha": "497950b8fb889670e941b27b3edd6d54f317ad0c",
+          "bytes": 19422
+        },
+        {
+          "path": "pkg/html/README.md",
+          "sha": "096f6cac822d219e21f840aaeb7738c389f02c97",
+          "bytes": 36211
+        },
+        {
+          "path": "pkg/http/README.md",
+          "sha": "5e45b92c592dec9248bf10efadffb61433fa6856",
+          "bytes": 20188
+        },
+        {
+          "path": "pkg/http/h3/README.md",
+          "sha": "e8807ebd26ccafd4b344826256a60a10546d3a7a",
+          "bytes": 7085
+        },
+        {
+          "path": "pkg/http/tls/README.md",
+          "sha": "50a15d8ec6d53d7e001832269f1409ebd1f21025",
+          "bytes": 4369
+        },
+        {
+          "path": "pkg/image/README.md",
+          "sha": "fc8be79497d8ab82a66225bd4a5f3fbc43f9fd79",
+          "bytes": 12459
+        },
+        {
+          "path": "pkg/image/cabi/README.md",
+          "sha": "25db5e69e8a1e11d5f75fb571f3a423ff2771ea5",
+          "bytes": 392
+        },
+        {
+          "path": "pkg/jni/README.md",
+          "sha": "7984538a3096d18285c5aa0261dab04323dacde6",
+          "bytes": 1246
+        },
+        {
+          "path": "pkg/jsonrpc/README.md",
+          "sha": "f45dfc81424f8a5e69392d88046c1286fa2047b5",
+          "bytes": 4964
+        },
+        {
+          "path": "pkg/jwt/README.md",
+          "sha": "bd1fe4b051928344c3036662162f272766d171ee",
+          "bytes": 8589
+        },
+        {
+          "path": "pkg/kmeans/README.md",
+          "sha": "670dbe44b512ca095bcfd074a5306b60645b00b8",
+          "bytes": 5717
+        },
+        {
+          "path": "pkg/kv/README.md",
+          "sha": "fc1290d4a58999dfd29c747634db64ecae9e3506",
+          "bytes": 8820
+        },
+        {
+          "path": "pkg/kzg/README.md",
+          "sha": "20ca899931ec1d30f220881822698847ba0eca2d",
+          "bytes": 10949
+        },
+        {
+          "path": "pkg/log/README.md",
+          "sha": "45de36d9230b98f5e10dce75a4f009cff83bb6b0",
+          "bytes": 2137
+        },
+        {
+          "path": "pkg/lua/README.md",
+          "sha": "9771ddadb506a37aec4508de0a5e437c42d4ad47",
+          "bytes": 6508
+        },
+        {
+          "path": "pkg/lz4/README.md",
+          "sha": "505f12275ab133ea6fbaf57e7f9c587671f31de9",
+          "bytes": 1059
+        },
+        {
+          "path": "pkg/materials/README.md",
+          "sha": "a950264852130e62f29dfcfab46bbeab1a61700f",
+          "bytes": 3395
+        },
+        {
+          "path": "pkg/math/README.md",
+          "sha": "8a3b96b16b3d1f9c97acd8574226e66318c43262",
+          "bytes": 4505
+        },
+        {
+          "path": "pkg/math/tex/README.md",
+          "sha": "218cc7564ad683bb43981a199ea7a1227dab92cf",
+          "bytes": 18835
+        },
+        {
+          "path": "pkg/mcp/README.md",
+          "sha": "5b815eae705b4e9dda65c1b790aa8eddcc030eda",
+          "bytes": 13666
+        },
+        {
+          "path": "pkg/mcp/client/README.md",
+          "sha": "12dbf03967c246a38ac9605459239e8b7da4a1b2",
+          "bytes": 5125
+        },
+        {
+          "path": "pkg/mcp/events/README.md",
+          "sha": "e854d910ad33b468d4c2317f436c7cc334d9b2c7",
+          "bytes": 5187
+        },
+        {
+          "path": "pkg/mcp/http/README.md",
+          "sha": "ee7b6c66f45a99a68c70859c42dd1fe6d23f202b",
+          "bytes": 12227
+        },
+        {
+          "path": "pkg/mcp/oauth/README.md",
+          "sha": "39cc9f8731e3e4e21495295e464f3c65c4d7359a",
+          "bytes": 6013
+        },
+        {
+          "path": "pkg/mcp/process/README.md",
+          "sha": "d60bd65da4214fcee860bd3d62e1c6d862138a22",
+          "bytes": 4792
+        },
+        {
+          "path": "pkg/mcp/skills/README.md",
+          "sha": "8aa76c11914f214482e1b33811104e6a4fca22c4",
+          "bytes": 6446
+        },
+        {
+          "path": "pkg/mcp/tasks/README.md",
+          "sha": "abda961676a57423882797de75dcda7a96ee2aa4",
+          "bytes": 5077
+        },
+        {
+          "path": "pkg/md/README.md",
+          "sha": "36a0a51376e76e42b2a76a359dbe8ea9979188d4",
+          "bytes": 8134
+        },
+        {
+          "path": "pkg/merkle/README.md",
+          "sha": "eea7ef8f47366b8a3772425b58f4927c8f3eba14",
+          "bytes": 7920
+        },
+        {
+          "path": "pkg/mermaid/README.md",
+          "sha": "877d4ed953c42ae15c1a515e1c85633aa2d3356d",
+          "bytes": 13782
+        },
+        {
+          "path": "pkg/metrics/README.md",
+          "sha": "e2a12f9485eed4dc3ff40d6dd726013e59c223c4",
+          "bytes": 5763
+        },
+        {
+          "path": "pkg/motion/README.md",
+          "sha": "05ab2878c361752fda26a63c609c7ed3e39af28e",
+          "bytes": 1863
+        },
+        {
+          "path": "pkg/msgpack/README.md",
+          "sha": "6c3dbb9984d1bd23aa7a26da6ed9aea92a82833e",
+          "bytes": 5307
+        },
+        {
+          "path": "pkg/noise/README.md",
+          "sha": "474520afdf13cef9244909a99920bff2f3eccdba",
+          "bytes": 3112
+        },
+        {
+          "path": "pkg/objc/README.md",
+          "sha": "f7c78060c2738f8fd55aa0b6a4f65e25d14b1624",
+          "bytes": 3593
+        },
+        {
+          "path": "pkg/otel/README.md",
+          "sha": "97275d6ca2685fba05f50209d10cc511f6bb6e24",
+          "bytes": 10277
+        },
+        {
+          "path": "pkg/otel/grpc/README.md",
+          "sha": "f2232edddd678c3490fbc208ea50651dd21c8e20",
+          "bytes": 2616
+        },
+        {
+          "path": "pkg/otel/http/README.md",
+          "sha": "e56af29c9a43721b88905bd8163bdf74c6ae1aa0",
+          "bytes": 11272
+        },
+        {
+          "path": "pkg/parquet/README.md",
+          "sha": "d45d6fd8b935fa7587e6d9eb531192ba4944b3ff",
+          "bytes": 8620
+        },
+        {
+          "path": "pkg/pdf/README.md",
+          "sha": "2614ef2bed27b971fffbee28963eb61b020fccbf",
+          "bytes": 6171
+        },
+        {
+          "path": "pkg/pg/README.md",
+          "sha": "9b2059adb9b7475e493bdc09162a3eac6c272808",
+          "bytes": 15137
+        },
+        {
+          "path": "pkg/pool/README.md",
+          "sha": "cddc33a6437e6382dcf3cd3905845a104114d1cf",
+          "bytes": 458
+        },
+        {
+          "path": "pkg/proto/README.md",
+          "sha": "524c7f1f0017b27c09e131b8d2073760d799477e",
+          "bytes": 8534
+        },
+        {
+          "path": "pkg/proto/gen/README.md",
+          "sha": "bc1f143abe9244de8ca8042c1926f55c6a94b621",
+          "bytes": 3838
+        },
+        {
+          "path": "pkg/pty/README.md",
+          "sha": "8f32aed4cc3ce0978d31076acdc735fd25058115",
+          "bytes": 8025
+        },
+        {
+          "path": "pkg/quic/README.md",
+          "sha": "15820932e416a93d1946f9c6cc3c6f021a8d931e",
+          "bytes": 7190
+        },
+        {
+          "path": "pkg/ratelimit/README.md",
+          "sha": "8d2fd040328d1986503367a3d9bd06bca7a1243e",
+          "bytes": 6324
+        },
+        {
+          "path": "pkg/rational/README.md",
+          "sha": "a41836a4c767f705a4d4b6535ac16f1c7fef54a0",
+          "bytes": 4715
+        },
+        {
+          "path": "pkg/redis/README.md",
+          "sha": "e5427b249bfff63a06def7e2088ff2efdbb4ff5e",
+          "bytes": 6746
+        },
+        {
+          "path": "pkg/regex/README.md",
+          "sha": "55c2fec8be3caeb2f69d1b46356f75a134d83d7d",
+          "bytes": 9161
+        },
+        {
+          "path": "pkg/s3/sigv4/README.md",
+          "sha": "ea387fd4b267a4b891e8bc928d743c861825a81f",
+          "bytes": 3655
+        },
+        {
+          "path": "pkg/schedule/README.md",
+          "sha": "b9276feeacc4399ba2dc01b1886980d7dc841ad0",
+          "bytes": 1137
+        },
+        {
+          "path": "pkg/secp256k1/README.md",
+          "sha": "e433ce8614d91a47434b990679e5402cf95f325a",
+          "bytes": 10667
+        },
+        {
+          "path": "pkg/semver/README.md",
+          "sha": "a76efbdf16c7f73ede887a68afc14295ed4b2b5b",
+          "bytes": 4464
+        },
+        {
+          "path": "pkg/shader/README.md",
+          "sha": "8f1519419ad1aaad53d03fb370a6216233db32ea",
+          "bytes": 9838
+        },
+        {
+          "path": "pkg/sketch/README.md",
+          "sha": "6140bd68f48b7573395939dbafe6cfa4fcd56ccb",
+          "bytes": 7094
+        },
+        {
+          "path": "pkg/snappy/README.md",
+          "sha": "4419afbd4933843ee4e7ee10f715f41645955aa8",
+          "bytes": 3802
+        },
+        {
+          "path": "pkg/sql/AGENTS.md",
+          "sha": "d1f1b496c750becb40195400315e82ffc1c3dcef",
+          "bytes": 27622
+        },
+        {
+          "path": "pkg/sql/README.md",
+          "sha": "fd283c93e0225403e59d345bd7090d5ac39c865c",
+          "bytes": 12810
+        },
+        {
+          "path": "pkg/sql/pg/README.md",
+          "sha": "073028799a62c66986b38e440b6681a0db22bf9c",
+          "bytes": 11535
+        },
+        {
+          "path": "pkg/sql/sqlite/README.md",
+          "sha": "867d4677f60609f4b7690c159ade022e7245cf19",
+          "bytes": 11677
+        },
+        {
+          "path": "pkg/svg/README.md",
+          "sha": "a9f0ec8ec5fa5a03babe77481ae028f08a76aea4",
+          "bytes": 4271
+        },
+        {
+          "path": "pkg/syntax/README.md",
+          "sha": "97752c02eefd298a92cb8cf9e2b6334366fcb323",
+          "bytes": 644
+        },
+        {
+          "path": "pkg/tar/README.md",
+          "sha": "bfe2dd86115cbabf86f8ad162e89daf80636aa2c",
+          "bytes": 7602
+        },
+        {
+          "path": "pkg/terminal/AGENTS.md",
+          "sha": "01a245f2828767f4d0fe86cae232d861d2abc2aa",
+          "bytes": 2280
+        },
+        {
+          "path": "pkg/terminal/README.md",
+          "sha": "a580122fdd3eee68595098914c4be57a0ed3fc3a",
+          "bytes": 1403
+        },
+        {
+          "path": "pkg/text/font/README.md",
+          "sha": "d6837064a94a6b7d9840614b2a880603c3a72ca7",
+          "bytes": 9743
+        },
+        {
+          "path": "pkg/time/README.md",
+          "sha": "2dd1063b048693a63f6c70980e352b71dedc1142",
+          "bytes": 2525
+        },
+        {
+          "path": "pkg/timeline/README.md",
+          "sha": "33c32f59320e600ffc2eb856af55677e7f99f091",
+          "bytes": 3194
+        },
+        {
+          "path": "pkg/tls/README.md",
+          "sha": "f2aae343ea000cca6c15092e0d9aa4d248fd6b6e",
+          "bytes": 12954
+        },
+        {
+          "path": "pkg/tls/awslc/README.md",
+          "sha": "1f069e5dfe78332057ddbcb2b6d769ed06b3920f",
+          "bytes": 7862
+        },
+        {
+          "path": "pkg/tls/io/README.md",
+          "sha": "815a85d91a208118389832b182f5d3658dd057ad",
+          "bytes": 7510
+        },
+        {
+          "path": "pkg/tls/tls-audit-onboarding.md",
+          "sha": "2f4d5cef1388b47e30f8d6846a475bccd02561ec",
+          "bytes": 53921
+        },
+        {
+          "path": "pkg/toml/README.md",
+          "sha": "7dd85e067a7d0b39db213278bafc0f3a1afbcdee",
+          "bytes": 8130
+        },
+        {
+          "path": "pkg/tree_sitter/README.md",
+          "sha": "077b01732aee2d3207d42d8f78bed1bd6f21b674",
+          "bytes": 5201
+        },
+        {
+          "path": "pkg/trie/README.md",
+          "sha": "e0b0da6d58ec5c1811a3b8005c1a39a13a44badd",
+          "bytes": 5378
+        },
+        {
+          "path": "pkg/tui/INTERFACE.md",
+          "sha": "8c830636f3394623a4d4307aae744578942475fc",
+          "bytes": 6278
+        },
+        {
+          "path": "pkg/tui/README.md",
+          "sha": "36eda3f4a8c1f1a3bf5a1ae2545b398a8f9376fb",
+          "bytes": 12637
+        },
+        {
+          "path": "pkg/ui/AGENTS.md",
+          "sha": "2099e39cfa8c77f61346fdcc096d561a7c356fad",
+          "bytes": 25266
+        },
+        {
+          "path": "pkg/ui/README.md",
+          "sha": "f3ea10bf14c615b7a0542f94756cc65e89ce3a28",
+          "bytes": 16106
+        },
+        {
+          "path": "pkg/ui/android/README.md",
+          "sha": "763d1f01859c17d28b33d1f38988920bd2977a24",
+          "bytes": 27216
+        },
+        {
+          "path": "pkg/ui/authority/README.md",
+          "sha": "d2cf08e0b728971eea977dd8f3eb28549ffc46bb",
+          "bytes": 798
+        },
+        {
+          "path": "pkg/ui/desktop/README.md",
+          "sha": "6515f23b36af00a25bc95d2b3aace6abccb740d9",
+          "bytes": 1744
+        },
+        {
+          "path": "pkg/ui/doc/README.md",
+          "sha": "0a4fbc305965b2434b59076afd0519d2079e64a8",
+          "bytes": 703
+        },
+        {
+          "path": "pkg/ui/handoff/README.md",
+          "sha": "40ff28009abc9b5ade6b7e3f0eb52f1ef36e84a4",
+          "bytes": 664
+        },
+        {
+          "path": "pkg/ui/linux/AGENTS.md",
+          "sha": "4f788bf58344cf5c2a64cd5437ad384a4adc5612",
+          "bytes": 3911
+        },
+        {
+          "path": "pkg/ui/render_plan/README.md",
+          "sha": "5a46e35dea24b7c770de2ed195fcc36162b3f916",
+          "bytes": 728
+        },
+        {
+          "path": "pkg/ui/terminal/README.md",
+          "sha": "046e23fd5abe3e5643fa4c34eb6422a86591c273",
+          "bytes": 8334
+        },
+        {
+          "path": "pkg/ui/tokens/README.md",
+          "sha": "133e40299af2e89500853e7f7bcbc4c3af2ae65d",
+          "bytes": 1271
+        },
+        {
+          "path": "pkg/ui/web/README.md",
+          "sha": "48b58bd49a873ac3f4022c283e8590e7122f1aa0",
+          "bytes": 1084
+        },
+        {
+          "path": "pkg/uint/README.md",
+          "sha": "bfe1bf9d5e9e78ce0c2ca765e33523e60019fd3b",
+          "bytes": 4381
+        },
+        {
+          "path": "pkg/verify/README.md",
+          "sha": "4ca7dca0e4ac0ad2933d2db78cb1af9548d180f6",
+          "bytes": 16209
+        },
+        {
+          "path": "pkg/vt/INTERFACE.md",
+          "sha": "aad2f7f234eff26af457488d0228d64171a0611d",
+          "bytes": 40805
+        },
+        {
+          "path": "pkg/vt/README.md",
+          "sha": "5eb656ced6c977febe4f182a503569ef60db116e",
+          "bytes": 3466
+        },
+        {
+          "path": "pkg/walk/README.md",
+          "sha": "68b98f3c1a3851a775e4638eb2385162405e4194",
+          "bytes": 7690
+        },
+        {
+          "path": "pkg/watch/README.md",
+          "sha": "6c28abd98a38ecbba9bff3584029e1babcbac143",
+          "bytes": 6622
+        },
+        {
+          "path": "pkg/xml/README.md",
+          "sha": "967e5abfbd846e2fa27c7494ee4360f525facbdf",
+          "bytes": 8744
+        },
+        {
+          "path": "pkg/xz/README.md",
+          "sha": "cc2e16efcde19c6997fb57ab434dc97325ac797e",
+          "bytes": 6164
+        },
+        {
+          "path": "pkg/yaml/README.md",
+          "sha": "92ce3ffc58cc222503f19836dad79a0c915da2af",
+          "bytes": 4280
+        },
+        {
+          "path": "pkg/zip/README.md",
+          "sha": "f40313ebcfba2f695a53f3e8c8c402b178062d8e",
+          "bytes": 8829
+        },
+        {
+          "path": "releases/v0.0.19.md",
+          "sha": "8b134d535b76d8c0372d96c389b0a0160e378039",
+          "bytes": 5093
+        },
+        {
+          "path": "releases/v0.0.20.md",
+          "sha": "8cb56e3b60244723191a12a06bd1d2ed92623082",
+          "bytes": 3854
+        },
+        {
+          "path": "releases/v0.0.21.md",
+          "sha": "4fe820b168c7590a341aff1a5c73bd73d1e9ac1f",
+          "bytes": 3268
+        },
+        {
+          "path": "releases/v0.0.22.md",
+          "sha": "e82aca04276ec1e8fe2e4deb0e2b5f8de49a6534",
+          "bytes": 5053
+        },
+        {
+          "path": "releases/v0.0.23.md",
+          "sha": "2beebb340741da69dece0071f15313416025d4f6",
+          "bytes": 7595
+        },
+        {
+          "path": "releases/v0.0.24.md",
+          "sha": "f7f66990fd3ecda80e3258f1065b2cf9f3beea47",
+          "bytes": 6407
+        },
+        {
+          "path": "releases/v0.0.25.md",
+          "sha": "1888ba5582793a02a08177f978405ac036d5fe92",
+          "bytes": 3532
+        },
+        {
+          "path": "releases/v0.0.26.md",
+          "sha": "0c8403f21d143c693c0f7356cbee63ce3d26ba40",
+          "bytes": 5276
+        },
+        {
+          "path": "releases/v0.0.27.md",
+          "sha": "33e88f6a0b65126b55e007e04231f22fa1c3cd7c",
+          "bytes": 22755
+        },
+        {
+          "path": "releases/v0.0.28.md",
+          "sha": "1033b16c10e95b2047eae6fee6966559dcd59683",
+          "bytes": 8747
+        },
+        {
+          "path": "site/llms.txt",
+          "sha": "c965b6a5b070a6b7ef6c38aa6be9210891cde8ce",
+          "bytes": 1869
+        },
+        {
+          "path": "skills/blood/SKILL.md",
+          "sha": "8f1b69ecb78a6f7a99a21a9b51d02d9a8a1f32c0",
+          "bytes": 17999
+        },
+        {
+          "path": "skills/blood/examples/byte_keys.blood",
+          "sha": "689b9ec143af84ba353a3037dc0404d3933f2c04",
+          "bytes": 1981
+        },
+        {
+          "path": "skills/blood/examples/bytes.blood",
+          "sha": "751813317dc83d2bde04267a2442f0125e941fe8",
+          "bytes": 4046
+        },
+        {
+          "path": "skills/blood/examples/cli/main.blood",
+          "sha": "6a46289f5e94ac47d268f5b611680aa1e277ecd7",
+          "bytes": 1363
+        },
+        {
+          "path": "skills/blood/examples/concurrency.blood",
+          "sha": "f9bd66e7814bc94f8e6237835c8b711827a5ed4c",
+          "bytes": 2770
+        },
+        {
+          "path": "skills/blood/examples/defer.blood",
+          "sha": "e363109dcc13debb7a3ca1ba703b64c186a89585",
+          "bytes": 2105
+        },
+        {
+          "path": "skills/blood/examples/filter.blood",
+          "sha": "b6ae186b1262d38c09043c7ed57e2cc678e67e2b",
+          "bytes": 2185
+        },
+        {
+          "path": "skills/blood/examples/hello.blood",
+          "sha": "5be22e8fd9aa310d6fa7a5de5b59f3d37e233a04",
+          "bytes": 255
+        },
+        {
+          "path": "skills/blood/examples/idioms.blood",
+          "sha": "df5ec14f67d294d617b35612c9c28efce0776f4f",
+          "bytes": 4569
+        },
+        {
+          "path": "skills/blood/examples/ints.blood",
+          "sha": "c2eb80bc970191a80dda3ae59d615dd3331739cf",
+          "bytes": 3811
+        },
+        {
+          "path": "skills/blood/examples/io.blood",
+          "sha": "7ea427f797e3e2b851dae7bc1f3f6774378c19a6",
+          "bytes": 2673
+        },
+        {
+          "path": "skills/blood/examples/kqueue_server.blood",
+          "sha": "f5da54900f9ef609a5cc316907f20ac7e74af11c",
+          "bytes": 12788
+        },
+        {
+          "path": "skills/blood/examples/memfs.blood",
+          "sha": "6f67b0ab298bc77b10450116a8859e7a37855a69",
+          "bytes": 2314
+        },
+        {
+          "path": "skills/blood/examples/par_bytes_tests.blood",
+          "sha": "1644308d03efeb646ea8650e9b7baff68faca384",
+          "bytes": 2325
+        },
+        {
+          "path": "skills/blood/examples/smoke.blood",
+          "sha": "824d9a41378bceb4fad7bf7d3e77f8ff72ebfb15",
+          "bytes": 3876
+        },
+        {
+          "path": "skills/blood/examples/top3.blood",
+          "sha": "2b0361304c38bead082690751958f337739d9176",
+          "bytes": 2429
+        },
+        {
+          "path": "skills/blood/examples/tour.blood",
+          "sha": "4836d784bae131d9cdb4965d912c0ea01fc0581d",
+          "bytes": 2826
+        },
+        {
+          "path": "skills/blood/references/errors.md",
+          "sha": "79ae844f14c07a1ba17b36fb925dcc8d7a27fb1d",
+          "bytes": 14498
+        },
+        {
+          "path": "skills/blood/references/language.md",
+          "sha": "c47637e27562070ced530e7486f3f9369d1e63a4",
+          "bytes": 42455
+        },
+        {
+          "path": "skills/blood/references/packages.md",
+          "sha": "3f8d769254aab82e434aca5f862cd8e55cf8aa9a",
+          "bytes": 12257
+        },
+        {
+          "path": "skills/blood/references/traps.md",
+          "sha": "36810e91e607bb5aa0a69254e90cff3b5f15f90a",
+          "bytes": 25995
+        },
+        {
+          "path": "std/README.md",
+          "sha": "51c3c0c16146c4f8718a2dca5947c8eec0b431ab",
+          "bytes": 1373
+        },
+        {
+          "path": "std/crypto/README.md",
+          "sha": "1640a568637bacac0ca926272c62e13e455ebc50",
+          "bytes": 2546
+        },
+        {
+          "path": "std/sys/README.md",
+          "sha": "4a35cfb5cdb332e5ee62ec5ef49495ab661cbef0",
+          "bytes": 4139
+        },
+        {
+          "path": "tools/README.md",
+          "sha": "b7512d0798d21f951c5ec59117c763c2da185f09",
+          "bytes": 3472
+        },
+        {
+          "path": "tools/bconform/README.md",
+          "sha": "61ba7700184ed100f5647c2776ffbce6c1ed8563",
+          "bytes": 8373
+        },
+        {
+          "path": "tools/binsec/README.md",
+          "sha": "b22e6560297ba8e674e8557dbae3d4732d688f45",
+          "bytes": 12481
+        },
+        {
+          "path": "tools/blood-swift/README.md",
+          "sha": "32117c685d501a0b2023e8369176d883df8868e8",
+          "bytes": 20218
+        },
+        {
+          "path": "tools/bsqlite-trust/README.md",
+          "sha": "c934aaef34a0acbf7672a4e563c70d573b0c9c8c",
+          "bytes": 18389
+        },
+        {
+          "path": "tools/bsqlite-trust/oracle/README.md",
+          "sha": "e22f0e545a34a01396741bba5dc03d506f1f0b02",
+          "bytes": 885
+        },
+        {
+          "path": "tools/bsqlite-trust/oracle/bench_acid_README.md",
+          "sha": "0e9f2e25b21f80f5a09560d3ebab9e0462bf09db",
+          "bytes": 1539
+        },
+        {
+          "path": "tools/ctgrind/README.md",
+          "sha": "4fa98faab3eb1af1f366eba172cd766e6dbb04e2",
+          "bytes": 20363
+        },
+        {
+          "path": "tools/diff-fuzz/README.md",
+          "sha": "a0ccd59fa4f9fc5a631b8c679ffa10c09180c54a",
+          "bytes": 12209
+        },
+        {
+          "path": "tools/mcp-conformance/README.md",
+          "sha": "28bab2ae28da173892d7592dfe20f236f4785d6c",
+          "bytes": 3668
+        },
+        {
+          "path": "tools/mutants/README.md",
+          "sha": "6b33b4057cb0fb0cc5b8691cd1ff236e0077a8b6",
+          "bytes": 3759
+        },
+        {
+          "path": "tools/own-shadow/README.md",
+          "sha": "8a0d11aca479415e6f089871b855532a60697433",
+          "bytes": 3301
+        },
+        {
+          "path": "tools/prof/README.md",
+          "sha": "eacf345ac96b17399d0f0941238dd2595fa4c320",
+          "bytes": 2466
+        },
+        {
+          "path": "tools/tls-bogo/README.md",
+          "sha": "eb5feb9d0a2ac5a96af73e35263473e048cf3af5",
+          "bytes": 4415
+        },
+        {
+          "path": "tools/tls-limbo/README.md",
+          "sha": "7b065c4bcb153f53bbbd37a598f1e30baa039f75",
+          "bytes": 6262
+        },
+        {
+          "path": "tools/ui-preview/README.md",
+          "sha": "e346e42f243d5d80c7792316292ca006612ad5e2",
+          "bytes": 4304
+        },
+        {
+          "path": "tools/verify/windows-abi/README.md",
+          "sha": "626307409619295573d723eb7dc6fe52226ee81d",
+          "bytes": 2779
+        },
+        {
+          "path": "tools/win-release-readme.md",
+          "sha": "a6ad2ac6afdb24a039949c8444bd621b9958f7d0",
+          "bytes": 638
+        },
+        {
+          "path": "tools/wycheproof/README.md",
+          "sha": "4afa430e710a8b8fa111e63e0066d8e13c864a6c",
+          "bytes": 7273
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:09.170Z"
+    },
+    "bloodshot": {
+      "id": "bloodshot",
+      "title": "Bloodshot code-first film studio",
+      "repo": "anomalyco/bloodshot",
+      "branch": "dev",
+      "treeSha": "55e67982bc5902386f4f5fe4727d10411031212a",
+      "fileCount": 50,
+      "bytes": 644636,
+      "files": [
+        {
+          "path": ".github/ISSUE_TEMPLATE/bug_report.md",
+          "sha": "70c4b1ca5c734520a099f4db95e88b0132ae86d2",
+          "bytes": 746
+        },
+        {
+          "path": ".github/ISSUE_TEMPLATE/feature_request.md",
+          "sha": "7fb9ceba19c0f50ad1719c6d305402aed4195fc4",
+          "bytes": 600
+        },
+        {
+          "path": ".github/SECURITY.md",
+          "sha": "62367c3dcd0042a6f1aad73a30d2ede61a3cebca",
+          "bytes": 1795
+        },
+        {
+          "path": "AGENTS.md",
+          "sha": "3f9a108dc5a129a9717f8d81e0fbe1b2c6eba102",
+          "bytes": 13147
+        },
+        {
+          "path": "ARCHITECTURE.md",
+          "sha": "f09d6a07fc4fd0d1a2afaaa808a7c70ae7987fa3",
+          "bytes": 47298
+        },
+        {
+          "path": "CODE_OF_CONDUCT.md",
+          "sha": "fc1ffb07c993bf5ce9b7da59e6946b213fef72c2",
+          "bytes": 11
+        },
+        {
+          "path": "CONTRIBUTING.md",
+          "sha": "74f4d6ba7b8815253eba6bccbe4dd223bd0d2c38",
+          "bytes": 813
+        },
+        {
+          "path": "README.md",
+          "sha": "d974dc6b2595b2940f8dc3f2102e19202eb355d4",
+          "bytes": 6361
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.md",
+          "sha": "984b775efa05a9cebd505504770f21fa2c934a69",
+          "bytes": 28490
+        },
+        {
+          "path": "assets/instruments/README.md",
+          "sha": "a7e781158a8ca561f2a5f90f26c12142c94606f4",
+          "bytes": 1260
+        },
+        {
+          "path": "assets/lroc-lola.md",
+          "sha": "0e5336456de94bf02d3024be121b353639a8e1e8",
+          "bytes": 1064
+        },
+        {
+          "path": "changelog/0.1.0.md",
+          "sha": "b02e2c18f6214395f2e7d9c64eb622642cb58a34",
+          "bytes": 5683
+        },
+        {
+          "path": "changelog/0.1.1.md",
+          "sha": "ae4f93755e2085c8c67b9c679e0f12ad6afcea26",
+          "bytes": 1378
+        },
+        {
+          "path": "docs/GLOSSARY.md",
+          "sha": "6e6c8fbd5e56aaa43b2133a2c8ae99a2727f7f5e",
+          "bytes": 28018
+        },
+        {
+          "path": "docs/README.md",
+          "sha": "ac797abd794c8293a75ae21f95e0a8397bdbdf50",
+          "bytes": 5161
+        },
+        {
+          "path": "docs/cloth.md",
+          "sha": "292fbf6cd5cb2d1cf50ee2ab2d6ca9c07dad1eee",
+          "bytes": 9925
+        },
+        {
+          "path": "docs/editing.md",
+          "sha": "78904767646559d15d7962c4fa3df2992db006c5",
+          "bytes": 30670
+        },
+        {
+          "path": "docs/films.md",
+          "sha": "a0ab9da8e3947eeaed00cb4232e6c87445c08f41",
+          "bytes": 2242
+        },
+        {
+          "path": "docs/setup.md",
+          "sha": "a1981286fa1dbeacdf2f9e1f7a7d1530c1cf89c4",
+          "bytes": 20106
+        },
+        {
+          "path": "docs/style.md",
+          "sha": "75718ef42d099e5fe8f700a92c2d6c90551c3afa",
+          "bytes": 14285
+        },
+        {
+          "path": "perf/cloth-correspondence.md",
+          "sha": "3c351d16d6bbcce1c86d332e677d1bda7848acee",
+          "bytes": 5848
+        },
+        {
+          "path": "perf/cloth-depth.md",
+          "sha": "dd37aeee230284ed696d5b86b98d37313dd59d62",
+          "bytes": 7481
+        },
+        {
+          "path": "perf/cloth-materials.md",
+          "sha": "436c42f57c26919b0c1179124157df3767bc8359",
+          "bytes": 6850
+        },
+        {
+          "path": "perf/cloth-matte.md",
+          "sha": "aef05dfe4d558f9475fb703024ec21f6c918e0dc",
+          "bytes": 5478
+        },
+        {
+          "path": "perf/cloth-registration.md",
+          "sha": "dced2f545ccaf25d27e0836c6eb5767b7593bb95",
+          "bytes": 5799
+        },
+        {
+          "path": "perf/cloth-tracking.md",
+          "sha": "10d03024ed3e6258befed3a552852603524383c9",
+          "bytes": 18286
+        },
+        {
+          "path": "perf/cloth-visibility.md",
+          "sha": "375313c94eadcd5fa1fca5084d893d15f63524a6",
+          "bytes": 5375
+        },
+        {
+          "path": "scripts/farm/README.md",
+          "sha": "7d99effe5a856805bdb30ebafd08f56b1e8324e1",
+          "bytes": 4708
+        },
+        {
+          "path": "scripts/performance/README.md",
+          "sha": "928c7f5134a608a20aba5b285a966f80dc668a41",
+          "bytes": 16112
+        },
+        {
+          "path": "scripts/performance/godot/README.md",
+          "sha": "08caf31c9b67a7a1e93eeb73220df21500ba1a3f",
+          "bytes": 2267
+        },
+        {
+          "path": "skills/bloodshot/SKILL.md",
+          "sha": "e514edf265b1a7c24a6399289a0a5c28f50e7284",
+          "bytes": 13196
+        },
+        {
+          "path": "skills/bloodshot/references/acting.md",
+          "sha": "781e0d0dde5c73cfb74093dedb833a9e49062abe",
+          "bytes": 4579
+        },
+        {
+          "path": "skills/bloodshot/references/camera.md",
+          "sha": "56a83d58cd8e7bcec686c53672cead3f8262cf13",
+          "bytes": 9314
+        },
+        {
+          "path": "skills/bloodshot/references/direction.md",
+          "sha": "ff6ac209deab92a9876abd819e59df1818804857",
+          "bytes": 7206
+        },
+        {
+          "path": "skills/bloodshot/references/engine.md",
+          "sha": "0c32c84be7e3a23eff7972a095cf7c8bd7c68665",
+          "bytes": 7141
+        },
+        {
+          "path": "skills/bloodshot/references/first-film.md",
+          "sha": "111d8f5730be7c835382b7878f349f0623433882",
+          "bytes": 5006
+        },
+        {
+          "path": "skills/bloodshot/references/footage.md",
+          "sha": "498c3ec8bfaf2c7eb8b76bfee5f5938e2314d913",
+          "bytes": 11150
+        },
+        {
+          "path": "skills/bloodshot/references/geometry.md",
+          "sha": "d69ae4e7ca84aed0eba9116b0c88f71057e5441d",
+          "bytes": 26632
+        },
+        {
+          "path": "skills/bloodshot/references/grade.md",
+          "sha": "4ed388db413021c9081904ad279747c0613d9569",
+          "bytes": 7947
+        },
+        {
+          "path": "skills/bloodshot/references/graphics.md",
+          "sha": "5207f8b5d9989837a457659bcf6d3641e019febf",
+          "bytes": 11797
+        },
+        {
+          "path": "skills/bloodshot/references/iteration.md",
+          "sha": "ec1e4f646620bc2a7ab6fcaf7fb7736989b88af5",
+          "bytes": 13356
+        },
+        {
+          "path": "skills/bloodshot/references/lighting.md",
+          "sha": "0aea7f0c59aea539e2be3db702b207c132fb0e33",
+          "bytes": 16410
+        },
+        {
+          "path": "skills/bloodshot/references/liquid.md",
+          "sha": "672df8d56515b82f6aca28b8143c9fdd3d74be59",
+          "bytes": 15307
+        },
+        {
+          "path": "skills/bloodshot/references/materials.md",
+          "sha": "9e320ecd2c8f6d1f3fd776beee034429ec4e421a",
+          "bytes": 48422
+        },
+        {
+          "path": "skills/bloodshot/references/qa.md",
+          "sha": "b561b20f20e06b048d18b35943d0fa763f704e65",
+          "bytes": 22743
+        },
+        {
+          "path": "skills/bloodshot/references/rendering.md",
+          "sha": "03096290ae4ff0871cc2270e0d743a3520873f30",
+          "bytes": 29662
+        },
+        {
+          "path": "skills/bloodshot/references/sim-limits.md",
+          "sha": "f42c96219e44ef85e2180243069e52c12cd95e9e",
+          "bytes": 30771
+        },
+        {
+          "path": "skills/bloodshot/references/simulation.md",
+          "sha": "1a2aaa0592c7c2b3f6c79f3c47bd11dbf9526b2e",
+          "bytes": 51237
+        },
+        {
+          "path": "skills/bloodshot/references/sound.md",
+          "sha": "6a5eb59409d7b1ddfc8c495bab7bd2384a102e62",
+          "bytes": 10279
+        },
+        {
+          "path": "skills/bloodshot/references/type-effects.md",
+          "sha": "ce9869ab02f7b51f7e8b3a617215c8ebc0c2de28",
+          "bytes": 5224
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:10.834Z"
+    },
+    "switchblade": {
+      "id": "switchblade",
+      "title": "Switchblade launcher (docs + agent llms/skill)",
+      "repo": "anomalyco/switchblade",
+      "branch": "dev",
+      "treeSha": "e5fe435d26e02dad18dbca0010425bba1eef610a",
+      "fileCount": 41,
+      "bytes": 339368,
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "sha": "0db773d2d8237f905854c4281609bd4c898f7ef2",
+          "bytes": 6933
+        },
+        {
+          "path": "README.md",
+          "sha": "94912225ce32049a8606f638cf0132c954194996",
+          "bytes": 4493
+        },
+        {
+          "path": "changelog/0.1.0.md",
+          "sha": "ba8ce94587644844ab0cfc86429b34b021c3b226",
+          "bytes": 4926
+        },
+        {
+          "path": "changelog/0.1.1.md",
+          "sha": "15e2214e87cb4385e7f9e9bb28cfd5947c9b6a98",
+          "bytes": 4052
+        },
+        {
+          "path": "changelog/0.1.10.md",
+          "sha": "1a14cd05019be76a04987e77095f6778c310b781",
+          "bytes": 8077
+        },
+        {
+          "path": "changelog/0.1.11.md",
+          "sha": "7ff663e246a22fe3a9768d2b91d4eb19469f731e",
+          "bytes": 5307
+        },
+        {
+          "path": "changelog/0.1.12.md",
+          "sha": "a510eba546e0b23ea0c96b6bbdbbc05d99ede530",
+          "bytes": 7474
+        },
+        {
+          "path": "changelog/0.1.13.md",
+          "sha": "b81b63a013750c5c8755a6f53e052156fc1823a2",
+          "bytes": 2536
+        },
+        {
+          "path": "changelog/0.1.14.md",
+          "sha": "e40b7d04fc5431c451a9b82d41ea092c3c28cc99",
+          "bytes": 8767
+        },
+        {
+          "path": "changelog/0.1.15.md",
+          "sha": "c4db355480ea5123c92cdd8463461f28bfed3006",
+          "bytes": 3710
+        },
+        {
+          "path": "changelog/0.1.16.md",
+          "sha": "92da81fd32edfdb25871df6ad03e4d5bfbebfa40",
+          "bytes": 8209
+        },
+        {
+          "path": "changelog/0.1.17.md",
+          "sha": "d6f85f220944c27949774efb783e6db444a0a2d7",
+          "bytes": 11705
+        },
+        {
+          "path": "changelog/0.1.18.md",
+          "sha": "9eda2d59cc3b73031bf6a1db15f497089835cddf",
+          "bytes": 14195
+        },
+        {
+          "path": "changelog/0.1.19.md",
+          "sha": "7c41001815cf4a5cfa25ce2af452719923465404",
+          "bytes": 9307
+        },
+        {
+          "path": "changelog/0.1.2.md",
+          "sha": "92565b22d3cdc49e9af7f45b761697dc2f1d9abc",
+          "bytes": 9632
+        },
+        {
+          "path": "changelog/0.1.20.md",
+          "sha": "4187d92a885c161c7d839ec8628506d5b167613e",
+          "bytes": 3461
+        },
+        {
+          "path": "changelog/0.1.21.md",
+          "sha": "fa0344a823a1870c36acda7eab3bd26f087b56c3",
+          "bytes": 2654
+        },
+        {
+          "path": "changelog/0.1.22.md",
+          "sha": "525a480ba8b076139c3a7c5ca3adcf79da5e7942",
+          "bytes": 15826
+        },
+        {
+          "path": "changelog/0.1.23.md",
+          "sha": "cf3a7fa40ff9e13605c42d67ddfdb27a388b5293",
+          "bytes": 21701
+        },
+        {
+          "path": "changelog/0.1.3.md",
+          "sha": "b57306572fe605d696ed3a6ab880c4d4da7df282",
+          "bytes": 8761
+        },
+        {
+          "path": "changelog/0.1.4.md",
+          "sha": "4ee025110e44c6900bc6bbd5a7705f2d1d71ab5b",
+          "bytes": 5950
+        },
+        {
+          "path": "changelog/0.1.5.md",
+          "sha": "88de6f945e18f84180bfbea1f988e5a3eb80b54e",
+          "bytes": 6069
+        },
+        {
+          "path": "changelog/0.1.6.md",
+          "sha": "f0dcd3a920221cc759776f6b12cabafa2d73be33",
+          "bytes": 6698
+        },
+        {
+          "path": "changelog/0.1.7.md",
+          "sha": "d7d814a5234bbe7d43a3e145dae9fc3dc72cd33d",
+          "bytes": 4152
+        },
+        {
+          "path": "changelog/0.1.8.md",
+          "sha": "0ba7fd67ce9d57ed05000604ce3cdd517d369d43",
+          "bytes": 4779
+        },
+        {
+          "path": "changelog/0.1.9.md",
+          "sha": "c306d944bfcb37311f739de38b08b0b47e064fe2",
+          "bytes": 4549
+        },
+        {
+          "path": "docs/ARCHITECTURE.md",
+          "sha": "fff8dd4373b84832f911faa2e0d0d358eb752bbc",
+          "bytes": 18507
+        },
+        {
+          "path": "docs/DEEP-LINKS.md",
+          "sha": "60bf621d7085d2a38c145ae72a1ac30ab2970ae2",
+          "bytes": 4950
+        },
+        {
+          "path": "docs/EXTENSIONS.md",
+          "sha": "51195d262fd27b93aee5133468a16087d93e1ab5",
+          "bytes": 18856
+        },
+        {
+          "path": "docs/MIGRATING-FROM-RAYCAST.md",
+          "sha": "0d491fbe99d84925fa108bfd549da45c68bd1c7d",
+          "bytes": 36137
+        },
+        {
+          "path": "docs/PLUGINS.md",
+          "sha": "aedb425d4d2026ce7e604ecbd57b489f03cee4d5",
+          "bytes": 14848
+        },
+        {
+          "path": "docs/SIMULATION.md",
+          "sha": "1153d609386d1c7dbddcc690192bec329b9506cc",
+          "bytes": 4199
+        },
+        {
+          "path": "docs/SYNC.md",
+          "sha": "b8837f9933da948b52c30da588cff055ce6f416c",
+          "bytes": 16671
+        },
+        {
+          "path": "docs/THEMES.md",
+          "sha": "e96acc62cad9df891f1aea4ba4c3219cc16622e8",
+          "bytes": 3193
+        },
+        {
+          "path": "docs/hot-reload.md",
+          "sha": "3ac1a6a126f92c0eed354d164a1d44439e73ad8c",
+          "bytes": 5252
+        },
+        {
+          "path": "libs/bwasm/VENDORED.md",
+          "sha": "44133fc97cb65c51a5168dcd062f655e02d9068d",
+          "bytes": 337
+        },
+        {
+          "path": "libs/ui/AGENTS.md",
+          "sha": "b83da17c6fbc7115f019a5222d94c43070aaef73",
+          "bytes": 2102
+        },
+        {
+          "path": "site/README.md",
+          "sha": "a3e72a7a3fe6e7e36e70d7ef46fcef4c599496d0",
+          "bytes": 4106
+        },
+        {
+          "path": "site/llms-full.txt",
+          "sha": "53a7d91d8635de91711820345fb39b8b58608d73",
+          "bytes": 5569
+        },
+        {
+          "path": "site/llms.txt",
+          "sha": "f962a4d7f90a161c0d6b0a949ddc1bcd15034015",
+          "bytes": 2436
+        },
+        {
+          "path": "site/skill.md",
+          "sha": "29f54484ca69ccb25955f3198ffa4814fe0656a9",
+          "bytes": 8282
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:11.971Z"
+    },
+    "bleed": {
+      "id": "bleed",
+      "title": "Bleed browser design tool (skill + docs)",
+      "repo": "anomalyco/bleed",
+      "branch": "main",
+      "treeSha": "13bc23735dfcc36ed44707db2c52dbf668263d4c",
+      "fileCount": 3,
+      "bytes": 66314,
+      "files": [
+        {
+          "path": "CONTRIBUTING.md",
+          "sha": "035c88f24371ac33a15c742ef7b0dddc1bc84ac2",
+          "bytes": 1504
+        },
+        {
+          "path": "README.md",
+          "sha": "58777551eaeece6ad0da3caab05a0344ac43fb86",
+          "bytes": 11218
+        },
+        {
+          "path": "skills/bleed-design/SKILL.md",
+          "sha": "46b20676b32a9959c9c44ee40c9967373c933412",
+          "bytes": 53592
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:12.310Z"
+    },
+    "blood-web": {
+      "id": "blood-web",
+      "title": "Blood Web framework",
+      "repo": "anomalyco/blood-web",
+      "branch": "dev",
+      "treeSha": "21e1ddcc6ef10fb0978ed01154012844639fe7ad",
+      "fileCount": 5,
+      "bytes": 44315,
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "sha": "16ae656c665d6146a26e9615eebb778380771f88",
+          "bytes": 4264
+        },
+        {
+          "path": "CONTRIBUTING.md",
+          "sha": "fc18ff815081b532d4ccefd8b816a5438ab59420",
+          "bytes": 1066
+        },
+        {
+          "path": "README.md",
+          "sha": "378053226366a732828411d82bbc1848f46a68d6",
+          "bytes": 9924
+        },
+        {
+          "path": "docs/migrating-a-landing-page.md",
+          "sha": "8ef1dba5754af2db13395db70c6abd238beeef41",
+          "bytes": 9283
+        },
+        {
+          "path": "docs/research.md",
+          "sha": "cfff1862984eebe6b8c189baf559765f0d4a2e06",
+          "bytes": 19778
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:12.644Z"
+    },
+    "thorn": {
+      "id": "thorn",
+      "title": "Thorn package manager/build system",
+      "repo": "anomalyco/thorn",
+      "branch": "dev",
+      "treeSha": "495057a4337ec8c5060f48488cee2eac86d5a32b",
+      "fileCount": 11,
+      "bytes": 81542,
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "sha": "e0a60c19cb5e78627724b98ec651a8793d8e62d0",
+          "bytes": 530
+        },
+        {
+          "path": "DOGFOOD.md",
+          "sha": "6fdab057360fe3821e4becb29b7d4d09c7171c69",
+          "bytes": 2384
+        },
+        {
+          "path": "LIBRARY.md",
+          "sha": "c994a84a4be60df2503dd2e80e168461c695f07d",
+          "bytes": 8010
+        },
+        {
+          "path": "MACOS.md",
+          "sha": "a087950146c58d039c47e4cbc9e8806e949da80b",
+          "bytes": 5547
+        },
+        {
+          "path": "README.md",
+          "sha": "ba2307f614fbbd758484a396fdbc6b48ca3e5d43",
+          "bytes": 27511
+        },
+        {
+          "path": "RELEASING.md",
+          "sha": "6c669288f26757ea6f5a53816a3791ba453ef130",
+          "bytes": 5189
+        },
+        {
+          "path": "THIRD_PARTY.md",
+          "sha": "cee1a3487382e2508741baf25e2d8ff11be9f112",
+          "bytes": 3119
+        },
+        {
+          "path": "UPGRADE.md",
+          "sha": "40c148b3840b964f689256e499a3869cf2848e4d",
+          "bytes": 2003
+        },
+        {
+          "path": "WINDOWS.md",
+          "sha": "14c772c8c1e28fb5f38cc966234a7ec358f3c4ff",
+          "bytes": 6022
+        },
+        {
+          "path": "cache/README.md",
+          "sha": "c5b42788b51bc0aba9d537ae7e9aec57c096373b",
+          "bytes": 11562
+        },
+        {
+          "path": "cache/builder/README.md",
+          "sha": "55c8e600394443cd5102d7e9dda454ad138b2ff4",
+          "bytes": 9665
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:13.115Z"
+    },
+    "thorn-packages": {
+      "id": "thorn-packages",
+      "title": "Thorn default package registry",
+      "repo": "anomalyco/thorn-packages",
+      "branch": "dev",
+      "treeSha": "0d818e3b2e87abb4a9ee49b55310185be87aba42",
+      "fileCount": 2,
+      "bytes": 13091,
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "sha": "201175d3dafd30ac1cb4e13d3b8e1b394ab8b6ee",
+          "bytes": 8140
+        },
+        {
+          "path": "README.md",
+          "sha": "4180c5fcfd61740eb0b8ec740641a30be6280bb1",
+          "bytes": 4951
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:13.506Z"
+    },
+    "blood-benchmarks": {
+      "id": "blood-benchmarks",
+      "title": "Reproducible Blood benchmarks + methodology",
+      "repo": "anomalyco/blood-benchmarks",
+      "branch": "main",
+      "treeSha": "510e46f8465c8fdc10e6c19ef990510a5fadd637",
+      "fileCount": 44,
+      "bytes": 565186,
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "sha": "819d8e72d36f94380e4d8b58e62811224961573f",
+          "bytes": 5034
+        },
+        {
+          "path": "METHODOLOGY.md",
+          "sha": "fe72d45d35b1f1d11949c4e5e5d1b09b4c1615bd",
+          "bytes": 1769
+        },
+        {
+          "path": "README.md",
+          "sha": "46c2c22762c12da4471e8533d8e930548942074b",
+          "bytes": 30325
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.md",
+          "sha": "581c084d8072f15e5ec8b72c5856806eb3ccfc11",
+          "bytes": 18927
+        },
+        {
+          "path": "benches/1brc/BUILD.md",
+          "sha": "9ccd0aeb6b39e800fda844b05a7a8031e7f0302e",
+          "bytes": 11591
+        },
+        {
+          "path": "benches/blood-test/BUILD.md",
+          "sha": "97c46dbc9490c6f4f5dba99bf97b4f32a14967fc",
+          "bytes": 5069
+        },
+        {
+          "path": "benches/brotli/BUILD.md",
+          "sha": "583b6da6b2c7a98aecc476099178faccaae53d8d",
+          "bytes": 2009
+        },
+        {
+          "path": "benches/bsqlite/BUILD.md",
+          "sha": "2f5fa907d635ddcfa429522c4550818a1720afb4",
+          "bytes": 18312
+        },
+        {
+          "path": "benches/bvr41/BUILD.md",
+          "sha": "e6440b713de3a309288e59eb9fa279ff9f90fbb5",
+          "bytes": 6435
+        },
+        {
+          "path": "benches/clbg-kernels/BUILD.md",
+          "sha": "e0938c5719da4c5a9bb1301eb798eae2ba583a7c",
+          "bytes": 5676
+        },
+        {
+          "path": "benches/cli-suite/BUILD.md",
+          "sha": "aeeba2a20642403f013e5d107c70bf9f294670a8",
+          "bytes": 7295
+        },
+        {
+          "path": "benches/compile-scale/BUILD.md",
+          "sha": "720413381bc8ff69de44783d8f8173e44d7626c8",
+          "bytes": 41288
+        },
+        {
+          "path": "benches/compile-time/BUILD.md",
+          "sha": "40e6d4631e2149b89ef616d4f95d33304b31f665",
+          "bytes": 5995
+        },
+        {
+          "path": "benches/csv/BUILD.md",
+          "sha": "2795aa3bfa0fb49c4351d9e666adf787ae840d77",
+          "bytes": 8659
+        },
+        {
+          "path": "benches/float-url/BUILD.md",
+          "sha": "dc64e24ed51a01727207b41863fe4e080fe361ad",
+          "bytes": 11321
+        },
+        {
+          "path": "benches/grep/BUILD.md",
+          "sha": "043d86fbd4cd07a3f2a36a1250b2b50c89d6cc75",
+          "bytes": 3932
+        },
+        {
+          "path": "benches/http-c10k/BUILD.md",
+          "sha": "216154a57b1228ee7a7f4885fe6e7a55f38a2edd",
+          "bytes": 14171
+        },
+        {
+          "path": "benches/http-c10k/blood/README.md",
+          "sha": "e7c2dfef4ce0abe52222fc62877f3be453441932",
+          "bytes": 2720
+        },
+        {
+          "path": "benches/http/BUILD.md",
+          "sha": "2b84d9fb78c0df3fadd33eac27b98d6b030bc104",
+          "bytes": 11326
+        },
+        {
+          "path": "benches/image/BUILD.md",
+          "sha": "51ad3443abf8e978c275b681be183416294e9abe",
+          "bytes": 628
+        },
+        {
+          "path": "benches/json/BUILD.md",
+          "sha": "21d2f15c929dcfce0f63ef662a7fed35e89d9eb8",
+          "bytes": 12190
+        },
+        {
+          "path": "benches/lossless/BUILD.md",
+          "sha": "b05cd843d2108e03ca3bf626a384d5a467f54cc8",
+          "bytes": 5924
+        },
+        {
+          "path": "benches/lossless/RESULTS.md",
+          "sha": "fb8ca9da951bffc53f03244111b914caacdf4569",
+          "bytes": 3789
+        },
+        {
+          "path": "benches/markdown/BUILD.md",
+          "sha": "4614f2b69952334b8b1a74e4100e3b6119fbfa94",
+          "bytes": 22557
+        },
+        {
+          "path": "benches/ninja/BUILD.md",
+          "sha": "b28f40eb76b1026297019db5d8671857caf15867",
+          "bytes": 12172
+        },
+        {
+          "path": "benches/order-book/BUILD.md",
+          "sha": "2878bdef13004b9e84cdf0212de14c75114f177d",
+          "bytes": 15224
+        },
+        {
+          "path": "benches/parquet/BUILD.md",
+          "sha": "c6fa9a0e3e6e13244f6993dd1ca0d9063d802c49",
+          "bytes": 29373
+        },
+        {
+          "path": "benches/pdf-toolkit/BUILD.md",
+          "sha": "046c4d933be430ed853117b3185d544f5b9e2d19",
+          "bytes": 17828
+        },
+        {
+          "path": "benches/proto/BUILD.md",
+          "sha": "0b073f22c38b84816a4b963b48b4bdba7646895f",
+          "bytes": 7059
+        },
+        {
+          "path": "benches/ray-tracer/BUILD.md",
+          "sha": "c85c045346c54d27f7a2ee0cd7ef435e14254025",
+          "bytes": 7887
+        },
+        {
+          "path": "benches/regex/BUILD.md",
+          "sha": "1980bbfbe63ab528fa57dc3fae9e96a58f5ccf4e",
+          "bytes": 12262
+        },
+        {
+          "path": "benches/related-post-gen/BUILD.md",
+          "sha": "24372502dab923618b9e7e3436015b482decf147",
+          "bytes": 9042
+        },
+        {
+          "path": "benches/scheduler/BUILD.md",
+          "sha": "3164abeb3eb64a7b090d963246430dab41609f1c",
+          "bytes": 6057
+        },
+        {
+          "path": "benches/scheduler/WORKLOADS.md",
+          "sha": "1596e1b10c2840141b35c5b7fd4519f6030d2906",
+          "bytes": 10245
+        },
+        {
+          "path": "benches/svg-render/BUILD.md",
+          "sha": "35e91687d17274aa45f4ba44b273b7beac44abc0",
+          "bytes": 28189
+        },
+        {
+          "path": "benches/temporal-mini/BUILD.md",
+          "sha": "42da2e2305d0285ac95535c87eb68bc90a6aad05",
+          "bytes": 21794
+        },
+        {
+          "path": "benches/toml/BUILD.md",
+          "sha": "fea525ad8b77d42673bf38be3604b2fc02cc48c9",
+          "bytes": 11065
+        },
+        {
+          "path": "benches/tree-sitter/BUILD.md",
+          "sha": "59e240ee0502c67c6b46c928728161cbd7d47348",
+          "bytes": 43577
+        },
+        {
+          "path": "benches/wasm-opt/BUILD.md",
+          "sha": "d4da6cbb7494a36a59424cb0730443e23e41c2f7",
+          "bytes": 17348
+        },
+        {
+          "path": "benches/wasm/BUILD.md",
+          "sha": "15f4a1569f923ad30da4464a4f123550f45915e9",
+          "bytes": 6146
+        },
+        {
+          "path": "benches/wireguard/BUILD.md",
+          "sha": "f954840b209f3b3d2a1f0eaf3b6e7a89735fd9aa",
+          "bytes": 12503
+        },
+        {
+          "path": "benches/workflows-10k/BUILD.md",
+          "sha": "1ccdb05b0654b88ef6b684b0e7bd724a6208f6d7",
+          "bytes": 13496
+        },
+        {
+          "path": "benches/zlib/BUILD.md",
+          "sha": "085d2a5d0665e4fb450c9a797b13cc65c099588b",
+          "bytes": 9014
+        },
+        {
+          "path": "benches/zoekt/BUILD.md",
+          "sha": "9633f192a73dc840f81fed078d5047079bd338a6",
+          "bytes": 17963
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:14.465Z"
+    },
+    "blood-watch": {
+      "id": "blood-watch",
+      "title": "Blood Watch ecosystem census",
+      "repo": "anomalyco/blood-watch",
+      "branch": "main",
+      "treeSha": "405932fd8ca80c6b254bff035e17442fb6856058",
+      "fileCount": 1,
+      "bytes": 6672,
+      "files": [
+        {
+          "path": "README.md",
+          "sha": "0db0492aabdaeec70c6278f3d540e69a455fb2ef",
+          "bytes": 6672
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:14.777Z"
+    },
+    "bpack": {
+      "id": "bpack",
+      "title": "bpack OCI image builder",
+      "repo": "anomalyco/bpack",
+      "branch": "main",
+      "treeSha": "1b916d47e8befbac98a46b037a7fa7971597f119",
+      "fileCount": 1,
+      "bytes": 18606,
+      "files": [
+        {
+          "path": "README.md",
+          "sha": "8464f5899eb888a4940d6efe325a71d7f2471c4c",
+          "bytes": 18606
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:15.123Z"
+    },
+    "casket": {
+      "id": "casket",
+      "title": "Casket build isolation",
+      "repo": "anomalyco/casket",
+      "branch": "dev",
+      "treeSha": "5c27b97f980427ec01ec124ba0d02a4ac550ba6f",
+      "fileCount": 5,
+      "bytes": 21384,
+      "files": [
+        {
+          "path": "README.md",
+          "sha": "ac7f761118051ef2e755728b541de5dd589c9b9c",
+          "bytes": 9374
+        },
+        {
+          "path": "RELEASING.md",
+          "sha": "d832c09b7241de0f12c6142bd83d837f2413767b",
+          "bytes": 3704
+        },
+        {
+          "path": "WINDOWS.md",
+          "sha": "5a7ea919a54b784fa12719223ac5ae4a7f392521",
+          "bytes": 7631
+        },
+        {
+          "path": "changelog/0.1.0.md",
+          "sha": "f932f9a57e1fa692f8e2f0ee29a6e7f6d841e304",
+          "bytes": 189
+        },
+        {
+          "path": "changelog/0.2.0.md",
+          "sha": "8819a0debc1fc1a126bfce642b2f455de2fed94d",
+          "bytes": 486
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:15.488Z"
+    },
+    "blood-textmate": {
+      "id": "blood-textmate",
+      "title": "TextMate grammar mirror",
+      "repo": "anomalyco/blood-textmate",
+      "branch": "main",
+      "treeSha": "4db39e947ca0e6bdb40dd884ea913ded95aad127",
+      "fileCount": 1,
+      "bytes": 4224,
+      "files": [
+        {
+          "path": "README.md",
+          "sha": "b6847edbb203d562dc956ed2f36d55320c954c2f",
+          "bytes": 4224
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:15.842Z"
+    },
+    "blood-discord-bot": {
+      "id": "blood-discord-bot",
+      "title": "Discord REST MCP server in Blood",
+      "repo": "anomalyco/blood-discord-bot",
+      "branch": "main",
+      "treeSha": "7118e44efdaf8cda7781f82f7405663ac8fec917",
+      "fileCount": 2,
+      "bytes": 4616,
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "sha": "98d01cf2433b9b2b0caa8a9afa16773e4cecbcc0",
+          "bytes": 251
+        },
+        {
+          "path": "README.md",
+          "sha": "a97f009827dec74fcf8d05362b020e9a1835727e",
+          "bytes": 4365
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:16.177Z"
+    },
+    "awesome-blood": {
+      "id": "awesome-blood",
+      "title": "Awesome Blood (awesome-blood org) + awesome-blood.com",
+      "repo": "awesome-blood/awesome-blood",
+      "branch": "main",
+      "treeSha": "1b2ba1bd962fd429ff0939d67259df7ada0e5fd9",
+      "fileCount": 3,
+      "bytes": 226600,
+      "files": [
+        {
+          "path": "NOTICE.md",
+          "sha": "5441942cefa485588b601989546c9f9739207927",
+          "bytes": 1028
+        },
+        {
+          "path": "README.md",
+          "sha": "768aa1e72c6ae80c00792c8961a20a63845d2604",
+          "bytes": 215966
+        },
+        {
+          "path": "contributing.md",
+          "sha": "ee646f9a9eb583d10d0a345521d024c5057c9948",
+          "bytes": 9606
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:16.554Z"
+    },
+    "hol-awesome-blood": {
+      "id": "hol-awesome-blood",
+      "title": "HOL Awesome Blood + scanner/registry",
+      "repo": "hashgraph-online/awesome-blood",
+      "branch": "main",
+      "treeSha": "c0251fe9cf11751621f4065aa049ad83e77e81a7",
+      "fileCount": 6,
+      "bytes": 86171,
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "sha": "0082e4661ef230b8a12d98d33019ee011e25739c",
+          "bytes": 2946
+        },
+        {
+          "path": "CODE_OF_CONDUCT.md",
+          "sha": "11baa20cde96df87b37f919f2f05a7e854527170",
+          "bytes": 623
+        },
+        {
+          "path": "CONTRIBUTING.md",
+          "sha": "233f835821af8be4487071eac7d4e8d4247aa29b",
+          "bytes": 13170
+        },
+        {
+          "path": "README.md",
+          "sha": "15b9beadc4fc900ab77cbb7b88b821b8a86dfafb",
+          "bytes": 63990
+        },
+        {
+          "path": "SCANNER_GUIDE.md",
+          "sha": "cd669a7ebf445e79aa7a4d843a290769b73eb57c",
+          "bytes": 4537
+        },
+        {
+          "path": "SECURITY.md",
+          "sha": "e9ed00632ed3073fb54fdc51e260e1d74c82c040",
+          "bytes": 905
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:16.893Z"
+    },
+    "neiii-awesome-blood": {
+      "id": "neiii-awesome-blood",
+      "title": "neiii Awesome Blood (star-ranked)",
+      "repo": "neiii/awesome-blood",
+      "branch": "main",
+      "treeSha": "9b88420df872eabf550899e09a8b7944a2ba4bb3",
+      "fileCount": 4,
+      "bytes": 154825,
+      "files": [
+        {
+          "path": "CODE_OF_CONDUCT.md",
+          "sha": "dea55098de439beebd1a573dc8da186e0daa528c",
+          "bytes": 286
+        },
+        {
+          "path": "NOTICE.md",
+          "sha": "5ff7ccbfe8719cb7d2d31398a34fcd8a6b099bd9",
+          "bytes": 792
+        },
+        {
+          "path": "README.md",
+          "sha": "81bd641570ab7d739d5e541d8eeb20118674f23b",
+          "bytes": 151932
+        },
+        {
+          "path": "README.template.md",
+          "sha": "1c95527c003f8041cbd2f8e521afc9df4832a69f",
+          "bytes": 1815
+        }
+      ],
+      "fetchedAt": "2026-12-31T00:31:17.278Z"
+    }
+  }
+}

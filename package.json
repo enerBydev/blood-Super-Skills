@@ -1,0 +1,42 @@
+{
+  "name": "blood-super-skills",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Universal, living BloodLang knowledge SuperSkill for AI agents (OpenCode, Claude Code, Codex, Cursor): router + domain skills, provenance-pinned knowledge bundle, zero-dependency BM25 MCP/CLI, CI auto-sync.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/enerBydev/blood-Super-Skills.git"
+  },
+  "homepage": "https://github.com/enerBydev/blood-Super-Skills#readme",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "bloodlang": "tools/cli.mjs",
+    "blood-super-skills": "tools/cli.mjs"
+  },
+  "scripts": {
+    "sync": "node tools/cli.mjs sync",
+    "index": "node tools/cli.mjs index",
+    "build": "node tools/cli.mjs index",
+    "validate": "node tools/cli.mjs validate",
+    "test": "node --test tests/*.test.mjs",
+    "eval": "node tools/cli.mjs eval",
+    "mcp": "node mcp/server.mjs",
+    "status": "node tools/cli.mjs status"
+  },
+  "files": [
+    "skills",
+    "shared",
+    "knowledge",
+    "mcp",
+    "tools",
+    "adapters",
+    "install.sh",
+    "docs",
+    "README.md",
+    "AGENTS.md",
+    "LICENSE"
+  ],
+  "license": "MIT"
+}

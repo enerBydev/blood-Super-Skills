@@ -1,0 +1,160 @@
+{
+  "schema": 1,
+  "bundle": "blood-super-skills",
+  "bundleVersion": "0.1.0",
+  "generatedAt": "2026-12-31T00:31:17.992Z",
+  "bloodLatest": "v0.0.28",
+  "counts": {
+    "sources": 16,
+    "files": 482,
+    "bytes": 4316418,
+    "releases": 10,
+    "advisories": 28
+  },
+  "sources": [
+    {
+      "id": "blood-core",
+      "repo": "anomalyco/blood",
+      "branch": "dev",
+      "treeSha": "b636d01e51a1faaa2ab3efbf9a56324802f27ec7",
+      "fileCount": 303,
+      "bytes": 2038868,
+      "community": false
+    },
+    {
+      "id": "bloodshot",
+      "repo": "anomalyco/bloodshot",
+      "branch": "dev",
+      "treeSha": "55e67982bc5902386f4f5fe4727d10411031212a",
+      "fileCount": 50,
+      "bytes": 644636,
+      "community": false
+    },
+    {
+      "id": "switchblade",
+      "repo": "anomalyco/switchblade",
+      "branch": "dev",
+      "treeSha": "e5fe435d26e02dad18dbca0010425bba1eef610a",
+      "fileCount": 41,
+      "bytes": 339368,
+      "community": false
+    },
+    {
+      "id": "bleed",
+      "repo": "anomalyco/bleed",
+      "branch": "main",
+      "treeSha": "13bc23735dfcc36ed44707db2c52dbf668263d4c",
+      "fileCount": 3,
+      "bytes": 66314,
+      "community": false
+    },
+    {
+      "id": "blood-web",
+      "repo": "anomalyco/blood-web",
+      "branch": "dev",
+      "treeSha": "21e1ddcc6ef10fb0978ed01154012844639fe7ad",
+      "fileCount": 5,
+      "bytes": 44315,
+      "community": false
+    },
+    {
+      "id": "thorn",
+      "repo": "anomalyco/thorn",
+      "branch": "dev",
+      "treeSha": "495057a4337ec8c5060f48488cee2eac86d5a32b",
+      "fileCount": 11,
+      "bytes": 81542,
+      "community": false
+    },
+    {
+      "id": "thorn-packages",
+      "repo": "anomalyco/thorn-packages",
+      "branch": "dev",
+      "treeSha": "0d818e3b2e87abb4a9ee49b55310185be87aba42",
+      "fileCount": 2,
+      "bytes": 13091,
+      "community": false
+    },
+    {
+      "id": "blood-benchmarks",
+      "repo": "anomalyco/blood-benchmarks",
+      "branch": "main",
+      "treeSha": "510e46f8465c8fdc10e6c19ef990510a5fadd637",
+      "fileCount": 44,
+      "bytes": 565186,
+      "community": false
+    },
+    {
+      "id": "blood-watch",
+      "repo": "anomalyco/blood-watch",
+      "branch": "main",
+      "treeSha": "405932fd8ca80c6b254bff035e17442fb6856058",
+      "fileCount": 1,
+      "bytes": 6672,
+      "community": false
+    },
+    {
+      "id": "bpack",
+      "repo": "anomalyco/bpack",
+      "branch": "main",
+      "treeSha": "1b916d47e8befbac98a46b037a7fa7971597f119",
+      "fileCount": 1,
+      "bytes": 18606,
+      "community": false
+    },
+    {
+      "id": "casket",
+      "repo": "anomalyco/casket",
+      "branch": "dev",
+      "treeSha": "5c27b97f980427ec01ec124ba0d02a4ac550ba6f",
+      "fileCount": 5,
+      "bytes": 21384,
+      "community": false
+    },
+    {
+      "id": "blood-textmate",
+      "repo": "anomalyco/blood-textmate",
+      "branch": "main",
+      "treeSha": "4db39e947ca0e6bdb40dd884ea913ded95aad127",
+      "fileCount": 1,
+      "bytes": 4224,
+      "community": false
+    },
+    {
+      "id": "blood-discord-bot",
+      "repo": "anomalyco/blood-discord-bot",
+      "branch": "main",
+      "treeSha": "7118e44efdaf8cda7781f82f7405663ac8fec917",
+      "fileCount": 2,
+      "bytes": 4616,
+      "community": false
+    },
+    {
+      "id": "awesome-blood",
+      "repo": "awesome-blood/awesome-blood",
+      "branch": "main",
+      "treeSha": "1b2ba1bd962fd429ff0939d67259df7ada0e5fd9",
+      "fileCount": 3,
+      "bytes": 226600,
+      "community": true
+    },
+    {
+      "id": "hol-awesome-blood",
+      "repo": "hashgraph-online/awesome-blood",
+      "branch": "main",
+      "treeSha": "c0251fe9cf11751621f4065aa049ad83e77e81a7",
+      "fileCount": 6,
+      "bytes": 86171,
+      "community": true
+    },
+    {
+      "id": "neiii-awesome-blood",
+      "repo": "neiii/awesome-blood",
+      "branch": "main",
+      "treeSha": "9b88420df872eabf550899e09a8b7944a2ba4bb3",
+      "fileCount": 4,
+      "bytes": 154825,
+      "community": true
+    }
+  ]
+}

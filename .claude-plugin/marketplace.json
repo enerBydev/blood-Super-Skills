@@ -1,0 +1,22 @@
+{
+  "name": "blood-super-skills",
+  "owner": {
+    "name": "enerBydev",
+    "url": "https://github.com/enerBydev"
+  },
+  "description": "Universal living BloodLang knowledge skills for AI agents.",
+  "plugins": [
+    {
+      "name": "blood-super-skills",
+      "source": "./",
+      "description": "Router + 6 Blood skills with pinned knowledge bundle and MCP.",
+      "category": "development",
+      "tags": [
+        "blood",
+        "bloodlang",
+        "skills",
+        "mcp"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "note": "Golden QA: each query must surface the required term in top-k BM25 results.",
+  "questions": [
+    {
+      "q": "ownership view clone to_owned",
+      "scope": "guide",
+      "mustInclude": [
+        "ownership"
+      ]
+    },
+    {
+      "q": "typed effects needs fails provide",
+      "scope": "guide",
+      "mustInclude": [
+        "effects"
+      ]
+    },
+    {
+      "q": "concurrency tasks race channels",
+      "scope": "guide",
+      "mustInclude": [
+        "concurrency"
+      ]
+    },
+    {
+      "q": "ffi c abi export wasm",
+      "scope": "guide",
+      "mustInclude": [
+        "ffi"
+      ]
+    },
+    {
+      "q": "blood test property seeds shrink",
+      "scope": "guide",
+      "mustInclude": [
+        "test"
+      ]
+    },
+    {
+      "q": "package manifest caps grants",
+      "scope": "guide",
+      "mustInclude": [
+        "package"
+      ]
+    },
+    {
+      "q": "native ui tui terminal",
+      "scope": "guide",
+      "mustInclude": [
+        "ui"
+      ]
+    },
+    {
+      "q": "performance profile simd budget",
+      "scope": "guide",
+      "mustInclude": [
+        "perf"
+      ]
+    },
+    {
+      "q": "common traps diagnostics",
+      "scope": "guide",
+      "mustInclude": [
+        "traps"
+      ]
+    },
+    {
+      "q": "upgrading rewrite toolchain",
+      "scope": "guide",
+      "mustInclude": [
+        "upgrading"
+      ]
+    },
+    {
+      "q": "bloodshot first film setup",
+      "scope": "ecosystem",
+      "mustInclude": [
+        "bloodshot"
+      ]
+    },
+    {
+      "q": "switchblade mcp extensions docs",
+      "scope": "ecosystem",
+      "mustInclude": [
+        "switchblade"
+      ]
+    },
+    {
+      "q": "thorn registry recipes",
+      "scope": "ecosystem",
+      "mustInclude": [
+        "thorn"
+      ]
+    },
+    {
+      "q": "bpack dockerfile OCI",
+      "scope": "ecosystem",
+      "mustInclude": [
+        "bpack"
+      ]
+    },
+    {
+      "q": "blood web islands ssr",
+      "scope": "ecosystem",
+      "mustInclude": [
+        "blood-web"
+      ]
+    },
+    {
+      "q": "blood watch census repositories csv",
+      "scope": "ecosystem",
+      "mustInclude": [
+        "blood-watch"
+      ]
+    },
+    {
+      "q": "TLS audit onboarding wycheproof",
+      "scope": "compiler",
+      "mustInclude": [
+        "tls"
+      ]
+    },
+    {
+      "q": "compiler invariants canonical owner",
+      "scope": "compiler",
+      "mustInclude": [
+        "invariant"
+      ]
+    },
+    {
+      "q": "homebrew formula install",
+      "scope": "all",
+      "mustInclude": [
+        "brew"
+      ]
+    },
+    {
+      "q": "bloodlings exercises",
+      "scope": "community",
+      "mustInclude": [
+        "bloodlings"
+      ]
+    }
+  ]
+}

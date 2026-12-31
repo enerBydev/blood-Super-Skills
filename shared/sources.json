@@ -1,0 +1,461 @@
+{
+  "schema": 1,
+  "updated": "2026-12-30",
+  "note": "Registro de procedencia de TODO el conocimiento del Blood SuperStack. ingest=true se descarga y indexa; ingest=false queda documentado como fuente viva (web/feed/registro). El lock de contenido se genera en shared/source-lock.json.",
+  "core": {
+    "repository": "https://github.com/anomalyco/blood",
+    "website": "https://blood-lang.org",
+    "defaultBranch": "dev",
+    "latestReleaseApi": "https://api.github.com/repos/anomalyco/blood/releases?per_page=30",
+    "advisoriesApi": "https://api.github.com/repos/anomalyco/blood/security-advisories?per_page=100",
+    "releasesAtom": "https://github.com/anomalyco/blood/releases.atom",
+    "commitsAtom": "https://github.com/anomalyco/blood/commits/dev.atom",
+    "llmsTxt": "https://blood-lang.org/llms.txt",
+    "installSh": "https://blood-lang.org/install.sh",
+    "installPs1": "https://blood-lang.org/install.ps1"
+  },
+  "sources": [
+    {
+      "id": "blood-core",
+      "title": "Blood compiler, std, pkg, apps, docs, skill, editors, releases",
+      "kind": "docs-repo",
+      "repo": "anomalyco/blood",
+      "branch": "dev",
+      "ingest": true,
+      "prefixes": [
+        "docs/",
+        "skills/blood/",
+        "examples/",
+        "editors/",
+        "releases/",
+        "apps/",
+        "pkg/",
+        "std/",
+        "tools/",
+        "bench/",
+        "compiler/"
+      ],
+      "markdownOnlyPrefixes": [
+        "docs/",
+        "examples/",
+        "editors/",
+        "releases/",
+        "apps/",
+        "pkg/",
+        "std/",
+        "tools/",
+        "bench/",
+        "compiler/"
+      ],
+      "allFilesPrefixes": [
+        "skills/blood/"
+      ],
+      "includeRootMarkdown": true,
+      "includeGithubMarkdown": true,
+      "license": "MIT",
+      "cadence": "daily (dev branch); releases v*"
+    },
+    {
+      "id": "bloodshot",
+      "title": "Bloodshot code-first film studio",
+      "kind": "docs-repo",
+      "repo": "anomalyco/bloodshot",
+      "branch": "dev",
+      "ingest": true,
+      "prefixes": [
+        "docs/",
+        "skills/",
+        "changelog/",
+        "perf/",
+        "scripts/",
+        "assets/"
+      ],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "includeGithubMarkdown": true,
+      "license": "MIT",
+      "cadence": "per-release"
+    },
+    {
+      "id": "switchblade",
+      "title": "Switchblade launcher (docs + agent llms/skill)",
+      "kind": "docs-repo",
+      "repo": "anomalyco/switchblade",
+      "branch": "dev",
+      "ingest": true,
+      "prefixes": [
+        "docs/",
+        "site/",
+        "changelog/",
+        "libs/"
+      ],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "includeGithubMarkdown": true,
+      "license": "MIT",
+      "cadence": "per-release"
+    },
+    {
+      "id": "bleed",
+      "title": "Bleed browser design tool (skill + docs)",
+      "kind": "docs-repo",
+      "repo": "anomalyco/bleed",
+      "branch": "main",
+      "ingest": true,
+      "prefixes": [
+        "skills/",
+        "pkg/doc/"
+      ],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "includeGithubMarkdown": true,
+      "license": "MIT",
+      "cadence": "daily"
+    },
+    {
+      "id": "blood-web",
+      "title": "Blood Web framework",
+      "kind": "docs-repo",
+      "repo": "anomalyco/blood-web",
+      "branch": "dev",
+      "ingest": true,
+      "prefixes": [
+        "docs/"
+      ],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "includeGithubMarkdown": true,
+      "license": "MIT",
+      "cadence": "daily"
+    },
+    {
+      "id": "thorn",
+      "title": "Thorn package manager/build system",
+      "kind": "docs-repo",
+      "repo": "anomalyco/thorn",
+      "branch": "dev",
+      "ingest": true,
+      "prefixes": [
+        "cache/"
+      ],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "license": "MIT",
+      "cadence": "daily"
+    },
+    {
+      "id": "thorn-packages",
+      "title": "Thorn default package registry",
+      "kind": "registry",
+      "repo": "anomalyco/thorn-packages",
+      "branch": "dev",
+      "ingest": true,
+      "prefixes": [],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "license": "MIT",
+      "cadence": "daily"
+    },
+    {
+      "id": "blood-benchmarks",
+      "title": "Reproducible Blood benchmarks + methodology",
+      "kind": "benchmarks",
+      "repo": "anomalyco/blood-benchmarks",
+      "branch": "main",
+      "ingest": true,
+      "prefixes": [
+        "benches/"
+      ],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "license": "see repo",
+      "cadence": "per-release"
+    },
+    {
+      "id": "blood-watch",
+      "title": "Blood Watch ecosystem census",
+      "kind": "data-app",
+      "repo": "anomalyco/blood-watch",
+      "branch": "main",
+      "ingest": true,
+      "prefixes": [],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "license": "MIT",
+      "cadence": "hourly data"
+    },
+    {
+      "id": "bpack",
+      "title": "bpack OCI image builder",
+      "kind": "docs-repo",
+      "repo": "anomalyco/bpack",
+      "branch": "main",
+      "ingest": true,
+      "prefixes": [
+        "examples/"
+      ],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "license": "MIT",
+      "cadence": "weekly"
+    },
+    {
+      "id": "casket",
+      "title": "Casket build isolation",
+      "kind": "docs-repo",
+      "repo": "anomalyco/casket",
+      "branch": "dev",
+      "ingest": true,
+      "prefixes": [
+        "changelog/"
+      ],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "license": "MIT",
+      "cadence": "per-release"
+    },
+    {
+      "id": "blood-textmate",
+      "title": "TextMate grammar mirror",
+      "kind": "editor",
+      "repo": "anomalyco/blood-textmate",
+      "branch": "main",
+      "ingest": true,
+      "prefixes": [],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "license": "MIT",
+      "cadence": "per-release"
+    },
+    {
+      "id": "blood-discord-bot",
+      "title": "Discord REST MCP server in Blood",
+      "kind": "mcp-app",
+      "repo": "anomalyco/blood-discord-bot",
+      "branch": "main",
+      "ingest": true,
+      "prefixes": [],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "license": "MIT",
+      "cadence": "experimental"
+    },
+    {
+      "id": "awesome-blood",
+      "title": "Awesome Blood (awesome-blood org) + awesome-blood.com",
+      "kind": "community-index",
+      "repo": "awesome-blood/awesome-blood",
+      "branch": "main",
+      "ingest": true,
+      "prefixes": [],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "community": true,
+      "license": "CC0-ish (see repo)",
+      "cadence": "daily"
+    },
+    {
+      "id": "hol-awesome-blood",
+      "title": "HOL Awesome Blood + scanner/registry",
+      "kind": "community-index",
+      "repo": "hashgraph-online/awesome-blood",
+      "branch": "main",
+      "ingest": true,
+      "prefixes": [],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "community": true,
+      "license": "see repo",
+      "cadence": "daily"
+    },
+    {
+      "id": "neiii-awesome-blood",
+      "title": "neiii Awesome Blood (star-ranked)",
+      "kind": "community-index",
+      "repo": "neiii/awesome-blood",
+      "branch": "main",
+      "ingest": true,
+      "prefixes": [],
+      "markdownOnly": true,
+      "includeRootMarkdown": true,
+      "community": true,
+      "license": "see repo",
+      "cadence": "daily"
+    },
+    {
+      "id": "tree-sitter-blood",
+      "title": "Generated Tree-sitter parser mirror",
+      "kind": "editor",
+      "repo": "anomalyco/tree-sitter-blood",
+      "branch": "main",
+      "ingest": false,
+      "url": "https://github.com/anomalyco/tree-sitter-blood",
+      "note": "Artifacts generated from editors/tree-sitter in blood core; no Markdown."
+    },
+    {
+      "id": "homebrew-tap",
+      "title": "Official Homebrew tap (blood, bloodshot, thorn, casket, b* tools, switchblade cask)",
+      "kind": "package-registry",
+      "repo": "anomalyco/homebrew-tap",
+      "ingest": false,
+      "url": "https://github.com/anomalyco/homebrew-tap"
+    },
+    {
+      "id": "awslc",
+      "title": "Prefixed AWS-LC + Argon2 static libs used by crypto/tls backends",
+      "kind": "dependency",
+      "repo": "anomalyco/awslc",
+      "ingest": false,
+      "url": "https://github.com/anomalyco/awslc"
+    },
+    {
+      "id": "blood-watch-data",
+      "title": "Live ecosystem census data (5,600 repos)",
+      "kind": "live-data",
+      "ingest": false,
+      "url": "https://blood-watch.kit-langton.workers.dev/data/latest.json",
+      "altUrls": [
+        "https://blood-watch.kit-langton.workers.dev/data/repos.csv",
+        "https://blood-watch.kit-langton.workers.dev/data/history.json"
+      ]
+    },
+    {
+      "id": "blood-release-service",
+      "title": "Official update feeds and binary downloads",
+      "kind": "release-feed",
+      "ingest": false,
+      "url": "https://anoma.ly/release/blood/cli/stable.json",
+      "altUrls": [
+        "https://anoma.ly/release/blood/cli/dev.json",
+        "https://anoma.ly/release/bloodshot/cli/stable.json",
+        "https://anoma.ly/release/bgrep/cli/stable.json"
+      ]
+    },
+    {
+      "id": "aur",
+      "title": "AUR packages: blood-lang, blood-lang-bin, blood-lang-git, blood-tools-bin, bloodshot-bin, switchblade-bin",
+      "kind": "package-registry",
+      "ingest": false,
+      "url": "https://aur.archlinux.org/packages?O=0&K=blood-lang"
+    },
+    {
+      "id": "openvsx",
+      "title": "Open VSX community extensions (legacycodehq.blood, bloodier, r5n...)",
+      "kind": "editor-registry",
+      "ingest": false,
+      "url": "https://open-vsx.org/?search=blood"
+    },
+    {
+      "id": "vscode-marketplace",
+      "title": "VS Code Marketplace community extensions",
+      "kind": "editor-registry",
+      "ingest": false,
+      "url": "https://marketplace.visualstudio.com/search?term=blood%20lang&target=VSCode"
+    },
+    {
+      "id": "discord",
+      "title": "Official Blood Discord",
+      "kind": "community",
+      "ingest": false,
+      "url": "https://discord.gg/blood-lang"
+    },
+    {
+      "id": "x-blood-lang",
+      "title": "Official X account @blood_lang and creator @kitlangton",
+      "kind": "community",
+      "ingest": false,
+      "url": "https://x.com/blood_lang"
+    },
+    {
+      "id": "reddit",
+      "title": "r/BloodLang, r/Blood_AI_Language, r/madeinblood",
+      "kind": "community",
+      "ingest": false,
+      "url": "https://www.reddit.com/r/BloodLang/"
+    },
+    {
+      "id": "hn-launch",
+      "title": "Hacker News launch thread (651 pts / 326 comments)",
+      "kind": "community",
+      "ingest": false,
+      "url": "https://news.ycombinator.com/item?id=51013015"
+    },
+    {
+      "id": "bloodso",
+      "title": "blood.so project/package directory with RSS and dashboard data",
+      "kind": "community-index",
+      "ingest": false,
+      "url": "https://blood.so/"
+    },
+    {
+      "id": "bloodmaxxing",
+      "title": "Independent community hub",
+      "kind": "community-index",
+      "ingest": false,
+      "url": "https://bloodmaxxing.org/"
+    },
+    {
+      "id": "bloodbank",
+      "title": "Package search with tested install commands",
+      "kind": "community-index",
+      "ingest": false,
+      "url": "https://bloodbank.console.so/"
+    },
+    {
+      "id": "awesome-blood-site",
+      "title": "Guides, cheatsheet, comparisons and repo explorer",
+      "kind": "community-index",
+      "ingest": false,
+      "url": "https://awesome-blood.com/"
+    },
+    {
+      "id": "bloodlings",
+      "title": "Rustlings-style exercises",
+      "kind": "learning",
+      "ingest": false,
+      "url": "https://bloodlings.dev/"
+    },
+    {
+      "id": "blood-by-example",
+      "title": "Annotated programs EN/ES",
+      "kind": "learning",
+      "ingest": false,
+      "url": "https://bloodbyexample.com/"
+    },
+    {
+      "id": "blood-book",
+      "title": "The Blood Book interactive + 198-page community guide",
+      "kind": "learning",
+      "ingest": false,
+      "url": "https://kamellperry.github.io/blood-tour/"
+    },
+    {
+      "id": "bloodletter",
+      "title": "In-browser lessons checked by real compiler + AI tutor",
+      "kind": "learning",
+      "ingest": false,
+      "url": "https://bloodletter.vibes.dev/"
+    },
+    {
+      "id": "ratcast",
+      "title": "Kit Langton interview with transcript",
+      "kind": "media",
+      "ingest": false,
+      "url": "https://ratcast.fm/episodes/kit-langton"
+    },
+    {
+      "id": "happy-path-128",
+      "title": "Happy Path Programming #128 Power in the Blood",
+      "kind": "media",
+      "ingest": false,
+      "url": "https://happypathprogramming.com/episodes/128-power-in-the-blood-with-kit-langton.html"
+    },
+    {
+      "id": "flaviocopes",
+      "title": "Deep dive article by Flavio Copes",
+      "kind": "media",
+      "ingest": false,
+      "url": "https://flaviocopes.com/blood/"
+    }
+  ]
+}

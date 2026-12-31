@@ -1,0 +1,101 @@
+{
+  "note": "Casos deterministicos del router. El evaluador ejecuta routeTask y compara skill.",
+  "cases": [
+    {
+      "task": "explain ownership borrows and views in Blood",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "fix a type mismatch in my .blood struct and match enum",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "how do typed effects needs fails provide work",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "write concurrent tasks with channels and race",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "add a derive json struct",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "blood new project and blood run hello",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "configure blood lsp with neovim and tree-sitter",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "install blood via homebrew or AUR",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "package.blood caps and grants for http",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "upgrade from 0.0.24 with blood rewrite migrations",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "how does the compiler store_v2 cache work",
+      "expect": "bloodlang-compiler"
+    },
+    {
+      "task": "change compiler/own ownership checker",
+      "expect": "bloodlang-compiler"
+    },
+    {
+      "task": "github actions compiler-release workflow and seed PR",
+      "expect": "bloodlang-compiler"
+    },
+    {
+      "task": "release process and ratchet diff CI",
+      "expect": "bloodlang-compiler"
+    },
+    {
+      "task": "property test shrinking seeds and replay",
+      "expect": "bloodlang-verify"
+    },
+    {
+      "task": "audit pkg/tls with wycheproof and constant time",
+      "expect": "bloodlang-verify"
+    },
+    {
+      "task": "security advisory for view use after free",
+      "expect": "bloodlang-verify"
+    },
+    {
+      "task": "write my first Bloodshot film scene",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "switchblade MCP CLI extensions",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "build a website with blood-web islands",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "publish a thorn package recipe to thorn-packages",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "build an OCI image with bpack",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "blood benchmarks vs rust",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "find community blood projects on awesome list",
+      "expect": "bloodlang-ecosystem"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "note": "Canonical blood guide cards (docs/guide/topics.tsv upstream).",
+  "topics": [
+    [
+      "language",
+      "Blood Language"
+    ],
+    [
+      "ownership",
+      "Ownership and Memory"
+    ],
+    [
+      "effects",
+      "Effects, Errors and Diagnostics"
+    ],
+    [
+      "bytes",
+      "Bytes, Slices and Text"
+    ],
+    [
+      "packages",
+      "Packages and First-Party Libraries"
+    ],
+    [
+      "concurrency",
+      "Concurrency and Parallelism"
+    ],
+    [
+      "testing",
+      "Testing and Verification"
+    ],
+    [
+      "ui",
+      "Native UI and Terminal UI"
+    ],
+    [
+      "perf",
+      "Performance and Profiling"
+    ],
+    [
+      "ffi",
+      "FFI, C ABI and WebAssembly"
+    ],
+    [
+      "style",
+      "Style and Idioms"
+    ],
+    [
+      "naming",
+      "Naming (The Blood Lexicon)"
+    ],
+    [
+      "traps",
+      "Traps, Gotchas and Current Gaps"
+    ],
+    [
+      "upgrading",
+      "Upgrading Blood"
+    ]
+  ]
+}

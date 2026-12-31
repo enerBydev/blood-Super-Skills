@@ -1,0 +1,14 @@
+{
+  "mcp": {
+    "servers": {
+      "bloodlang": {
+        "type": "local",
+        "command": [
+          "node",
+          "__BLOOD_SKILL_ROOT__/mcp/server.mjs"
+        ],
+        "enabled": true
+      }
+    }
+  }
+}

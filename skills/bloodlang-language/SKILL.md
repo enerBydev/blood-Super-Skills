@@ -1,0 +1,129 @@
+---
+name: bloodlang-language
+description: >-
+  Write, review and explain Blood/BloodLang code: syntax, types, structs/enums, traits, generics, pattern matching, closures, ownership/borrows/views/linear types, typed effects (needs/fails/provide), error handling, bytes/strings, concurrency/Tasks/channels, tests/property/model checking, UI/TUI, FFI/WASM, performance/SIMD, style/naming and traps. Use for .blood files and language questions. Para dudas del lenguaje Blood en español o inglés.
+metadata:
+  stack: bloodlang
+  domain: language
+  blood_pinned: "v0.0.28"
+---
+
+# Blood language skill
+
+Load after the `bloodlang` router when the artifact is `.blood` source or a
+language-semantics question. **Canonical truth is the bundled upstream docs** —
+this skill is the procedure and map; the guide cards and official skill are the
+content.
+
+## 1. Read in this order for a language task
+
+1. Official agent skill (dense syntax/CLI/std tables):
+   `knowledge/upstream/blood-core/skills/blood/SKILL.md`
+   and its `references/language.md`, `references/errors.md`,
+   `references/traps.md`, `references/packages.md`.
+2. The matching guide card (same text as `blood guide <topic>`):
+   `knowledge/upstream/blood-core/docs/guide/<topic>.md`
+   — topics: `language ownership effects bytes packages concurrency testing ui perf ffi style naming traps upgrading`.
+3. Package/stdlib README for the specific API:
+   `knowledge/upstream/blood-core/pkg/<name>/README.md` or `std/<area>/README.md`.
+4. Exact signatures in a real checkout when available:
+   `blood map 'std.*' --sig`, `blood show --docs <symbol>`, `blood pkg search <kw>`.
+
+Fast retrieval:
+
+```sh
+bloodlang search "ownership view to_owned" --scope guide
+bloodlang guide effects
+bloodlang search "retry backoff cron" --scope pkg
+```
+
+## 2. Non-negotiable syntax/mental-model rules (v0.0.28)
+
+These are stable enough to apply directly, but verify diagnostics against the
+bundled `references/errors.md` and `references/traps.md` (pre-alpha changes often).
+
+- **Visibility:** exported items/fields need `pub`; hidden ones `priv`; never leave
+  new helpers bare.
+- **Mutability:** `let i: u64 = 0` then `i += 1` — there is **no `let mut`**. Call
+  sites mark arguments `f(mut x)` / `f(move x)`; dot-`mut` on receivers is automatic.
+- **Ownership:** bare borrows; `mut` exclusive borrow; `move` transfers ownership.
+  No GC, no lifetime parameters. `str`/`Vec<u8>` use 24-byte inline buffers; `Box<T>`
+  is 8 bytes. Views do **not** keep buffers alive — store an owned `view T` with
+  `.to_owned()` (`.clone()` keeps it a view), and `[T]` with `.to_vec()`.
+- **Errors/effects:** functions declare
+  `fn f(x: T) -> U needs { S } fails { E }` (return type before `needs`/`fails`).
+  Use `try { … } catch { E { .. } => … }`, `f()?` propagation, `f() ?? default`,
+  `defer`/`errdefer`. Services like `std.sys.Fs`, `std.sys.Clock`, `std.sys.Random`
+  are provided in tests with `provide { … }` (e.g. `std.sys.MemFs`,
+  `std.tasks.Tasks.Deterministic`).
+- **Strings/bytes:** `str` is UTF-8; indexing `s[a..b]` traps on a char boundary;
+  use `std.bytes.Bytes`, `.as_bytes()`/`std.bytes.of_str`, `.to_str()?`.
+  Interpolation is `"hi $name"` and `"${expr}"`.
+- **Collections:** `Vec`, `Map`, `Set`, `OrderedMap` in prelude; `v[i]` traps — use
+  `.get(i)?` or `.get_view(i)`/`.get_cloned(i)`. `Map`/`Set` are unseeded
+  (HashDoS-predictable): use `std.SecureMap` for untrusted keys.
+- **Control flow:** no trailing `;`; closures are `|x| expr` / blocks
+  `retry() { … }`; loops are `loop (i = 0) { … continue(i + 1) }`; pattern match
+  with `.Some(x)`/`.None`/`.Ok(x)`/`.Err(e)` and `if x is .Some(v)`.
+- **Derives:** `@derive(std.Json, Eq, Show)` and `@derive(cli.Command)`,
+  `@derive(http.Api)`, `@derive(sql.Row)`; codegen runs at compile time.
+- **Comments:** `//` and `///` only (`/* */` is refused). One statement per line;
+  empty block is `{}`.
+- **Tests:** `test "name" { … }`; assertions plain `assert`; property tests take
+  `(seed: u64, mut random: std.Tape)` and shrink automatically; reproduce with the
+  printed `--replay TOKEN` / `--seed N`. `blood test` exits `2` when zero tests match.
+
+## 3. Standard task recipes
+
+- **New program:** `blood new app && cd app && blood test && blood run`.
+  Single std-only script: `blood run script.blood -- args`.
+- **Add a library:** `blood pkg add <name>` (preview with `--dry-run`); declare
+  `Dep { name, source: .Blood, caps: [...] }` in `package.blood`; transitive caps
+  need `Grant { via: [...], source: .Blood, caps: [...] }` in `workspace.blood`.
+- **Find existing functionality before writing it:** `blood pkg search <kw>`,
+  `blood map --sig 'std.*<kw>*'`, and the "Already Exists" table in the official
+  SKILL.md (`schedule`, `cache`, `ratelimit`, `pool`, `http`, `sql`, `verify`,
+  `mcp`, …).
+- **Concurrency:** structured tasks with `fork { }`, `race { }`, parallel scopes,
+  channels, `Mutex`, atomics; a scope waits for all tasks. Deterministic tests use
+  `std.tasks.Tasks.Deterministic` + simulated clock.
+- **HTTP/JSON/SQL:** `pkg/http` (+`http.tls`), `@derive(http.Api)` for router+client;
+  `pkg/sql` with `sql.sqlite`/`sql.pg`; `pkg/bsqlite` is Blood's own SQLite.
+- **UI:** `pkg/ui` native GPU (macOS/Linux/Windows + iOS/Android/web), `pkg/tui` +
+  `pkg/terminal` + `pkg/vt` for terminals. Linux needs Clang 19, Vulkan,
+  `wgpu-native` v29 and Wayland/XCB dev packages (see `docs/guide/ui.md`).
+- **FFI/WASM:** `docs/guide/ffi.md`; `extern service`, `@export`, `abi.C`,
+  `--emit cdylib|staticlib|ir`, `--target` values in `docs/targets.md`.
+- **Performance:** measure first — `blood bench`, `blood profile [--alloc]`,
+  `@budget(max_heap_allocs: 0)`, `@overflow(wrap)`, SIMD; check
+  `docs/guide/perf.md` and `bench/`.
+
+## 4. Style and naming (enforced by review + lint)
+
+- Follow `docs/guide/style.md` and `docs/guide/naming.md`: no stutter
+  (`csv.parse`, not `csv.parse_csv`), `Owner.Companion` types, `Error`/`Options`/
+  `Config` suffixes, `as_`/`to_`/`into_`/`from_` conventions, lookup vs ownership
+  suffixes.
+- Run `blood lint` (and `blood lint --fix` for mechanical rules) before finishing.
+- Match surrounding code; do not introduce new `.sh`/`.py` in the compiler repo
+  (repo policy: compiler/std/pkg/apps are Blood; see `bloodlang-compiler`).
+
+## 5. When the answer is not in the bundle
+
+1. Check the live toolchain (`blood guide`, `blood map`, `blood show`).
+2. Search upstream issues (open **and closed**) via
+   <https://github.com/anomalyco/blood/issues>.
+3. If it is a missing feature or pre-alpha gap, say so explicitly and cite
+   `docs/guide/traps.md` / `.github/SECURITY.md` rather than inventing an API.
+4. For ecosystem libraries (web frameworks, UI kits, apps), route to
+   `bloodlang-ecosystem` for provenance and maturity signals.
+
+## 6. Finish gate (always show evidence)
+
+```sh
+blood check [path] && blood lint [path] && blood test [-k name]
+# for binaries: blood build [entry]
+```
+
+Report exact commands and output. If the compiler is not installed, say so, perform
+the static guidance from the bundle, and mark verification as not run.

@@ -1,0 +1,25 @@
+---
+description: Blood/BloodLang framework rules — load the bloodlang SuperSkill for any .blood, blood CLI, compiler, verification or Blood ecosystem task.
+globs:
+  - "**/*.blood"
+  - "**/package.blood"
+  - "**/workspace.blood"
+alwaysApply: false
+---
+
+# BloodLang rules
+
+For Blood work, follow the BloodLang SuperSkill router at
+`__BLOOD_SKILL_ROOT__/skills/bloodlang/SKILL.md` and the universal block
+`__BLOOD_SKILL_ROOT__/adapters/AGENTS.md`.
+
+Quick offline knowledge:
+
+```sh
+node __BLOOD_SKILL_ROOT__/tools/cli.mjs route "$TASK"
+node __BLOOD_SKILL_ROOT__/tools/cli.mjs search "$QUERY" --scope guide
+```
+
+Rules: pre-alpha (verify version), run `blood test`/`check`/`lint` before claiming
+done, unaudited crypto/TLS warning, no external PRs to anomalyco/blood, and never
+hand-edit `knowledge/upstream/`.
