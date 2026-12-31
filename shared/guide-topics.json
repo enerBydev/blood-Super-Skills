@@ -56,6 +56,18 @@
     [
       "upgrading",
       "Upgrading Blood"
+    ],
+    [
+      "http",
+      "HTTP Client, Server and APIs"
+    ],
+    [
+      "resilience",
+      "Resilience: Retries, Limits, Pools and Timeouts"
+    ],
+    [
+      "telemetry",
+      "Telemetry: Logging, Metrics and Tracing"
     ]
   ]
 }

@@ -2,12 +2,12 @@
   "schema": 1,
   "bundle": "blood-super-skills",
   "bundleVersion": "0.1.0",
-  "generatedAt": "2026-12-31T00:31:17.992Z",
+  "generatedAt": "2026-12-31T00:49:55.462Z",
   "bloodLatest": "v0.0.28",
   "counts": {
     "sources": 16,
-    "files": 482,
-    "bytes": 4316418,
+    "files": 485,
+    "bytes": 4334566,
     "releases": 10,
     "advisories": 28
   },
@@ -16,25 +16,25 @@
       "id": "blood-core",
       "repo": "anomalyco/blood",
       "branch": "dev",
-      "treeSha": "b636d01e51a1faaa2ab3efbf9a56324802f27ec7",
-      "fileCount": 303,
-      "bytes": 2038868,
+      "treeSha": "2243f1e937cb1f0e7c19a298f8901cd31a13b5bf",
+      "fileCount": 306,
+      "bytes": 2056672,
       "community": false
     },
     {
       "id": "bloodshot",
       "repo": "anomalyco/bloodshot",
       "branch": "dev",
-      "treeSha": "55e67982bc5902386f4f5fe4727d10411031212a",
+      "treeSha": "ccd2f3a3055d93273e399b7d6010f8430330b0da",
       "fileCount": 50,
-      "bytes": 644636,
+      "bytes": 644980,
       "community": false
     },
     {
       "id": "switchblade",
       "repo": "anomalyco/switchblade",
       "branch": "dev",
-      "treeSha": "e5fe435d26e02dad18dbca0010425bba1eef610a",
+      "treeSha": "74c288ef650b8d5ceac4aa5ba68a073c0b3d2d3f",
       "fileCount": 41,
       "bytes": 339368,
       "community": false

@@ -79,8 +79,13 @@ function guide(topic) {
   const t = String(topic || 'list').toLowerCase().trim();
   if (t === 'list' || t === '') return { topics: TOPICS.map(([id, title]) => ({ id, title })) };
   const found = TOPICS.find(([id]) => id === t || id.replace(/-/g, '') === t.replace(/-/g, ''));
-  if (!found) throw new RpcError(INVALID_PARAMS, `unknown guide topic: ${topic}; use bloodlang_guide list`);
-  return readDoc(`knowledge/upstream/blood-core/docs/guide/${found[0]}.md`, 30000);
+  if (found) return readDoc(`knowledge/upstream/blood-core/docs/guide/${found[0]}.md`, 30000);
+  // Forward-compatible: upstream may add cards before guide-topics.json is refreshed.
+  try {
+    return readDoc(`knowledge/upstream/blood-core/docs/guide/${t}.md`, 30000);
+  } catch {
+    throw new RpcError(INVALID_PARAMS, `unknown guide topic: ${topic}; use bloodlang_guide list`);
+  }
 }
 
 function status() {

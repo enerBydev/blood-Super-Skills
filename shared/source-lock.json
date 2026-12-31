@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-31T00:31:17.992Z",
+  "generatedAt": "2026-12-31T00:49:55.462Z",
   "bloodLatest": "v0.0.28",
   "sources": {
     "blood-core": {
@@ -8,9 +8,9 @@
       "title": "Blood compiler, std, pkg, apps, docs, skill, editors, releases",
       "repo": "anomalyco/blood",
       "branch": "dev",
-      "treeSha": "b636d01e51a1faaa2ab3efbf9a56324802f27ec7",
-      "fileCount": 303,
-      "bytes": 2038868,
+      "treeSha": "2243f1e937cb1f0e7c19a298f8901cd31a13b5bf",
+      "fileCount": 306,
+      "bytes": 2056672,
       "files": [
         {
           "path": ".github/ISSUE_TEMPLATE/bug_report.md",
@@ -439,8 +439,8 @@
         },
         {
           "path": "docs/guide/README.md",
-          "sha": "fc248c95207d31272ed96924ed849ade53c65203",
-          "bytes": 2418
+          "sha": "5707bb649314da53c69ce9fc430a4d0b82fc6019",
+          "bytes": 2790
         },
         {
           "path": "docs/guide/bytes.md",
@@ -454,13 +454,18 @@
         },
         {
           "path": "docs/guide/effects.md",
-          "sha": "04767ac19eb5555ae690a9ea5848488bc9d9ce34",
-          "bytes": 4595
+          "sha": "1d1f59e82589e503c9ecd52c6807fd2708a1591e",
+          "bytes": 6304
         },
         {
           "path": "docs/guide/ffi.md",
           "sha": "b150028ef8cbc33c27f07783829f213ac18465bf",
           "bytes": 7795
+        },
+        {
+          "path": "docs/guide/http.md",
+          "sha": "008bfabf410d147c32ad8e5d94a2e712c7f2fe0e",
+          "bytes": 5303
         },
         {
           "path": "docs/guide/language.md",
@@ -488,9 +493,19 @@
           "bytes": 5597
         },
         {
+          "path": "docs/guide/resilience.md",
+          "sha": "8ec2de5f72d53cd70243f770ed8e8443d7793887",
+          "bytes": 4589
+        },
+        {
           "path": "docs/guide/style.md",
           "sha": "fdf9bc29bcb7563884b33663ad98ab865771da5c",
           "bytes": 3898
+        },
+        {
+          "path": "docs/guide/telemetry.md",
+          "sha": "6db416cbf575e9ace4b7db57fefc62aa728a8e98",
+          "bytes": 4789
         },
         {
           "path": "docs/guide/testing.md",
@@ -1094,8 +1109,8 @@
         },
         {
           "path": "pkg/time/README.md",
-          "sha": "2dd1063b048693a63f6c70980e352b71dedc1142",
-          "bytes": 2525
+          "sha": "f330aad60140e73f0748e2b402592cf9ab5bdcbf",
+          "bytes": 2555
         },
         {
           "path": "pkg/timeline/README.md",
@@ -1314,8 +1329,8 @@
         },
         {
           "path": "skills/blood/SKILL.md",
-          "sha": "8f1b69ecb78a6f7a99a21a9b51d02d9a8a1f32c0",
-          "bytes": 17999
+          "sha": "f15d0c086507bf4934c5ca1c111bb695ac93e660",
+          "bytes": 19011
         },
         {
           "path": "skills/blood/examples/byte_keys.blood",
@@ -1528,16 +1543,16 @@
           "bytes": 7273
         }
       ],
-      "fetchedAt": "2026-12-31T00:31:09.170Z"
+      "fetchedAt": "2026-12-31T00:49:46.024Z"
     },
     "bloodshot": {
       "id": "bloodshot",
       "title": "Bloodshot code-first film studio",
       "repo": "anomalyco/bloodshot",
       "branch": "dev",
-      "treeSha": "55e67982bc5902386f4f5fe4727d10411031212a",
+      "treeSha": "ccd2f3a3055d93273e399b7d6010f8430330b0da",
       "fileCount": 50,
-      "bytes": 644636,
+      "bytes": 644980,
       "files": [
         {
           "path": ".github/ISSUE_TEMPLATE/bug_report.md",
@@ -1691,8 +1706,8 @@
         },
         {
           "path": "skills/bloodshot/SKILL.md",
-          "sha": "e514edf265b1a7c24a6399289a0a5c28f50e7284",
-          "bytes": 13196
+          "sha": "133bd5832e25f02af48bc24cb1324024e32f685b",
+          "bytes": 13268
         },
         {
           "path": "skills/bloodshot/references/acting.md",
@@ -1726,8 +1741,8 @@
         },
         {
           "path": "skills/bloodshot/references/geometry.md",
-          "sha": "d69ae4e7ca84aed0eba9116b0c88f71057e5441d",
-          "bytes": 26632
+          "sha": "b05f3a3ec132e97da9e6fa4770e24237531c7c3f",
+          "bytes": 26718
         },
         {
           "path": "skills/bloodshot/references/grade.md",
@@ -1746,8 +1761,8 @@
         },
         {
           "path": "skills/bloodshot/references/lighting.md",
-          "sha": "0aea7f0c59aea539e2be3db702b207c132fb0e33",
-          "bytes": 16410
+          "sha": "92d98e939b1312aa9177499984ccd1bf446aa9e2",
+          "bytes": 16430
         },
         {
           "path": "skills/bloodshot/references/liquid.md",
@@ -1756,18 +1771,18 @@
         },
         {
           "path": "skills/bloodshot/references/materials.md",
-          "sha": "9e320ecd2c8f6d1f3fd776beee034429ec4e421a",
-          "bytes": 48422
+          "sha": "39555b65d8b17bf91cf707ac5da5225c3f03ca0c",
+          "bytes": 48626
         },
         {
           "path": "skills/bloodshot/references/qa.md",
-          "sha": "b561b20f20e06b048d18b35943d0fa763f704e65",
-          "bytes": 22743
+          "sha": "77b22a4b1dbd4e5833c40b7c76d1eb02b661da13",
+          "bytes": 22783
         },
         {
           "path": "skills/bloodshot/references/rendering.md",
-          "sha": "03096290ae4ff0871cc2270e0d743a3520873f30",
-          "bytes": 29662
+          "sha": "557786eb3142e26b2e088626d15e0a94c9f36d55",
+          "bytes": 29584
         },
         {
           "path": "skills/bloodshot/references/sim-limits.md",
@@ -1790,14 +1805,14 @@
           "bytes": 5224
         }
       ],
-      "fetchedAt": "2026-12-31T00:31:10.834Z"
+      "fetchedAt": "2026-12-31T00:49:47.881Z"
     },
     "switchblade": {
       "id": "switchblade",
       "title": "Switchblade launcher (docs + agent llms/skill)",
       "repo": "anomalyco/switchblade",
       "branch": "dev",
-      "treeSha": "e5fe435d26e02dad18dbca0010425bba1eef610a",
+      "treeSha": "74c288ef650b8d5ceac4aa5ba68a073c0b3d2d3f",
       "fileCount": 41,
       "bytes": 339368,
       "files": [
@@ -2007,7 +2022,7 @@
           "bytes": 8282
         }
       ],
-      "fetchedAt": "2026-12-31T00:31:11.971Z"
+      "fetchedAt": "2026-12-31T00:49:49.140Z"
     },
     "bleed": {
       "id": "bleed",

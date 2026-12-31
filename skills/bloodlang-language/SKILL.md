@@ -23,7 +23,7 @@ content.
    `references/traps.md`, `references/packages.md`.
 2. The matching guide card (same text as `blood guide <topic>`):
    `knowledge/upstream/blood-core/docs/guide/<topic>.md`
-   — topics: `language ownership effects bytes packages concurrency testing ui perf ffi style naming traps upgrading`.
+   — topics: `language ownership effects bytes packages concurrency testing ui perf ffi style naming traps upgrading http resilience telemetry` (the MCP `bloodlang_guide` also reads newly added cards directly).
 3. Package/stdlib README for the specific API:
    `knowledge/upstream/blood-core/pkg/<name>/README.md` or `std/<area>/README.md`.
 4. Exact signatures in a real checkout when available:

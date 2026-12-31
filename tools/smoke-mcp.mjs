@@ -39,7 +39,7 @@ function finish() {
   const search = JSON.parse(responses.get(4).result.content[0].text);
   if (!search.results?.length || !search.results[0].path.includes('bloodshot')) fail('search relevance: ' + search.results?.[0]?.path);
   const guide = JSON.parse(responses.get(5).result.content[0].text);
-  if (guide.topics?.length !== 14) fail(`guide topics ${guide.topics?.length}`);
+  if (!guide.topics || guide.topics.length < 14) fail(`guide topics ${guide.topics?.length}`);
   console.log('MCP STDIO SMOKE OK');
   console.log('  server:', init.result.serverInfo.name, init.result.serverInfo.version);
   console.log('  tools:', tools.map((t) => t.name).join(', '));

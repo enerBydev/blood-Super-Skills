@@ -4,7 +4,7 @@
 // - Verifies every blob against its git object SHA-1.
 // - Writes knowledge/upstream/<source>/..., shared/source-lock.json,
 //   knowledge/manifest.json and knowledge/PROVENANCE.md.
-import { rmSync, mkdirSync, writeFileSync } from 'node:fs';
+import { rmSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   P, readJson, writeJson, fetchJson, fetchBuffer, gitBlobSha, pool, relPosix,
@@ -147,9 +147,31 @@ export async function runIngest() {
   const latestRelease = Array.isArray(releases) && releases[0] ? releases[0].tag_name : null;
   const meta = { latestRelease, releaseCount: Array.isArray(releases) ? releases.length : 0, advisoryCount: Array.isArray(advisories) ? advisories.length : 0 };
 
+  // Timestamp stability: a re-sync against identical tree SHAs must not create
+  // a diff (otherwise the scheduled workflow opens empty PRs every 6h).
+  const prevLock = existsSync(P.lock) ? readJson(P.lock) : null;
+  const prevIds = new Set(Object.keys(prevLock?.sources ?? {}));
+  const nextIds = new Set(lockEntries.map((e) => e.id));
+  let substantiveChange = !prevLock || prevIds.size !== nextIds.size ||
+    [...nextIds].some((id) => !prevIds.has(id)) ||
+    prevLock.bloodLatest !== latestRelease;
+  for (const e of lockEntries) {
+    const old = prevLock?.sources?.[e.id];
+    const same = old && old.treeSha === e.treeSha && old.fileCount === e.fileCount &&
+      JSON.stringify((old.files ?? []).map((f) => f.sha)) === JSON.stringify(e.files.map((f) => f.sha));
+    if (same) {
+      e.fetchedAt = old.fetchedAt ?? e.fetchedAt;
+    } else {
+      substantiveChange = true;
+    }
+  }
+  const generatedAt = substantiveChange || !prevLock
+    ? new Date().toISOString()
+    : (prevLock.generatedAt ?? new Date().toISOString());
+
   const lock = {
     schema: 1,
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     bloodLatest: latestRelease,
     sources: Object.fromEntries(lockEntries.map((e) => [e.id, e])),
   };
