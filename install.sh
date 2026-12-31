@@ -161,5 +161,6 @@ $MCP_CODEX
 EOF
 
 if [ "$DO_MCP" = 1 ]; then
-  log "MCP snippets printed above (--mcp currently renders config; merge the block into your config file)."
+  log "Registering MCP server (opencode + codex config; claude via CLI if present)..."
+  node "$ROOT/tools/register-mcp.mjs" opencode codex claude || warn "automatic MCP registration partially failed; use the snippets above"
 fi
