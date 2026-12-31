@@ -81,9 +81,11 @@ settings to follow you, but read the diff before you commit, and know which rows
 | `XE` | Switched-off extension packs and commands | Yes |
 | `FB` | Fallback commands, in order | Yes |
 | `FS` | Files and folders in Root search (`0` when off; Search Files still shows them) | Yes |
+| `SP` | Index executables on `$PATH` as Script Commands (`1` when on; omitted when off; user scripts in `scripts/` always load) | Yes between Linux machines (Linux only) |
 | `S` | Screen-share privacy | Yes |
 | `U` | Auto-updates | Machine-specific (a shared Mac may want this on) |
 | `V`, `CS`, `IS`, `LP`, `R`, `M`, `MB`, `E` | Clipboard enabled, clipboard in Root search, ignore secrets (`0` when off), link previews, retention, max items, max storage size (preset index), Return action | Yes |
+| `CE` | Encrypt clipboard history at rest (`1` when on; omitted when off) | Machine-specific (requires a local OS secret store key; enable per machine) |
 | `F`, `L`, `T`, `G` | Panel startup and Labs toggles (compact panel, expand spring, hide row types, inline ghost; legacy `GM` is ignored on read and no longer written) | Yes |
 | `W` | Onboarding completed | Machine-specific (a fresh Mac should see the tour) |
 | `CO` | Contacts view opened once (no contact data is stored) | Machine-specific |
@@ -94,7 +96,7 @@ settings to follow you, but read the diff before you commit, and know which rows
 | `H` | Global hotkeys: `mods`, **macOS virtual keycode**, label | macOS-specific, and `app:` paths inside are absolute |
 | `O` | Custom OpenCode server URL | Often private (a Tailscale host, for example) |
 | `I`, `J` | Clipboard-ignored app identifiers and text patterns | Machine-specific |
-| `FI` | Extra folders indexed for file search alongside home (`~/` or absolute, not disk roots) | Partly — `~/` paths are portable; absolute paths differ per machine |
+| `FI` | Extra folders indexed for file search alongside home (`~/` or absolute, not `/` or the system drive root like `C:\`) | Partly — `~/` paths are portable; absolute paths differ per machine |
 | `FG` | File-search ignore glob patterns (separate from Clipboard `J` rows) | Yes (unless anchored to an absolute path) |
 
 Notes:
@@ -130,8 +132,8 @@ directory — and all of it is off-limits:
 
 | File | Why syncing it is a bad idea |
 | --- | --- |
-| `clipboard.tsv` | Full clipboard history: copied text, tokens, links, code. Password-manager app identifiers are skipped by default, but plenty of secrets are copied outside one |
-| `clip-images/` | Screenshots and images captured from the clipboard |
+| `clipboard.tsv` | Full clipboard history: copied text, rich text, OCR text, link-preview metadata, tokens, links, code. Password-manager app identifiers are skipped by default, but plenty of secrets are copied outside one. When **Encrypt Clipboard History** (`clipboard.encrypt`) is on, stored as an AES-256-GCM `SBCE1` envelope using a 32-byte key in the local OS secret store |
+| `clip-images/` | Screenshots and images captured from the clipboard (also stored as AES-256-GCM `SBCE1` envelopes when `clipboard.encrypt` is on) |
 | `usage.tsv` | Launch frecency **and the search queries you typed** (query affinity) |
 | `weather-cache.tsv` | Cached forecast payload and coordinates |
 | `calc-history.tsv` | Calculator history: what you computed |
@@ -152,6 +154,17 @@ directory — and all of it is off-limits:
 | `control.sock` | Live Unix control socket (`0600`) and its `*.tmp.*` staging files |
 | `*.tmp.*` | Atomic-rename staging files for any of the above |
 
+When **Encrypt Clipboard History** is enabled, the 32-byte master key lives only in the local OS
+secret store (macOS Keychain, Windows Credential Manager, or Linux Secret Service via `libsecret`,
+under service `anomaly.switchblade.clipboard`, scoped per custom `SWITCHBLADE_HOME`). Encrypted
+`clipboard.tsv` and `clip-images/` files cannot be decrypted on another machine or from a backup
+without that key; if the key is missing or locked, Switchblade leaves the encrypted files intact and
+locked without falling back to plaintext. Turning encryption off rewrites the files to plaintext
+only while unlocked and keeps the key in the OS secret store so older encrypted backups on the same
+machine stay readable (and re-enabling reuses it). While encryption is on, Quick Look on clipboard
+images and background OCR on newly captured images are skipped so no plaintext temporary files are
+written to disk; existing OCR text remains encrypted inside `clipboard.tsv`.
+
 `switchblade ext remove <slug> --purge` deletes a plugin's `.kv`, `.secrets`, and `.log` files along
 with its directory under `extensions/`.
 
@@ -159,7 +172,7 @@ with its directory under `extensions/`.
 
 | Path | Why |
 | --- | --- |
-| `~/.cache/switchblade/link-previews/` | Fetched URL preview images and metadata |
+| `~/.cache/switchblade/link-previews/` | Fetched URL preview images (cleared and skipped while `clipboard.encrypt` is on; metadata stays encrypted inside `clipboard.tsv`) |
 | `~/.cache/switchblade/media-art/` | Now Playing artwork |
 | `~/.cache/switchblade/gif-work/` | Temporary GIF processing directories |
 

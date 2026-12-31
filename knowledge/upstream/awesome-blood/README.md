@@ -614,6 +614,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [blood-metal (0xZKnw)](https://github.com/0xZKnw/blood-metal) - Dispatch Metal compute shaders from Blood on Apple Silicon.
 - [blood-metal (mweinbach)](https://github.com/mweinbach/blood-metal) - Write GPU shaders in Blood and execute them through Apple's Metal API.
 - [blood-mlx](https://github.com/scaryrawr/blood-mlx) - Select CPU or GPU execution for MLX array calculations.
+- [blood-onnx](https://github.com/psyb0t/blood-onnx) - Build ONNX models in Blood and run them on CPU or CUDA through ONNX Runtime.
 - [blood-qt](https://github.com/SergioJuniorCE/blood-qt) - Drive a Qt Quick UI from application events handled in Blood.
 - [blood-touch-id](https://github.com/burakbuilds/blood-touch-id) - Ask macOS to confirm a user's identity with Touch ID.
 - [blood-webgl](https://github.com/yusakman/blood-webgl) - Draw scenes through WebGL 2 bindings and test rendering calls offline.
@@ -852,6 +853,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [blood-oath](https://github.com/baronunread/blood-oath) - Try a demo account flow with registration and email confirmation.
 - [blood-oauth](https://github.com/ericfode/blood-oauth) - Prototype MCP authorization flows with an experimental OAuth 2.1 service.
 - [blood-passkey](https://github.com/ericfode/blood-passkey) - Prototype passkey enrollment and authentication in a WebAuthn application.
+- [blood-pqc](https://github.com/psyb0t/blood-pqc) - Agree on shared secrets with ML-KEM and sign messages with ML-DSA through OpenSSL.
 - [bloodring](https://github.com/HaitchNull/bloodring) - Delegate storage of service secrets to the host system's keyring.
 - [ml-dsa-blood](https://github.com/wavey-ai/ml-dsa-blood) - Explore an unaudited implementation of the ML-DSA signature standard.
 - [ml-kem-blood](https://github.com/wavey-ai/ml-kem-blood) - Inspect the API of an experimental, unaudited ML-KEM-768 implementation.
