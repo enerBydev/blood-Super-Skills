@@ -1,0 +1,847 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { hostname, tmpdir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
+import { P, readJson } from '../tools/lib.mjs';
+import { buildIndex } from '../mcp/build-index.mjs';
+import {
+  createObservability,
+  resolveObservabilityDir,
+  redactArgs,
+  redactArgv,
+  sanitizeText,
+  sanitizeAttrs,
+  computeRunMetrics,
+} from '../tools/lib/observability.mjs';
+import { runMonitor, MONITOR_CHECK_IDS } from '../tools/observability/monitor.mjs';
+import {
+  runBench,
+  summarizeSamples,
+  percentile,
+  BENCH_NAMES,
+  BENCH_BASELINE_REL,
+} from '../tools/observability/bench.mjs';
+import { listTraceRuns, lastTraceRun, readTraceRun } from '../tools/observability/trace.mjs';
+import { runReport } from '../tools/observability/report.mjs';
+import { handleMessage } from '../mcp/server.mjs';
+
+const root = P.root;
+const cli = join(root, 'tools', 'cli.mjs');
+const FIXED_GENERATED_AT = '2026-12-31T00:00:00.000Z';
+const FIXED_NOW_MS = Date.parse('2026-12-31T12:00:00.000Z');
+
+function writeRel(base, rel, content) {
+  const abs = join(base, rel);
+  mkdirSync(dirname(abs), { recursive: true });
+  writeFileSync(abs, content);
+}
+
+function makeFixture(t, { generatedAt = FIXED_GENERATED_AT } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'bloodlang-fixture-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const treeSha = 'a'.repeat(40);
+  writeRel(dir, 'package.json', JSON.stringify({ name: 'blood-super-skills', version: '0.1.0' }, null, 2) + '\n');
+  writeRel(dir, 'knowledge/manifest.json', JSON.stringify({
+    schema: 1,
+    bundle: 'blood-super-skills',
+    bundleVersion: '0.1.0',
+    generatedAt,
+    bloodLatest: 'v0.0.28',
+    counts: { sources: 1, files: 1, bytes: 120, releases: 0, advisories: 0 },
+    sources: [{ id: 'blood-core', repo: 'anomalyco/blood', branch: 'dev', treeSha, fileCount: 1, bytes: 120, community: false }],
+  }, null, 2) + '\n');
+  writeRel(dir, 'shared/source-lock.json', JSON.stringify({
+    schema: 1,
+    generatedAt,
+    bloodLatest: 'v0.0.28',
+    sources: {
+      'blood-core': {
+        id: 'blood-core',
+        title: 'fixture source',
+        repo: 'anomalyco/blood',
+        branch: 'dev',
+        treeSha,
+        fileCount: 1,
+        bytes: 120,
+        files: [{ path: 'docs/guide/language.md', sha: 'b'.repeat(40), bytes: 120 }],
+      },
+    },
+  }, null, 2) + '\n');
+  const skills = ['bloodlang', 'bloodlang-language', 'bloodlang-cli', 'bloodlang-compiler', 'bloodlang-verify'];
+  for (const name of skills) {
+    writeRel(dir, `skills/${name}/SKILL.md`, `---\nname: ${name}\ndescription: Fixture ${name} skill with a deliberately long description covering Blood commands and workflows.\n---\n\n# ${name}\n\nFixture skill body for ${name}.\n`);
+  }
+  writeRel(dir, 'shared/routing.json', JSON.stringify({
+    default: 'bloodlang',
+    rules: [
+      { skill: 'bloodlang-language', keywords: ['ownership', 'syntax'] },
+      { skill: 'bloodlang-cli', keywords: ['cli'] },
+    ],
+  }, null, 2) + '\n');
+  writeRel(dir, 'shared/guide-topics.json', JSON.stringify({
+    topics: [['language', 'Language'], ['ownership', 'Ownership']],
+  }, null, 2) + '\n');
+  writeRel(dir, 'knowledge/upstream/blood-core/docs/guide/language.md', '# Language\n\nBlood language syntax notes for ownership, effects and bytes.\n');
+  writeRel(dir, 'knowledge/upstream/blood-core/docs/guide/ownership.md', '# Ownership\n\nOwnership, borrows, views and to_owned clone semantics.\n');
+  writeRel(dir, 'knowledge/PROVENANCE.md', '# Provenance\n\nFixture provenance document.\n');
+  buildIndex({ root: dir, out: join(dir, 'knowledge', 'search-index.json') });
+  return dir;
+}
+
+function runCli(args, env = {}) {
+  return spawnSync(process.execPath, [cli, ...args], {
+    cwd: root,
+    env: { ...process.env, ...env },
+    encoding: 'utf8',
+    timeout: 60000,
+  });
+}
+
+function readJsonl(path) {
+  return readFileSync(path, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+}
+
+function allTraceText(dir) {
+  const out = [];
+  for (const sub of ['traces', 'metrics']) {
+    const subdir = join(dir, sub);
+    if (!existsSync(subdir)) continue;
+    for (const name of readdirSync(subdir)) out.push(readFileSync(join(subdir, name), 'utf8'));
+  }
+  return out.join('\n');
+}
+
+describe('observability library', () => {
+  test('resolveObservabilityDir defaults to os.tmpdir and honors override', () => {
+    assert.equal(resolveObservabilityDir({}), join(tmpdir(), 'bloodlang-observability'));
+    assert.equal(resolveObservabilityDir({ BLOODLANG_OBSERVABILITY_DIR: '' }), join(tmpdir(), 'bloodlang-observability'));
+    assert.equal(resolveObservabilityDir({ BLOODLANG_OBSERVABILITY_DIR: '   ' }), join(tmpdir(), 'bloodlang-observability'));
+    assert.equal(resolveObservabilityDir({ BLOODLANG_OBSERVABILITY_DIR: '/tmp/custom-obs-dir' }), '/tmp/custom-obs-dir');
+    assert.ok(!resolveObservabilityDir({}).startsWith(root));
+  });
+
+  test('injectable clock/id: parent/child spans, JSONL, metrics and redaction', async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-lib-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    let tick = 1000;
+    let n = 0;
+    const obs = createObservability({ dir, now: () => tick, id: () => `id-${++n}`, service: 'test-svc' });
+    const run = obs.startRun({ name: 'test.run' });
+    assert.equal(run.runId, 'id-1');
+    assert.equal(run.startTs, new Date(1000).toISOString());
+
+    tick = 1010;
+    const parent = run.startSpan('parent', { attrs: { command: 'monitor' } });
+    tick = 1020;
+    parent.end({ status: 'ok', counters: { checks: 3 } });
+
+    tick = 1025;
+    const child = run.startSpan('child', { parentId: parent.spanId, attrs: { step: 'validate' } });
+    tick = 1040;
+    const childRecord = child.end();
+    assert.equal(childRecord.parentId, parent.spanId);
+    assert.equal(childRecord.durationMs, 15);
+    assert.equal(childRecord.status, 'ok');
+
+    tick = 1045;
+    let innerParentId = null;
+    await run.withSpan('outer', { step: 'outer' }, async (outerSpan) => {
+      tick = 1050;
+      const inner = run.startSpan('inner', { attrs: { step: 'inner' } });
+      innerParentId = inner.parentId;
+      tick = 1060;
+      inner.end();
+      assert.equal(inner.record.durationMs, 10);
+    });
+    assert.equal(innerParentId, 'id-4', 'inner span should inherit ambient parent from withSpan');
+
+    tick = 1070;
+    const failing = run.startSpan('failing', {
+      attrs: { path: '/home/secret/file.txt', query: 'raw secret query', token: 'sk-1234567890abcdef' },
+    });
+    tick = 1080;
+    const failingRecord = failing.end({
+      status: 'error',
+      error: new Error('cannot read /home/secret/file.txt with Bearer abc.def and token=hunter2'),
+    });
+    assert.equal(failingRecord.status, 'error');
+    assert.ok(!JSON.stringify(failingRecord.attrs).includes('/home/secret'));
+    assert.ok(!JSON.stringify(failingRecord.attrs).includes('raw secret query'));
+    assert.ok(!String(failingRecord.error).includes('/home/secret'));
+    assert.ok(!String(failingRecord.error).includes('abc.def'));
+    assert.ok(!String(failingRecord.error).includes('hunter2'));
+
+    tick = 1090;
+    const metrics = run.end({ counters: { exitCode: 0 } });
+    assert.equal(metrics.runId, run.runId);
+    assert.equal(metrics.status, 'error');
+    assert.equal(metrics.spanCount, 5);
+    assert.equal(metrics.errorCount, 1);
+    assert.equal(metrics.durationMs, 90);
+    assert.equal(metrics.counters.exitCode, 0);
+    assert.equal(metrics.spans.parent.count, 1);
+    assert.equal(metrics.spans.parent.maxMs, 10);
+    assert.equal(metrics.spans.failing.errors, 1);
+
+    const metricsPath = join(dir, 'metrics', `${run.runId}.json`);
+    assert.ok(existsSync(metricsPath));
+    const storedMetrics = readJson(metricsPath);
+    assert.deepEqual(storedMetrics, metrics);
+
+    const tracePath = join(dir, 'traces', `${run.runId}.jsonl`);
+    const rawText = readFileSync(tracePath, 'utf8');
+    const spans = readJsonl(tracePath);
+    assert.equal(spans.length, 5);
+    for (const span of spans) {
+      assert.equal(span.schema, 1);
+      assert.equal(span.type, 'span');
+      assert.equal(span.runId, run.runId);
+      assert.equal(typeof span.spanId, 'string');
+      assert.equal(typeof span.durationMs, 'number');
+      assert.ok(['ok', 'error'].includes(span.status));
+      assert.equal(typeof span.startTs, 'string');
+      assert.equal(typeof span.endTs, 'string');
+    }
+    assert.ok(!rawText.includes('raw secret query'));
+    assert.ok(!rawText.includes('/home/secret/file.txt'));
+    assert.ok(!rawText.includes('sk-1234567890abcdef'));
+    assert.ok(!rawText.includes('abc.def'));
+    assert.ok(!rawText.includes('hunter2'));
+
+    const read = readTraceRun(run.runId, { dir });
+    assert.ok(read);
+    assert.equal(read.runId, run.runId);
+    assert.equal(read.spans.length, 5);
+    assert.equal(read.status, 'error');
+    assert.equal(read.parentRunId, null);
+    assert.equal(read.metrics.status, 'error');
+  });
+
+  test('redaction helpers remove queries, paths and secrets while keeping safe fields', () => {
+    const args = redactArgs({
+      query: 'ownership view clone',
+      task: 'make a film in bloodshot',
+      path: '/etc/passwd',
+      content: 'raw document content',
+      topic: 'ownership',
+      scope: 'guide',
+      limit: 5,
+      steps: ['monitor', 'validate'],
+      nested: { task: 'secret task text', token: 'ghp_abcdefghijklmnop' },
+      weird: 'sk-1234567890abcdef',
+      apiKey: 'plain-api-key-value',
+    });
+    assert.match(args.topic, /^\[redacted /);
+    assert.equal(args.scope, 'guide');
+    assert.equal(args.limit, 5);
+    assert.deepEqual(args.steps, ['monitor', 'validate']);
+    for (const field of ['query', 'task', 'path', 'content', 'topic', 'weird', 'apiKey']) {
+      assert.match(args[field], /^\[redacted /, field);
+    }
+    assert.match(args.nested.task, /^\[redacted /);
+    assert.match(args.nested.token, /^\[redacted /);
+    const serialized = JSON.stringify(args);
+    for (const raw of ['ownership view clone', 'make a film', '/etc/passwd', 'raw document', 'secret task text', 'ghp_abcdefghijklmnop', 'sk-1234567890abcdef', 'plain-api-key-value']) {
+      assert.ok(!serialized.includes(raw), `leaked: ${raw}`);
+    }
+
+    const cyclic = { query: 'raw query', child: null };
+    cyclic.child = cyclic;
+    const redactedCyclic = redactArgs(cyclic);
+    assert.match(redactedCyclic.query, /^\[redacted /);
+    assert.ok(JSON.stringify(redactedCyclic).length > 0);
+
+    const argv = redactArgv(['--json', '--max-age-days', 'abc', '--token=ghp_abcdefghijklmnop', 'secret value']);
+    assert.equal(argv[0], '--json');
+    assert.equal(argv[1], '--max-age-days');
+    assert.match(argv[2], /^\[redacted /);
+    assert.equal(argv[3], '--token=[redacted]');
+    assert.match(argv[4], /^\[redacted /);
+    assert.ok(!JSON.stringify(argv).includes('ghp_abcdefghijklmnop'));
+    assert.ok(!JSON.stringify(argv).includes('secret value'));
+
+    const clean = sanitizeText('error at /home/u/proj/file.md with Bearer abc.def token=xyz ../../etc/passwd sk-1234567890 ghp_abcdefghijklmnop');
+    assert.ok(!clean.includes('/home/u'));
+    assert.ok(!clean.includes('/etc/passwd'));
+    assert.ok(!clean.includes('abc.def'));
+    assert.ok(!clean.includes('token=xyz'));
+    assert.ok(!clean.includes('sk-1234567890'));
+    assert.ok(!clean.includes('ghp_abcdefghijklmnop'));
+    assert.match(clean, /<path>/);
+    assert.match(clean, /\[redacted\]/);
+
+    const attrs = sanitizeAttrs({
+      query: 'raw attr query',
+      path: '/tmp/private/file.txt',
+      note: 'failed on /home/user/secret.md with token=supersecret',
+      count: 3,
+      ok: true,
+      nested: { secret: 'hidden-value' },
+    });
+    assert.match(attrs.query, /^\[redacted /);
+    assert.match(attrs.path, /^\[redacted /);
+    assert.equal(attrs.count, 3);
+    assert.equal(attrs.ok, true);
+    assert.match(attrs.nested.secret, /^\[redacted /);
+    assert.ok(!JSON.stringify(attrs).includes('/home/user/secret.md'));
+    assert.ok(!JSON.stringify(attrs).includes('supersecret'));
+    assert.ok(!JSON.stringify(attrs).includes('raw attr query'));
+    assert.ok(!JSON.stringify(attrs).includes('hidden-value'));
+  });
+
+  test('writes are best-effort when the observability directory is unwritable', (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-bad-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const blocker = join(dir, 'not-a-directory');
+    writeFileSync(blocker, 'file', 'utf8');
+    const obs = createObservability({ dir: join(blocker, 'nested') });
+    const run = obs.startRun({ name: 'bad.dir' });
+    const span = run.startSpan('work');
+    assert.doesNotThrow(() => span.end({ status: 'ok' }));
+    assert.doesNotThrow(() => run.end());
+    assert.ok(obs.writeErrors > 0);
+    const metrics = computeRunMetrics({ runId: run.runId, status: 'ok', spans: run.spans });
+    assert.equal(metrics.spanCount, 1);
+  });
+});
+
+describe('monitor', () => {
+  test('real repo is healthy with all seven checks', () => {
+    const result = runMonitor({ root });
+    assert.equal(result.ok, true);
+    assert.equal(result.status, 'ok');
+    assert.equal(result.summary.total, 7);
+    assert.equal(result.summary.fail, 0);
+    assert.deepEqual(result.checks.map((c) => c.id), MONITOR_CHECK_IDS);
+    for (const check of result.checks) {
+      assert.equal(check.status, 'ok', `${check.id}: ${check.detail}`);
+      assert.equal(check.ok, true);
+    }
+  });
+
+  test('out-of-tree fixture is healthy and contains no absolute paths', (t) => {
+    const fixture = makeFixture(t);
+    const result = runMonitor({ root: fixture, now: () => FIXED_NOW_MS });
+    assert.equal(result.ok, true, JSON.stringify(result, null, 2));
+    assert.equal(result.status, 'ok');
+    assert.deepEqual(result.checks.map((c) => c.id), MONITOR_CHECK_IDS);
+    const serialized = JSON.stringify(result);
+    assert.ok(!serialized.includes(fixture), 'monitor output must not leak absolute fixture path');
+    assert.ok(!serialized.includes(tmpdir()), 'monitor output must not leak tmpdir');
+  });
+
+  test('each broken fixture fails the matching health check', (t) => {
+    const cases = [
+      {
+        id: 'manifest',
+        mutate: (dir) => writeFileSync(join(dir, 'knowledge', 'manifest.json'), '{ broken json', 'utf8'),
+      },
+      {
+        id: 'lock',
+        mutate: (dir) => {
+          const file = join(dir, 'shared', 'source-lock.json');
+          const lock = readJson(file);
+          lock.sources['blood-core'].treeSha = 'c'.repeat(40);
+          writeFileSync(file, JSON.stringify(lock, null, 2), 'utf8');
+        },
+      },
+      {
+        id: 'skills',
+        mutate: (dir) => writeFileSync(join(dir, 'skills', 'bloodlang-cli', 'SKILL.md'), '---\nname: wrong\ndescription: short\n---\n# x\n', 'utf8'),
+      },
+      {
+        id: 'routing',
+        mutate: (dir) => {
+          const file = join(dir, 'shared', 'routing.json');
+          const routing = readJson(file);
+          routing.rules.push({ skill: 'missing-skill', keywords: ['x'] });
+          writeFileSync(file, JSON.stringify(routing, null, 2), 'utf8');
+        },
+      },
+      {
+        id: 'guides',
+        mutate: (dir) => rmSync(join(dir, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide', 'ownership.md')),
+      },
+      {
+        id: 'index',
+        mutate: (dir) => {
+          const file = join(dir, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide', 'language.md');
+          writeFileSync(file, readFileSync(file, 'utf8') + '\n# New heading\n\nContent changed after index build.\n', 'utf8');
+        },
+      },
+    ];
+    for (const c of cases) {
+      const fixture = makeFixture(t);
+      c.mutate(fixture);
+      const result = runMonitor({ root: fixture, now: () => FIXED_NOW_MS });
+      assert.equal(result.ok, false, c.id);
+      const failed = result.checks.find((check) => check.id === c.id);
+      assert.equal(failed.status, 'fail', `${c.id} should fail: ${JSON.stringify(result.checks)}`);
+      assert.equal(failed.ok, false);
+      assert.ok(result.summary.fail >= 1);
+      assert.ok(!JSON.stringify(result).includes(fixture));
+    }
+  });
+
+  test('freshness warns by default and fails with failOnStale', (t) => {
+    const fixture = makeFixture(t);
+    const later = FIXED_NOW_MS + 40 * 24 * 60 * 60 * 1000;
+    const warned = runMonitor({ root: fixture, now: () => later, maxAgeDays: 30 });
+    assert.equal(warned.ok, true);
+    assert.equal(warned.status, 'warn');
+    const freshness = warned.checks.find((c) => c.id === 'freshness');
+    assert.equal(freshness.status, 'warn');
+    assert.equal(freshness.ok, false);
+    const failed = runMonitor({ root: fixture, now: () => later, maxAgeDays: 30, failOnStale: true });
+    assert.equal(failed.ok, false);
+    assert.equal(failed.status, 'warn');
+  });
+
+  test('CLI monitor --json works for healthy, broken and invalid invocations', (t) => {
+    const obsDir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-mon-'));
+    t.after(() => rmSync(obsDir, { recursive: true, force: true }));
+    const env = { BLOODLANG_OBSERVABILITY_DIR: obsDir };
+
+    const fixture = makeFixture(t);
+    const healthy = runCli(['monitor', '--json', '--root', fixture], env);
+    assert.equal(healthy.status, 0, healthy.stderr);
+    const parsed = JSON.parse(healthy.stdout);
+    assert.equal(parsed.ok, true);
+    assert.deepEqual(parsed.checks.map((c) => c.id), MONITOR_CHECK_IDS);
+
+    const broken = makeFixture(t);
+    writeFileSync(join(broken, 'knowledge', 'manifest.json'), 'not json', 'utf8');
+    const failed = runCli(['monitor', '--json', '--root', broken], env);
+    assert.equal(failed.status, 1);
+    const parsedBroken = JSON.parse(failed.stdout);
+    assert.equal(parsedBroken.ok, false);
+    assert.equal(parsedBroken.checks.find((c) => c.id === 'manifest').status, 'fail');
+
+    const real = runCli(['monitor', '--json'], env);
+    assert.equal(real.status, 0, real.stderr);
+    assert.equal(JSON.parse(real.stdout).ok, true);
+
+    const staleOld = makeFixture(t, { generatedAt: '2025-01-01T00:00:00.000Z' });
+    const staleFail = runCli(['monitor', '--json', '--fail-on-stale', '--max-age-days', '30', '--root', staleOld], env);
+    assert.equal(staleFail.status, 1);
+    const staleParsed = JSON.parse(staleFail.stdout);
+    assert.equal(staleParsed.status, 'warn');
+    assert.equal(staleParsed.ok, false);
+    const staleWarn = runCli(['monitor', '--json', '--max-age-days', '30', '--root', staleOld], env);
+    assert.equal(staleWarn.status, 0);
+    assert.equal(JSON.parse(staleWarn.stdout).status, 'warn');
+
+    const badAge = runCli(['monitor', '--json', '--max-age-days', 'abc'], env);
+    assert.equal(badAge.status, 2);
+    assert.match(badAge.stderr, /max-age-days/);
+    const badFlag = runCli(['monitor', '--nope'], env);
+    assert.equal(badFlag.status, 2);
+    const missingRoot = runCli(['monitor', '--json', '--root', join(tmpdir(), 'does-not-exist-xyz-123')], env);
+    assert.equal(missingRoot.status, 2);
+  });
+});
+
+describe('bench', () => {
+  test('percentile and summarizeSamples are deterministic', () => {
+    assert.equal(percentile([10, 2, 8, 4, 6], 50), 6);
+    assert.equal(percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 50), 5);
+    assert.equal(percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 95), 10);
+    assert.equal(percentile([], 95), 0);
+    const summary = summarizeSamples([10, 1, 5, 2, 9]);
+    assert.equal(summary.samples, 5);
+    assert.equal(summary.p50Ms, 5);
+    assert.equal(summary.p95Ms, 10);
+    assert.equal(summary.minMs, 1);
+    assert.equal(summary.maxMs, 10);
+    assert.equal(summary.meanMs, 5.4);
+    assert.deepEqual(summarizeSamples([]), { samples: 0, p50Ms: 0, p95Ms: 0, minMs: 0, maxMs: 0, meanMs: 0 });
+  });
+
+  test('bench returns p50/p95 shape for all benchmarks', async () => {
+    const result = await runBench({ root, runs: 3, warmup: 1 });
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.workload, { runs: 3, warmup: 1 });
+    assert.deepEqual(Object.keys(result.benchmarks), BENCH_NAMES);
+    for (const name of BENCH_NAMES) {
+      const b = result.benchmarks[name];
+      assert.equal(b.samples, 3);
+      for (const key of ['p50Ms', 'p95Ms', 'minMs', 'maxMs', 'meanMs']) {
+        assert.equal(typeof b[key], 'number', `${name}.${key}`);
+        assert.ok(Number.isFinite(b[key]) && b[key] >= 0, `${name}.${key}`);
+      }
+      assert.ok(b.p50Ms <= b.p95Ms);
+    }
+  });
+
+  test('committed baseline exists, has no volatile fields, and --check passes', async () => {
+    const baselinePath = join(root, BENCH_BASELINE_REL);
+    assert.ok(existsSync(baselinePath));
+    const raw = readFileSync(baselinePath, 'utf8');
+    assert.ok(!/\d{4}-\d{2}-\d{2}T/.test(raw), 'baseline must not contain timestamps');
+    assert.ok(!raw.includes(hostname()), 'baseline must not contain hostname');
+    const baseline = JSON.parse(raw);
+    assert.equal(baseline.schema, 1);
+    assert.deepEqual(Object.keys(baseline.benchmarks), BENCH_NAMES);
+    for (const name of BENCH_NAMES) {
+      assert.ok(baseline.benchmarks[name].budgetP50Ms > 0);
+      assert.ok(baseline.benchmarks[name].budgetP95Ms > 0);
+    }
+    const result = await runBench({ root, runs: 3, warmup: 1, check: true });
+    assert.equal(result.ok, true, JSON.stringify(result.baseline));
+    assert.equal(result.baseline.ok, true);
+    assert.equal(result.baseline.file, BENCH_BASELINE_REL);
+    assert.deepEqual(Object.keys(result.baseline.checked), BENCH_NAMES);
+    assert.equal(result.baseline.failures.length, 0);
+  });
+
+  test('--check fails against a tampered/missing baseline and CLI exits 1', async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-bench-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const obsDir = join(dir, 'obs');
+    const tampered = join(dir, 'tampered-baseline.json');
+    const baseline = readJson(join(root, BENCH_BASELINE_REL));
+    for (const name of BENCH_NAMES) {
+      baseline.benchmarks[name].budgetP50Ms = 0;
+      baseline.benchmarks[name].budgetP95Ms = 0;
+    }
+    writeFileSync(tampered, JSON.stringify(baseline, null, 2), 'utf8');
+    const env = { BLOODLANG_OBSERVABILITY_DIR: obsDir };
+
+    const tamperedResult = await runBench({ root, runs: 2, warmup: 0, check: true, baselinePath: tampered });
+    assert.equal(tamperedResult.ok, false);
+    assert.equal(tamperedResult.baseline.ok, false);
+    assert.ok(tamperedResult.baseline.failures.length > 0);
+    const cliTampered = runCli(['bench', '--check', '--json', '--runs', '2', '--warmup', '0', '--baseline', tampered], env);
+    assert.equal(cliTampered.status, 1);
+    const parsedTampered = JSON.parse(cliTampered.stdout);
+    assert.equal(parsedTampered.ok, false);
+    assert.equal(parsedTampered.baseline.ok, false);
+
+    const missingPath = join(dir, 'missing-baseline.json');
+    const cliMissing = runCli(['bench', '--check', '--json', '--runs', '1', '--warmup', '0', '--baseline', missingPath], env);
+    assert.equal(cliMissing.status, 1);
+    const parsedMissing = JSON.parse(cliMissing.stdout);
+    assert.equal(parsedMissing.ok, false);
+    assert.match(parsedMissing.baseline.error, /baseline missing/);
+
+    for (const args of [
+      ['bench', '--runs', 'abc'],
+      ['bench', '--runs', '0'],
+      ['bench', '--warmup', '-1'],
+      ['bench', '--bogus'],
+      ['bench', '--runs'],
+    ]) {
+      const res = runCli(args, env);
+      assert.equal(res.status, 2, `${args.join(' ')} should exit 2`);
+    }
+  });
+
+  test('--write-baseline writes a reproducible baseline without timestamps', async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-bench-write-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const out = join(dir, 'baseline.json');
+    const result = await runBench({ root, runs: 2, warmup: 0, baselinePath: out, writeBaseline: true });
+    assert.equal(result.ok, true);
+    assert.equal(result.written.file, basename(out));
+    assert.ok(existsSync(out));
+    const raw = readFileSync(out, 'utf8');
+    assert.ok(!/\d{4}-\d{2}-\d{2}T/.test(raw));
+    const parsed = JSON.parse(raw);
+    assert.equal(parsed.schema, 1);
+    assert.deepEqual(Object.keys(parsed.benchmarks), BENCH_NAMES);
+    for (const name of BENCH_NAMES) {
+      assert.ok(parsed.benchmarks[name].budgetP50Ms >= parsed.benchmarks[name].referenceP50Ms);
+      assert.ok(parsed.benchmarks[name].budgetP95Ms >= parsed.benchmarks[name].referenceP95Ms);
+    }
+    const checked = await runBench({ root, runs: 2, warmup: 0, baselinePath: out, check: true });
+    assert.equal(checked.ok, true, JSON.stringify(checked.baseline));
+  });
+});
+
+describe('trace CLI', () => {
+  test('lists, reads, follows --last and handles missing/invalid runs', (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-trace-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const env = { BLOODLANG_OBSERVABILITY_DIR: dir };
+
+    const emptyDir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-trace-empty-'));
+    t.after(() => rmSync(emptyDir, { recursive: true, force: true }));
+    const emptyEnv = { BLOODLANG_OBSERVABILITY_DIR: emptyDir };
+    const emptyList = runCli(['trace', '--list', '--json'], emptyEnv);
+    assert.equal(emptyList.status, 0, emptyList.stderr);
+    assert.deepEqual(JSON.parse(emptyList.stdout), []);
+    const emptyDir2 = mkdtempSync(join(tmpdir(), 'bloodlang-obs-trace-empty2-'));
+    t.after(() => rmSync(emptyDir2, { recursive: true, force: true }));
+    const noLast = runCli(['trace', '--last', '--json'], { BLOODLANG_OBSERVABILITY_DIR: emptyDir2 });
+    assert.equal(noLast.status, 1);
+    assert.match(noLast.stderr, /no traces/);
+
+    const status = runCli(['status'], env);
+    assert.equal(status.status, 0, status.stderr);
+    const route = runCli(['route', 'make a film in bloodshot'], env);
+    assert.equal(route.status, 0, route.stderr);
+
+    const last = runCli(['trace', '--last', '--json'], env);
+    assert.equal(last.status, 0, last.stderr);
+    const lastRun = JSON.parse(last.stdout);
+    assert.equal(lastRun.name, 'cli.route');
+    assert.equal(lastRun.status, 'ok');
+    assert.ok(lastRun.spans.some((s) => s.name === 'command.start'));
+    assert.ok(lastRun.spans.some((s) => s.name === 'command.end'));
+    const endSpan = lastRun.spans.find((s) => s.name === 'command.end');
+    assert.equal(typeof endSpan.durationMs, 'number');
+    assert.equal(endSpan.counters.exitCode, 0);
+    const startSpan = lastRun.spans.find((s) => s.name === 'command.start');
+    assert.ok(Array.isArray(startSpan.attrs.args));
+    assert.ok(startSpan.attrs.args.every((a) => typeof a === 'string'));
+
+    const list = runCli(['trace', '--list', '--json'], env);
+    assert.equal(list.status, 0, list.stderr);
+    const runs = JSON.parse(list.stdout);
+    assert.ok(runs.length >= 2);
+    assert.ok(runs.some((r) => r.name === 'cli.route'));
+    assert.ok(runs.some((r) => r.name === 'cli.status'));
+    for (const run of runs) {
+      assert.equal(typeof run.runId, 'string');
+      assert.ok(run.spanCount >= 2);
+      assert.ok(['ok', 'error'].includes(run.status));
+    }
+
+    const routeRun = runs.find((r) => r.name === 'cli.route');
+    const explicit = runCli(['trace', routeRun.runId, '--json'], env);
+    assert.equal(explicit.status, 0, explicit.stderr);
+    const trace = JSON.parse(explicit.stdout);
+    assert.equal(trace.runId, routeRun.runId);
+    assert.equal(trace.name, 'cli.route');
+    assert.equal(trace.spans.length, 2);
+
+    const missing = runCli(['trace', 'no-such-run-id', '--json'], env);
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /trace not found/);
+    const invalid = runCli(['trace', '../escape', '--json'], env);
+    assert.equal(invalid.status, 2);
+    const conflict = runCli(['trace', '--list', '--last'], env);
+    assert.equal(conflict.status, 2);
+  });
+
+  test('CLI traces command.start/end, redacts args, and records failures', (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-cli-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const env = { BLOODLANG_OBSERVABILITY_DIR: dir };
+
+    const route = runCli(['route', 'confidential task about bloodshot'], env);
+    assert.equal(route.status, 0, route.stderr);
+    assert.equal(JSON.parse(route.stdout).skill, 'bloodlang-ecosystem');
+
+    const fail = runCli(['read', 'no-such-file.md'], env);
+    assert.equal(fail.status, 2);
+
+    const traceDir = join(dir, 'traces');
+    const files = readdirSync(traceDir).filter((f) => f.endsWith('.jsonl'));
+    assert.ok(files.length >= 2);
+    const spans = files.flatMap((f) => readJsonl(join(traceDir, f)));
+    const starts = spans.filter((s) => s.name === 'command.start');
+    const ends = spans.filter((s) => s.name === 'command.end');
+    assert.ok(starts.length >= 2);
+    assert.ok(ends.length >= 2);
+    for (const span of [...starts, ...ends]) {
+      assert.equal(span.service, 'bloodlang-cli');
+      assert.equal(typeof span.durationMs, 'number');
+      assert.ok(['ok', 'error'].includes(span.status));
+    }
+    const failedEnd = ends.find((s) => s.counters.exitCode === 2);
+    assert.ok(failedEnd);
+    assert.equal(failedEnd.status, 'error');
+    const routeStart = starts.find((s) => s.attrs.command === 'route');
+    assert.ok(routeStart);
+    assert.ok(Array.isArray(routeStart.attrs.args));
+    const rawTrace = allTraceText(dir);
+    assert.ok(!rawTrace.includes('confidential task about bloodshot'));
+    assert.ok(!rawTrace.includes(root), 'trace must not contain the absolute package path');
+  });
+});
+
+describe('report', () => {
+  test('report is deterministic byte-for-byte and aggregates all pillars', (t) => {
+    const dirA = mkdtempSync(join(tmpdir(), 'bloodlang-report-a-'));
+    const dirB = mkdtempSync(join(tmpdir(), 'bloodlang-report-b-'));
+    t.after(() => rmSync(dirA, { recursive: true, force: true }));
+    t.after(() => rmSync(dirB, { recursive: true, force: true }));
+    const manifest = readJson(P.manifest);
+    const fixedNow = () => Date.parse(manifest.generatedAt) + 1000;
+
+    const reportA = runReport({ root, outDir: dirA, now: fixedNow });
+    const reportB = runReport({ root, outDir: dirB, now: fixedNow });
+    assert.deepEqual(reportA, reportB);
+    const jsonA = readFileSync(join(dirA, 'health.json'), 'utf8');
+    const jsonB = readFileSync(join(dirB, 'health.json'), 'utf8');
+    const mdA = readFileSync(join(dirA, 'health.md'), 'utf8');
+    const mdB = readFileSync(join(dirB, 'health.md'), 'utf8');
+    assert.equal(jsonA, jsonB);
+    assert.equal(mdA, mdB);
+    assert.equal(jsonA, `${JSON.stringify(reportA, null, 2)}\n`);
+    assert.ok(!jsonA.includes(dirA) && !jsonA.includes(dirB));
+    assert.ok(!mdA.includes(dirA) && !mdA.includes(dirB));
+    assert.ok(!jsonA.includes(hostname()));
+    assert.ok(!mdA.includes(hostname()));
+    assert.ok(!jsonA.includes(root), 'report must not include absolute repo path');
+
+    const parsed = JSON.parse(jsonA);
+    assert.equal(parsed.schema, 1);
+    assert.equal(parsed.kind, 'bloodlang-health-report');
+    assert.ok(['ok', 'warn', 'fail'].includes(parsed.status));
+    assert.deepEqual(parsed.monitor.checks.map((c) => c.id), MONITOR_CHECK_IDS);
+    assert.equal(parsed.monitor.maxAgeDays, 30);
+    assert.equal(parsed.eval.total, 44);
+    assert.equal(parsed.eval.fail, 0);
+    assert.equal(parsed.eval.routing.total, 24);
+    assert.equal(parsed.eval.golden.total, 20);
+    assert.equal(parsed.provenance.lockedSources, 16);
+    assert.equal(parsed.provenance.manifestSources, 16);
+    assert.equal(parsed.provenance.counts.files, 491);
+    assert.equal(parsed.provenance.provenanceDocument, true);
+    assert.ok(parsed.provenance.index.sections > 2000);
+    assert.deepEqual(Object.keys(parsed.pillars), ['monitor', 'measure', 'trace', 'observe', 'test']);
+    for (const info of Object.values(parsed.pillars)) {
+      assert.equal(info.covered, true);
+      assert.equal(typeof info.command, 'string');
+      assert.equal(typeof info.evidence, 'string');
+    }
+    assert.deepEqual(parsed.coverage, { covered: 5, total: 5 });
+    assert.match(mdA, /# Blood SuperSkill Health Report/);
+    assert.match(mdA, /## Pillar coverage/);
+    assert.match(mdA, /\| monitor \| yes \|/);
+  });
+
+  test('CLI report --json writes health.json and health.md with matching stdout', (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-report-cli-'));
+    const obsDir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-report-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    t.after(() => rmSync(obsDir, { recursive: true, force: true }));
+    const res = runCli(['report', '--json', '--out', dir], { BLOODLANG_OBSERVABILITY_DIR: obsDir });
+    assert.equal(res.status, 0, res.stderr);
+    const parsed = JSON.parse(res.stdout);
+    const fileJson = readFileSync(join(dir, 'health.json'), 'utf8');
+    assert.deepEqual(JSON.parse(fileJson), parsed);
+    assert.equal(res.stdout.trim(), fileJson.trim());
+    const md = readFileSync(join(dir, 'health.md'), 'utf8');
+    assert.match(md, /# Blood SuperSkill Health Report/);
+    assert.ok(!fileJson.includes(dir));
+  });
+});
+
+describe('MCP instrumentation', () => {
+  test('stdio server stays pure JSON-RPC and traces redacted tool spans', (t) => {
+    const obsDir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-mcp-'));
+    t.after(() => rmSync(obsDir, { recursive: true, force: true }));
+    const env = { ...process.env, BLOODLANG_OBSERVABILITY_DIR: obsDir };
+    const messages = [
+      { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } },
+      { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
+      { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'bloodlang_route', arguments: { task: 'confidential task about bloodshot' } } },
+      { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'bloodlang_search', arguments: { query: 'secret query bloodshot', scope: 'ecosystem', limit: 2 } } },
+      { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'bloodlang_guide', arguments: { topic: 'ownership' } } },
+      { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'bloodlang_read', arguments: { path: 'knowledge/upstream/blood-core/docs/guide/missing-card.md' } } },
+      { jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'bloodlang_read', arguments: { path: '../../etc/passwd' } } },
+      { jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'nope', arguments: { query: 'hidden' } } },
+    ];
+    const input = messages.map((m) => JSON.stringify(m)).join('\n') + '\n';
+    const child = spawnSync(process.execPath, [join(root, 'mcp', 'server.mjs')], {
+      cwd: root,
+      env,
+      input,
+      encoding: 'utf8',
+      timeout: 60000,
+    });
+    assert.equal(child.status, 0, child.stderr);
+    assert.equal(child.stderr, '', 'MCP server must not print logs to stderr');
+    const lines = child.stdout.split('\n').filter(Boolean);
+    assert.equal(lines.length, 8, 'stdout must contain exactly one JSON-RPC response per request');
+    const responses = lines.map((line) => {
+      const parsed = JSON.parse(line);
+      assert.equal(parsed.jsonrpc, '2.0');
+      return parsed;
+    });
+    assert.deepEqual(responses.map((r) => r.id), [1, 2, 3, 4, 5, 6, 7, 8]);
+    assert.ok(responses[7].error, 'unknown tool must still be a JSON-RPC error response');
+    assert.equal(JSON.parse(responses[2].result.content[0].text).skill, 'bloodlang-ecosystem');
+
+    const traceDir = join(obsDir, 'traces');
+    assert.ok(existsSync(traceDir));
+    const files = readdirSync(traceDir).filter((f) => f.endsWith('.jsonl'));
+    assert.equal(files.length, 6, 'one run per traced tool call (including failing calls)');
+    const spans = files.flatMap((f) => readJsonl(join(traceDir, f)));
+    const byName = new Map(spans.map((s) => [s.name, s]));
+    assert.ok(byName.has('tool.bloodlang_route'));
+    assert.ok(byName.has('tool.bloodlang_search'));
+    assert.ok(byName.has('tool.bloodlang_guide'));
+    assert.ok(byName.has('tool.bloodlang_read'));
+    assert.ok(byName.has('tool.nope'));
+    const routeSpan = byName.get('tool.bloodlang_route');
+    assert.equal(routeSpan.status, 'ok');
+    assert.equal(typeof routeSpan.durationMs, 'number');
+    assert.match(routeSpan.attrs.args.task, /^\[redacted /);
+    const searchSpan = byName.get('tool.bloodlang_search');
+    assert.equal(searchSpan.status, 'ok');
+    assert.match(searchSpan.attrs.args.query, /^\[redacted /);
+    assert.equal(searchSpan.attrs.args.scope, 'ecosystem');
+    assert.equal(searchSpan.attrs.args.limit, 2);
+    const readSpans = spans.filter((s) => s.name === 'tool.bloodlang_read');
+    assert.equal(readSpans.length, 2);
+    for (const s of readSpans) {
+      assert.equal(s.status, 'error');
+      assert.equal(typeof s.error, 'string');
+      assert.match(s.attrs.args.path, /^\[redacted /);
+    }
+    const unknownSpan = byName.get('tool.nope');
+    assert.equal(unknownSpan.status, 'error');
+    assert.match(unknownSpan.attrs.args.query, /^\[redacted /);
+
+    const raw = allTraceText(obsDir);
+    for (const secret of ['confidential task about bloodshot', 'secret query bloodshot', 'missing-card.md', '../../etc/passwd', 'hidden']) {
+      assert.ok(!raw.includes(secret), `trace leaked: ${secret}`);
+    }
+    for (const file of files) {
+      const runId = file.slice(0, -'.jsonl'.length);
+      assert.ok(existsSync(join(obsDir, 'metrics', `${runId}.json`)), `missing metrics for ${runId}`);
+    }
+  });
+
+  test('handleMessage traces by default and skips tracing with trace:false', async (t) => {
+    const obsDir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-direct-'));
+    const quietDir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-quiet-'));
+    t.after(() => rmSync(obsDir, { recursive: true, force: true }));
+    t.after(() => rmSync(quietDir, { recursive: true, force: true }));
+    const previous = process.env.BLOODLANG_OBSERVABILITY_DIR;
+    try {
+      process.env.BLOODLANG_OBSERVABILITY_DIR = obsDir;
+      const res = await handleMessage({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'bloodlang_route', arguments: { task: 'secret bloodshot film task' } },
+      });
+      assert.equal(JSON.parse(res.result.content[0].text).skill, 'bloodlang-ecosystem');
+      const runs = listTraceRuns({ dir: obsDir });
+      assert.equal(runs.length, 1);
+      assert.equal(runs[0].name, 'tool.bloodlang_route');
+      const trace = readTraceRun(runs[0].runId, { dir: obsDir });
+      assert.equal(trace.spans.length, 1);
+      assert.equal(trace.spans[0].name, 'tool.bloodlang_route');
+      assert.equal(trace.spans[0].status, 'ok');
+      assert.ok(!allTraceText(obsDir).includes('secret bloodshot film task'));
+
+      process.env.BLOODLANG_OBSERVABILITY_DIR = quietDir;
+      await handleMessage({
+        jsonrpc: '2.0', id: 2, method: 'tools/call',
+        params: { name: 'bloodlang_status', arguments: {} },
+      }, { trace: false });
+      assert.equal(existsSync(join(quietDir, 'traces')), false);
+    } finally {
+      if (previous === undefined) delete process.env.BLOODLANG_OBSERVABILITY_DIR;
+      else process.env.BLOODLANG_OBSERVABILITY_DIR = previous;
+    }
+  });
+});

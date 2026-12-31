@@ -5,6 +5,7 @@ import { join, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { P, readJson } from '../tools/lib.mjs';
 import { loadIndex, search, SCOPE_NAMES } from './search.mjs';
+import { createObservability, redactArgs, sanitizeErrorWithSecrets, hasSecretPattern } from '../tools/lib/observability.mjs';
 
 const PACKAGE = readJson(join(P.root, 'package.json'));
 export const SERVER_INFO = { name: 'bloodlang', version: PACKAGE.version };
@@ -105,8 +106,33 @@ function status() {
   };
 }
 
-async function callTool(params) {
-  const { name, arguments: a = {} } = params;
+function safeToolName(name) {
+  if (typeof name !== 'string' || !/^[A-Za-z0-9_.-]{1,64}$/.test(name)) return 'unknown';
+  if (hasSecretPattern(name)) return 'unknown';
+  return name;
+}
+
+function collectStringValues(value, out = [], depth = 0, seen = new WeakSet()) {
+  if (typeof value === 'string') {
+    if (value.length >= 2) out.push(value);
+    return out;
+  }
+  if (!value || typeof value !== 'object' || depth > 5) return out;
+  if (seen.has(value)) return out;
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      for (const item of value) collectStringValues(item, out, depth + 1, seen);
+    } else {
+      for (const v of Object.values(value)) collectStringValues(v, out, depth + 1, seen);
+    }
+  } finally {
+    seen.delete(value);
+  }
+  return out;
+}
+
+async function dispatchTool(name, a) {
   switch (name) {
     case 'bloodlang_search': {
       if (typeof a.query !== 'string' || !a.query.trim()) throw new RpcError(INVALID_PARAMS, 'query must be a non-empty string');
@@ -127,7 +153,53 @@ async function callTool(params) {
   }
 }
 
-export async function handleMessage(message) {
+async function callTool(params, traceOptions = {}) {
+  const safeParams = params && typeof params === 'object' ? params : {};
+  const { name } = safeParams;
+  const a = safeParams.arguments === undefined ? {} : safeParams.arguments;
+  if (traceOptions.trace === false) return dispatchTool(name, a);
+
+  const toolName = safeToolName(name);
+  let run = null;
+  let span = null;
+  try {
+    // Resolve the observability directory per call so BLOODLANG_OBSERVABILITY_DIR is honored.
+    const obs = createObservability({ service: 'bloodlang-mcp' });
+    run = obs.startRun({
+      name: `tool.${toolName}`,
+      parentRunId: traceOptions.parentRunId ?? null,
+      parentSpanId: traceOptions.parentSpanId ?? null,
+    });
+    span = run.startSpan(`tool.${toolName}`, { attrs: { tool: toolName, args: redactArgs(a) } });
+  } catch {
+    run = null;
+    span = null;
+  }
+
+  try {
+    const result = await dispatchTool(name, a);
+    if (span) {
+      try {
+        const firstText = result?.content?.[0]?.text;
+        const resultChars = typeof firstText === 'string' ? firstText.length : 0;
+        span.end({ status: 'ok', counters: { resultChars } });
+        run.end({ status: 'ok' });
+      } catch { /* observability must never affect MCP responses */ }
+    }
+    return result;
+  } catch (e) {
+    if (span) {
+      try {
+        const safeError = sanitizeErrorWithSecrets(e, collectStringValues(a));
+        span.end({ status: 'error', error: safeError });
+        run.end({ status: 'error' });
+      } catch { /* observability must never affect MCP responses */ }
+    }
+    throw e;
+  }
+}
+
+export async function handleMessage(message, options = {}) {
   if (!message || typeof message !== 'object' || message.jsonrpc !== '2.0') {
     return { jsonrpc: '2.0', id: message?.id ?? null, error: { code: INVALID_REQUEST, message: 'invalid JSON-RPC request' } };
   }
@@ -144,7 +216,7 @@ export async function handleMessage(message) {
         return null;
       case 'ping': result = {}; break;
       case 'tools/list': result = { tools: TOOLS }; break;
-      case 'tools/call': result = await callTool(params ?? {}); break;
+      case 'tools/call': result = await callTool(params ?? {}, options); break;
       default: throw new RpcError(METHOD_NOT_FOUND, `method not found: ${method}`);
     }
     return isNotification ? null : { jsonrpc: '2.0', id, result };

@@ -3,15 +3,47 @@
 // Zero dependencies beyond Node >=20. Also launches the MCP stdio server.
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, resolve, isAbsolute } from 'node:path';
-import { P, readJson, walk, relPosix, parseFrontmatter } from './lib.mjs';
+import { P, readJson } from './lib.mjs';
 import { loadIndex, search, SCOPE_NAMES } from '../mcp/search.mjs';
 import { buildIndex } from '../mcp/build-index.mjs';
 import { runIngest } from './ingest.mjs';
 import { routeTask, serve } from '../mcp/server.mjs';
+import { createObservability, redactArgv, resolveObservabilityDir } from './lib/observability.mjs';
+import { validateBundle, checkIndex, evaluateBundle } from './observability/checks.mjs';
+import { runMonitor, MONITOR_MAX_AGE_DAYS_DEFAULT } from './observability/monitor.mjs';
+import { runBench, DEFAULT_BENCH_OPTIONS } from './observability/bench.mjs';
+import { listTraceRuns, lastTraceRun, readTraceRun, isValidRunId } from './observability/trace.mjs';
+import { runReport } from './observability/report.mjs';
+import { runPipeline, DEFAULT_PIPELINE_STEPS, listSteps } from './observability/pipeline.mjs';
 
 const args = process.argv.slice(2);
 const cmd = args[0] ?? 'help';
 const rest = args.slice(1);
+
+// Best-effort command tracing: never writes to stdout/stderr and never throws.
+const obs = createObservability({ service: 'bloodlang-cli' });
+let cliRun = null;
+let cliStartMs = 0;
+try {
+  cliRun = obs.startRun({ name: `cli.${cmd}` });
+  cliStartMs = cliRun.startMs;
+  const startSpan = cliRun.startSpan('command.start', { attrs: { command: cmd, args: redactArgv(rest) } });
+  startSpan.end({ durationMs: 0, status: 'ok' });
+} catch { cliRun = null; }
+if (cliRun) {
+  process.on('exit', (code) => {
+    try {
+      const exitCode = typeof code === 'number' ? code : (process.exitCode ?? 0);
+      const endSpan = cliRun.startSpan('command.end', { attrs: { command: cmd } });
+      endSpan.end({
+        durationMs: Math.max(0, obs.now() - cliStartMs),
+        status: exitCode === 0 ? 'ok' : 'error',
+        counters: { exitCode },
+      });
+      cliRun.end({ status: exitCode === 0 ? 'ok' : 'error', counters: { exitCode } });
+    } catch { /* never break CLI */ }
+  });
+}
 
 function flag(name, fallback) {
   const i = rest.indexOf(`--${name}`);
@@ -21,6 +53,49 @@ function flag(name, fallback) {
 }
 function positional() {
   return rest.filter((a, i) => !a.startsWith('--') && (i === 0 || !rest[i - 1]?.startsWith('--')));
+}
+
+function parseOptions({ booleans = [], values = [] } = {}) {
+  const boolSet = new Set(booleans);
+  const valSet = new Set(values);
+  const flags = {};
+  const vals = {};
+  const pos = [];
+  for (let i = 0; i < rest.length; i++) {
+    const tok = rest[i];
+    if (!tok.startsWith('--')) { pos.push(tok); continue; }
+    const eq = tok.indexOf('=');
+    const name = eq >= 0 ? tok.slice(2, eq) : tok.slice(2);
+    if (boolSet.has(name)) {
+      if (eq >= 0) return { error: `flag --${name} does not take a value` };
+      flags[name] = true;
+    } else if (valSet.has(name)) {
+      let val;
+      if (eq >= 0) val = tok.slice(eq + 1);
+      else {
+        val = rest[i + 1];
+        if (val === undefined || val.startsWith('--')) return { error: `flag --${name} requires a value` };
+        i++;
+      }
+      if (val === '') return { error: `flag --${name} requires a value` };
+      vals[name] = val;
+    } else {
+      return { error: `unknown flag: --${name}` };
+    }
+  }
+  return { flags, vals, pos };
+}
+
+function usageError(message) {
+  console.error(message);
+  process.exit(2);
+}
+
+function rootFromOptions(vals) {
+  if (!vals.root) return P.root;
+  const root = resolve(vals.root);
+  if (!existsSync(root) || !statSync(root).isDirectory()) usageError(`root not found: ${vals.root}`);
+  return root;
 }
 
 function help() {
@@ -36,10 +111,20 @@ Usage:
   bloodlang sync                           Fetch + verify upstream, rebuild index (CI)
   bloodlang validate                       Check bundle, skills, routing and index freshness
   bloodlang eval                           Run routing + golden-QA evals
+  bloodlang monitor [--json] [--fail-on-stale] [--max-age-days N]
+                                           Health checks: bundle, lock, skills, routing, guides, index, freshness
+  bloodlang bench [--json] [--runs N] [--warmup N] [--write-baseline] [--check]
+                                           Measure p50/p95 latency and check anti-regression baseline
+  bloodlang trace [runId|--last] [--list] [--json]
+                                           Inspect JSONL traces from the observability directory
+  bloodlang report [--json] [--out <dir>]  Deterministic health report (health.json + health.md)
+  bloodlang pipeline [--steps a,b,c] [--json]
+                                           Ordered fail-fast pipeline (default: monitor,validate,index-check,eval)
   bloodlang mcp                            Start MCP stdio server (JSON-RPC)
 
 Scopes: ${SCOPE_NAMES.join(', ')}
-Env: BLOODLANG_INDEX overrides the index path.`);
+Env: BLOODLANG_INDEX overrides the index path. BLOODLANG_OBSERVABILITY_DIR overrides the trace/metrics directory.
+Test option: monitor, bench, report and pipeline accept --root <dir> to inspect a fixture bundle.`);
 }
 
 function cmdStatus() {
@@ -105,12 +190,9 @@ function cmdRoute() {
 
 function cmdIndex(checkOnly) {
   if (checkOnly) {
-    const committed = loadIndex();
-    const fresh = buildIndex({ out: null });
-    const a = JSON.stringify({ s: committed.sections, t: committed.terms, tot: committed.totals });
-    const b = JSON.stringify({ s: fresh.sections, t: fresh.terms, tot: fresh.totals });
-    if (a !== b) { console.error('STALE INDEX: run `node tools/cli.mjs index` and commit knowledge/search-index.json'); process.exit(1); }
-    console.log(`index fresh: ${committed.totals.sections} sections`);
+    const result = checkIndex({ root: P.root });
+    if (!result.ok) { console.error(result.error); process.exit(1); }
+    console.log(`index fresh: ${result.sections} sections`);
     return;
   }
   const idx = buildIndex();
@@ -118,68 +200,190 @@ function cmdIndex(checkOnly) {
 }
 
 function validate() {
-  const errors = [];
-  const manifest = readJson(P.manifest);
-  const lock = readJson(P.lock);
-  // 1) every locked source snapshot exists with the recorded file count
-  for (const [id, e] of Object.entries(lock.sources ?? {})) {
-    const dir = join(P.upstream, id);
-    if (!existsSync(dir)) { errors.push(`missing snapshot dir: ${id}`); continue; }
-    const mdOrAll = walk(dir).filter((f) => !f.includes('/.git/'));
-    if (mdOrAll.length !== e.fileCount) errors.push(`${id}: lock says ${e.fileCount} files, disk has ${mdOrAll.length}`);
+  const result = validateBundle({ root: P.root });
+  console.log(`validated ${result.skillCount} skills, ${result.sourceCount} sources, ${result.fileCount} files`);
+  if (result.errors.length) {
+    console.error('\nVALIDATION FAILED:\n- ' + result.errors.join('\n- '));
+    process.exit(1);
   }
-  // 2) skills frontmatter
-  const skillDirs = walk(P.skillsDir).filter((f) => f.endsWith('SKILL.md'));
-  if (skillDirs.length < 5) errors.push(`expected >=5 SKILL.md, found ${skillDirs.length}`);
-  const names = new Set();
-  for (const f of skillDirs) {
-    const text = readFileSync(f, 'utf8');
-    const meta = parseFrontmatter(text);
-    const dirName = f.split('/').slice(-2, -1)[0];
-    if (!meta.name) { errors.push(`${relPosix(f)}: missing frontmatter name`); continue; }
-    if (meta.name !== dirName) errors.push(`${relPosix(f)}: name "${meta.name}" != dir "${dirName}"`);
-    if (!meta.description || meta.description.replace(/[>\-\s]/g, '').length < 60) errors.push(`${relPosix(f)}: description too short`);
-    names.add(meta.name);
-  }
-  // 3) routing targets exist
-  const routing = readJson(join(P.root, 'shared', 'routing.json'));
-  if (!names.has(routing.default)) errors.push(`routing default skill missing: ${routing.default}`);
-  for (const r of routing.rules) if (!names.has(r.skill)) errors.push(`route target missing: ${r.skill}`);
-  // 4) guide files exist
-  for (const [id] of readJson(join(P.root, 'shared', 'guide-topics.json')).topics) {
-    if (!existsSync(join(P.upstream, 'blood-core', 'docs', 'guide', `${id}.md`))) errors.push(`guide card missing: ${id}`);
-  }
-  // 5) index freshness
-  try {
-    const committed = loadIndex();
-    const fresh = buildIndex({ out: null });
-    if (JSON.stringify(committed.sections) !== JSON.stringify(fresh.sections)) errors.push('search index stale (sections differ)');
-  } catch (e) { errors.push(`index error: ${e.message}`); }
-
-  console.log(`validated ${skillDirs.length} skills, ${Object.keys(lock.sources ?? {}).length} sources, ${manifest.counts.files} files`);
-  if (errors.length) { console.error('\nVALIDATION FAILED:\n- ' + errors.join('\n- ')); process.exit(1); }
   console.log('VALIDATION OK');
 }
 
 function runEval() {
-  let pass = 0, fail = 0;
-  const routingCases = readJson(join(P.root, 'evals', 'routing.json'));
-  for (const c of routingCases.cases) {
-    const got = routeTask(c.task).skill;
-    if (got === c.expect) { pass++; }
-    else { fail++; console.log(`ROUTE FAIL: "${c.task}" -> ${got}, expected ${c.expect}`); }
+  const summary = evaluateBundle({ root: P.root });
+  for (const failure of summary.failures) console.log(failure.message);
+  console.log(`eval: ${summary.pass} passed, ${summary.fail} failed`);
+  process.exit(summary.fail ? 1 : 0);
+}
+
+function cmdMonitor() {
+  const o = parseOptions({ booleans: ['json', 'fail-on-stale'], values: ['max-age-days', 'root'] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length) usageError(`unexpected argument: ${o.pos[0]}`);
+  let maxAgeDays = MONITOR_MAX_AGE_DAYS_DEFAULT;
+  if (o.vals['max-age-days'] !== undefined) {
+    const raw = o.vals['max-age-days'];
+    if (!/^\d+(?:\.\d+)?$/.test(raw)) usageError(`invalid --max-age-days: ${raw}`);
+    maxAgeDays = Number(raw);
   }
-  const golden = readJson(join(P.root, 'evals', 'golden-qa.json'));
-  const index = loadIndex();
-  for (const q of golden.questions) {
-    const hits = search(q.q, { limit: q.topK ?? 6, scope: q.scope ?? 'all', index });
-    const hay = hits.map((h) => `${h.path}\n${h.section}\n${h.snippet}`).join('\n').toLowerCase();
-    const missing = (q.mustInclude ?? []).filter((term) => !hay.includes(term.toLowerCase()));
-    if (!missing.length && hits.length) { pass++; }
-    else { fail++; console.log(`QA FAIL: "${q.q}" missing [${missing.join(', ')}] in top results`); }
+  const root = rootFromOptions(o.vals);
+  let result;
+  try {
+    result = runMonitor({ root, maxAgeDays, failOnStale: Boolean(o.flags['fail-on-stale']) });
+  } catch (e) {
+    console.error(`bloodlang: ${e.message}`);
+    process.exit(1);
   }
-  console.log(`eval: ${pass} passed, ${fail} failed`);
-  process.exit(fail ? 1 : 0);
+  if (o.flags.json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    for (const check of result.checks) console.log(`[${check.status}] ${check.id}: ${check.detail}`);
+    console.log(`monitor: ${result.summary.ok}/${result.summary.total} ok, ${result.summary.warn} warn, ${result.summary.fail} fail -> ${result.status}`);
+  }
+  process.exit(result.ok ? 0 : 1);
+}
+
+async function cmdBench() {
+  const o = parseOptions({ booleans: ['json', 'write-baseline', 'check'], values: ['runs', 'warmup', 'baseline', 'root'] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length) usageError(`unexpected argument: ${o.pos[0]}`);
+  let runs = DEFAULT_BENCH_OPTIONS.runs;
+  let warmup = DEFAULT_BENCH_OPTIONS.warmup;
+  if (o.vals.runs !== undefined) {
+    if (!/^\d+$/.test(o.vals.runs)) usageError(`invalid --runs: ${o.vals.runs}`);
+    runs = Number(o.vals.runs);
+    if (runs < 1 || runs > 10000) usageError(`invalid --runs: ${o.vals.runs}`);
+  }
+  if (o.vals.warmup !== undefined) {
+    if (!/^\d+$/.test(o.vals.warmup)) usageError(`invalid --warmup: ${o.vals.warmup}`);
+    warmup = Number(o.vals.warmup);
+    if (warmup > 10000) usageError(`invalid --warmup: ${o.vals.warmup}`);
+  }
+  const root = rootFromOptions(o.vals);
+  let result;
+  try {
+    result = await runBench({
+      root,
+      runs,
+      warmup,
+      writeBaseline: Boolean(o.flags['write-baseline']),
+      check: Boolean(o.flags.check),
+      baselinePath: o.vals.baseline ?? null,
+    });
+  } catch (e) {
+    console.error(`bloodlang: ${e.message}`);
+    process.exit(1);
+  }
+  if (o.flags.json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    for (const name of Object.keys(result.benchmarks)) {
+      const b = result.benchmarks[name];
+      console.log(`${name.padEnd(12)} p50=${b.p50Ms}ms p95=${b.p95Ms}ms min=${b.minMs}ms max=${b.maxMs}ms (n=${b.samples})`);
+    }
+    if (result.written) console.log(`baseline written: ${result.written.file}`);
+    if (result.baseline) {
+      if (result.baseline.ok) console.log(`bench check OK against ${result.baseline.file}`);
+      else {
+        if (result.baseline.error) console.error(`bench check failed (${result.baseline.file}): ${result.baseline.error}`);
+        for (const f of result.baseline.failures ?? []) console.error(`  - ${f}`);
+        if (!result.baseline.error) console.error(`bench check FAILED against ${result.baseline.file}`);
+      }
+    } else {
+      console.log('bench OK');
+    }
+  }
+  process.exit(result.ok ? 0 : 1);
+}
+
+function cmdTrace() {
+  const o = parseOptions({ booleans: ['json', 'list', 'last'], values: [] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length > 1) usageError('trace accepts at most one runId');
+  if (o.flags.list && (o.pos.length || o.flags.last)) usageError('--list cannot be combined with a runId or --last');
+  if (o.flags.last && o.pos.length) usageError('--last cannot be combined with a runId');
+  const dir = resolveObservabilityDir(process.env);
+  const exclude = cliRun ? [cliRun.runId] : [];
+  if (o.flags.list) {
+    const runs = listTraceRuns({ dir, exclude });
+    if (o.flags.json) { console.log(JSON.stringify(runs, null, 2)); return; }
+    if (!runs.length) { console.log('no traces'); return; }
+    for (const run of runs) console.log(`${run.runId}  ${run.status}  spans=${run.spanCount}  ${run.durationMs}ms  ${run.name}`);
+    return;
+  }
+  let runId = o.pos[0] ?? null;
+  if (runId && !isValidRunId(runId)) usageError(`invalid runId: ${runId}`);
+  if (!runId) {
+    const last = lastTraceRun({ dir, exclude });
+    if (!last) { console.error('no traces found'); process.exit(1); }
+    runId = last.runId;
+  }
+  const trace = readTraceRun(runId, { dir });
+  if (!trace) { console.error(`trace not found: ${runId}`); process.exit(1); }
+  if (o.flags.json) { console.log(JSON.stringify(trace, null, 2)); return; }
+  console.log(`run ${trace.runId} (${trace.name}, ${trace.service ?? 'unknown'}) status=${trace.status} spans=${trace.spanCount} duration=${trace.durationMs}ms`);
+  if (trace.parentRunId) console.log(`parentRunId: ${trace.parentRunId}`);
+  for (const span of trace.spans) {
+    const indent = span.parentId ? '  ' : '';
+    const parent = span.parentId ? ` parent=${span.parentId}` : '';
+    console.log(`${indent}- ${span.name} [${span.status}] ${span.durationMs}ms span=${span.spanId}${parent}`);
+  }
+}
+
+function cmdReport() {
+  const o = parseOptions({ booleans: ['json'], values: ['out', 'root'] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length) usageError(`unexpected argument: ${o.pos[0]}`);
+  const root = rootFromOptions(o.vals);
+  const outDir = o.vals.out ? resolve(o.vals.out) : join(root, 'reports');
+  let report;
+  try {
+    report = runReport({ root, outDir });
+  } catch (e) {
+    console.error(`bloodlang: ${e.message}`);
+    process.exit(1);
+  }
+  if (o.flags.json) {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    console.log(`report: ${report.status}`);
+    console.log(`wrote health.json + health.md -> ${outDir}`);
+  }
+}
+
+async function cmdPipeline() {
+  const o = parseOptions({ booleans: ['json'], values: ['steps', 'root'] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length) usageError(`unexpected argument: ${o.pos[0]}`);
+  let steps = DEFAULT_PIPELINE_STEPS;
+  if (o.vals.steps !== undefined) {
+    steps = o.vals.steps.split(',').map((s) => s.trim()).filter(Boolean);
+    if (!steps.length) usageError('--steps requires at least one step');
+  }
+  const available = listSteps();
+  const unknown = steps.filter((s) => !available.includes(s));
+  if (unknown.length) {
+    usageError(`unknown step${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')}; available: ${available.join(', ')}`);
+  }
+  const root = rootFromOptions(o.vals);
+  let result;
+  try {
+    result = await runPipeline({ steps, root, env: process.env });
+  } catch (e) {
+    console.error(`bloodlang: ${e.message}`);
+    process.exit(1);
+  }
+  if (o.flags.json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    for (const step of result.steps) console.log(`[${step.status}] ${step.name} (${step.durationMs}ms) run=${step.runId}`);
+    for (const name of result.skipped) console.log(`[skipped] ${name}`);
+    console.log(`pipeline: ${result.status} (${result.summary.ok}/${result.summary.total} ok, ${result.summary.skipped} skipped)`);
+    for (const step of result.steps) {
+      if (step.errors) console.error(`\n${step.name} errors:\n- ${step.errors.join('\n- ')}`);
+    }
+  }
+  process.exit(result.ok ? 0 : 1);
 }
 
 async function main() {
@@ -193,6 +397,11 @@ async function main() {
     case 'sync': await runIngest(); buildIndex(); break;
     case 'validate': validate(); break;
     case 'eval': runEval(); break;
+    case 'monitor': cmdMonitor(); break;
+    case 'bench': await cmdBench(); break;
+    case 'trace': cmdTrace(); break;
+    case 'report': cmdReport(); break;
+    case 'pipeline': await cmdPipeline(); break;
     case 'mcp': await serve(); break;
     case 'help': case '--help': case '-h': help(); break;
     default: console.error(`unknown command: ${cmd}\n`); help(); process.exit(2);

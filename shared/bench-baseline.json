@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "note": "Anti-regression budgets for `bloodlang bench --check` (5x reference with minimum slack: +30ms p50, +50ms p95). Timings are machine-dependent; no timestamps or host data.",
+  "workload": {
+    "runs": 5,
+    "warmup": 2
+  },
+  "benchmarks": {
+    "search": {
+      "referenceP50Ms": 5.028,
+      "referenceP95Ms": 11.347,
+      "budgetP50Ms": 35.1,
+      "budgetP95Ms": 61.4
+    },
+    "route": {
+      "referenceP50Ms": 0.249,
+      "referenceP95Ms": 0.528,
+      "budgetP50Ms": 30.3,
+      "budgetP95Ms": 50.6
+    },
+    "index_load": {
+      "referenceP50Ms": 88.449,
+      "referenceP95Ms": 90.082,
+      "budgetP50Ms": 442.3,
+      "budgetP95Ms": 450.5
+    },
+    "mcp_message": {
+      "referenceP50Ms": 81.626,
+      "referenceP95Ms": 84.869,
+      "budgetP50Ms": 408.2,
+      "budgetP95Ms": 424.4
+    }
+  }
+}
