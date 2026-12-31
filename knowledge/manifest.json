@@ -2,7 +2,7 @@
   "schema": 1,
   "bundle": "blood-super-skills",
   "bundleVersion": "0.1.0",
-  "generatedAt": "2026-12-31T00:52:34.362Z",
+  "generatedAt": "2026-12-31T00:58:37.213Z",
   "bloodLatest": "v0.0.28",
   "counts": {
     "sources": 16,
@@ -16,7 +16,7 @@
       "id": "blood-core",
       "repo": "anomalyco/blood",
       "branch": "dev",
-      "treeSha": "63d10239eeefdeb946ca5f4bc61f265852875d99",
+      "treeSha": "1c029a66a5171343ee208ed86b4894c8380ab881",
       "fileCount": 306,
       "bytes": 2056743,
       "community": false

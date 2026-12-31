@@ -137,7 +137,13 @@ export async function runIngest() {
   let advisories = [];
   try {
     releases = await fetchJson(`${API}/repos/anomalyco/blood/releases?per_page=30`);
-    writeFileSync(join(P.meta, 'releases.json'), JSON.stringify(releases, null, 2) + '\n');
+    // Strip volatile per-asset download counters so the meta file only changes
+    // when release metadata/notes/assets actually change (avoids noisy sync PRs).
+    const stableReleases = releases.map((r) => ({
+      ...r,
+      assets: (r.assets ?? []).map((a) => { const { download_count, ...rest } = a; return rest; }),
+    }));
+    writeFileSync(join(P.meta, 'releases.json'), JSON.stringify(stableReleases, null, 2) + '\n');
   } catch (e) { log('releases fetch failed:', e.message); }
   try {
     advisories = await fetchJson(`${API}/repos/anomalyco/blood/security-advisories?per_page=100`);

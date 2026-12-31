@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-12-31T00:52:34.362Z",
+  "generatedAt": "2026-12-31T00:58:37.213Z",
   "bloodLatest": "v0.0.28",
   "sources": {
     "blood-core": {
@@ -8,7 +8,7 @@
       "title": "Blood compiler, std, pkg, apps, docs, skill, editors, releases",
       "repo": "anomalyco/blood",
       "branch": "dev",
-      "treeSha": "63d10239eeefdeb946ca5f4bc61f265852875d99",
+      "treeSha": "1c029a66a5171343ee208ed86b4894c8380ab881",
       "fileCount": 306,
       "bytes": 2056743,
       "files": [
@@ -1543,7 +1543,7 @@
           "bytes": 7273
         }
       ],
-      "fetchedAt": "2026-12-31T00:52:28.891Z"
+      "fetchedAt": "2026-12-31T00:58:28.597Z"
     },
     "bloodshot": {
       "id": "bloodshot",
