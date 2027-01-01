@@ -981,16 +981,18 @@ describe('report', () => {
     assert.ok(!mdA.includes(hostname()));
     assert.ok(!jsonA.includes(root), 'report must not include absolute repo path');
 
+    const routingCount = readJson(join(root, 'evals/routing.json')).cases.length;
+    const goldenCount = readJson(join(root, 'evals/golden-qa.json')).questions.length;
     const parsed = JSON.parse(jsonA);
     assert.equal(parsed.schema, 1);
     assert.equal(parsed.kind, 'bloodlang-health-report');
     assert.ok(['ok', 'warn', 'fail'].includes(parsed.status));
     assert.deepEqual(parsed.monitor.checks.map((c) => c.id), MONITOR_CHECK_IDS);
     assert.equal(parsed.monitor.maxAgeDays, 30);
-    assert.equal(parsed.eval.total, 44);
+    assert.equal(parsed.eval.total, routingCount + goldenCount);
     assert.equal(parsed.eval.fail, 0);
-    assert.equal(parsed.eval.routing.total, 24);
-    assert.equal(parsed.eval.golden.total, 20);
+    assert.equal(parsed.eval.routing.total, routingCount);
+    assert.equal(parsed.eval.golden.total, goldenCount);
     assert.equal(parsed.provenance.lockedSources, 16);
     assert.equal(parsed.provenance.manifestSources, 16);
     assert.equal(parsed.provenance.counts.files, 491);

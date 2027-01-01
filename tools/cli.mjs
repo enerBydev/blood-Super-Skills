@@ -358,8 +358,12 @@ function cmdEval() {
       ...(overrideRejected ? { overrideRejected } : {}),
     };
   }
-  if (o.flags.json) console.log(JSON.stringify(out, null, 2));
-  else printEvalHuman(out, report);
+  if (o.flags.json) {
+    // Flush large eval reports before exiting: process.exit() can truncate stdout when piped.
+    process.stdout.write(JSON.stringify(out, null, 2) + '\n', () => process.exit(exitCode));
+    return;
+  }
+  printEvalHuman(out, report);
   process.exit(exitCode);
 }
 
