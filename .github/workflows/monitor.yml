@@ -1,0 +1,85 @@
+name: knowledge-monitor
+
+# Daily freshness and bundle health check. Only issues: write is granted so the
+# workflow can open or update the staleness issue; repository contents stay
+# read-only and no optional secrets are referenced.
+on:
+  schedule:
+    - cron: '0 7 * * *' # daily 07:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: knowledge-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Check freshness
+        id: freshness
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          mkdir -p reports
+          set +e
+          node tools/cli.mjs monitor --fail-on-stale --max-age-days 14 --json > reports/monitor.json
+          status=$?
+          cat reports/monitor.json
+          exit "$status"
+
+      - name: Open or update staleness issue
+        if: steps.freshness.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          DETAIL="$(node -e "const fs=require('fs'); try { const r=JSON.parse(fs.readFileSync('reports/monitor.json','utf8')); const f=(r.checks||[]).find((c)=>c.id==='freshness'); const s=r.summary||{}; process.stdout.write((f && f.detail ? f.detail : 'no freshness detail') + '; summary ok=' + (s.ok ?? '?') + ' warn=' + (s.warn ?? '?') + ' fail=' + (s.fail ?? '?')); } catch { process.stdout.write('monitor report unreadable'); }" || true)"
+          BODY="$(printf '%s\n' \
+            "The scheduled knowledge freshness monitor failed (max age: 14 days)." \
+            "" \
+            "- Workflow run: ${RUN_URL}" \
+            "- Freshness: ${DETAIL}" \
+            "" \
+            "The full JSON report is attached to the run as the monitor-report artifact." \
+            "Refresh the bundle with the blood-knowledge-sync workflow and review its PR (fetched content is untrusted data).")"
+          gh label create staleness --color FBCA04 --description "Knowledge bundle freshness monitor failure" 2>/dev/null || true
+          EXISTING="$(gh issue list --label staleness --state open --limit 1 --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+            echo "Updated existing staleness issue #${EXISTING}."
+          else
+            gh issue create --title "Knowledge bundle freshness check failing" --body "$BODY" --label staleness
+          fi
+
+      - name: Upload monitor report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: monitor-report
+          path: reports/monitor.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Fail run when stale
+        if: steps.freshness.outcome == 'failure'
+        run: |
+          echo "::error::Knowledge bundle freshness monitor failed; see the staleness issue and monitor-report artifact."
+          exit 1

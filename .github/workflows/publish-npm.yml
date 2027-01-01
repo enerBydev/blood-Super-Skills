@@ -1,0 +1,132 @@
+name: publish-npm
+
+# Manual npm publishing, dry-run by default.
+# Requirements for a real publish (dry_run=false):
+# - repository secret NPM_TOKEN with npm publish rights (not configured yet);
+# - GitHub OIDC (id-token: write) for --provenance;
+# - npm bundled with Node 24 (>= 11.5.1).
+# With dry_run=true (default) no token is read and only npm pack validation runs.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate only (default). Set false to publish to npm with NPM_TOKEN.'
+        required: true
+        type: boolean
+        default: true
+      ref:
+        description: 'Git ref to validate/publish (branch, tag or SHA); defaults to the selected ref'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-npm
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+          fetch-depth: 0
+          submodules: false
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      # docs/public is public HTTPS content and is part of package.json#files;
+      # the private internal docs repo is never initialized.
+      - name: Initialize public docs submodule
+        run: git submodule update --init docs/public
+
+      - name: Check version coherence
+        run: node scripts/check-version.mjs --json
+
+      - name: Resolve publish mode (fail closed to dry run)
+        id: mode
+        env:
+          DRY_RUN_INPUT: ${{ github.event.inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          case "${DRY_RUN_INPUT:-true}" in
+            true) echo "dry_run=true" >> "$GITHUB_OUTPUT" ;;
+            false) echo "dry_run=false" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "::error::Unexpected dry_run input: ${DRY_RUN_INPUT:-<empty>} (expected true or false)"
+              exit 1
+              ;;
+          esac
+
+      - name: Validate package with npm pack --dry-run
+        if: steps.mode.outputs.dry_run == 'true'
+        run: |
+          set -euo pipefail
+          npm pack --dry-run
+          npm pack --dry-run --json > "$RUNNER_TEMP/npm-pack-dry-run.json"
+          PACK_JSON="$RUNNER_TEMP/npm-pack-dry-run.json" node --input-type=module - <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const data = JSON.parse(readFileSync(process.env.PACK_JSON, 'utf8'));
+          const info = Array.isArray(data) ? data[0] : (data['blood-super-skills'] || Object.values(data)[0]);
+          if (!info || !Array.isArray(info.files)) {
+            console.error('npm pack --dry-run --json returned no file list');
+            process.exit(1);
+          }
+          const files = info.files.map((f) => f.path);
+          const required = [
+            'package.json', 'README.md', 'AGENTS.md', 'LICENSE', 'install.sh',
+            'docs/README.md', 'docs/public/README.md', 'tools/cli.mjs', 'mcp/server.mjs',
+            'skills/bloodlang/SKILL.md', 'knowledge/manifest.json', 'shared/source-lock.json',
+          ];
+          const missing = required.filter((p) => !files.includes(p));
+          if (missing.length) {
+            console.error('dry-run tarball missing: ' + missing.join(', '));
+            process.exit(1);
+          }
+          const forbidden = ['.github/', 'docs/internal/', 'tests/', 'evals/', 'reports/', 'node_modules/'];
+          const leaked = files.filter((p) => forbidden.some((f) => p.startsWith(f)));
+          if (leaked.length) {
+            console.error('dry-run tarball contains forbidden paths: ' + leaked.join(', '));
+            process.exit(1);
+          }
+          console.log('dry-run OK: ' + files.length + ' files for blood-super-skills@' + info.version);
+          NODE
+
+      - name: Refuse real publish without NPM_TOKEN
+        if: steps.mode.outputs.dry_run == 'false'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::NPM_TOKEN secret is not configured. Real npm publishing is disabled until the repository owner adds NPM_TOKEN; re-run with dry_run=true to validate the package."
+            exit 1
+          fi
+          echo "NPM_TOKEN is configured; continuing with publish."
+
+      - name: Publish to npm
+        if: steps.mode.outputs.dry_run == 'false'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::NPM_TOKEN secret is missing; refusing to publish."
+            exit 1
+          fi
+          NPMRC="$RUNNER_TEMP/npmrc"
+          trap 'rm -f "$NPMRC"' EXIT
+          umask 077
+          printf '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n' > "$NPMRC"
+          NPM_CONFIG_USERCONFIG="$NPMRC" npm publish --provenance --access public
