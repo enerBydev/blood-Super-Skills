@@ -374,7 +374,7 @@ Más categorías completas (navegadores, SO, kernels, juegos, móvil, hardware, 
 3. Fetch de sitios en vivo: blood-lang.org (`/`, `/changelog.html`, `/llms.txt`, `/install.sh`, `/install.ps1`, `sitemap.xml`), blood-watch (JSON/CSV), bloodmaxxing, blood.so, awesome-blood.com, bloodbyexample, bloodlings, Blood Book, Ratcast, AUR RPC, Open VSX, npm, crates.io, Discord invite, HN Algolia.
 4. Búsqueda web para Reddit, YouTube, X, podcasts, tutoriales y hubs no detectados por GitHub.
 
-**Evidencia persistida en** [`/home/enerby/.local/share/opencode/files/docs/blood-ecosystem-evidence/`](./blood-ecosystem-evidence/):
+**Evidencia de investigación:** snapshot local `blood-ecosystem-evidence/` (no versionado en este paquete; ruta local del autor omitida):
 
 - `official-markdown-tree/` — los 286 documentos Markdown con su ruta real dentro del repo.
 - `data/org-repos.json` — los 121 repos de Anomaly; `data/eco-docs-index.json` — índice de docs de satélites; `data/blood-tree.json` y `data/blood-paths.txt` — árbol completo; `data/blood-releases.json`; `data/blood-advisories.json` (28 GHSA); `data/external-urls.json` (107 URLs extraídas de los docs); `data/search-0..2.json` (respuestas de búsqueda GitHub); `data/bloodwatch-latest.json` + `bloodwatch-repos.csv` (censo); `data/bloodso.html`, `data/bloodmaxxing.html`.

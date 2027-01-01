@@ -42,7 +42,7 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `evals/holdout.json` | Reserved routing + QA holdout set separated from golden by normalized Jaccard and duplicate checks. | `node tools/cli.mjs eval --check --holdout` |
 | `evals/golden-qa.json` | Golden BM25 QA questions with scopes, required terms and top-k expectations. | `node tools/cli.mjs eval --check` |
 | `evals/routing.json` | Deterministic router evaluation cases mapping tasks to expected skills. | `node tools/cli.mjs eval --check` |
-| `install.sh` | Universal installer and uninstaller managing skill symlinks, CLI link and MCP config output. | `node --test tests/install-uninstall.test.mjs` |
+| `install.sh` | Hardened offline installer/uninstaller managing six skill symlinks per harness, CLI link and MCP output. | `node --test tests/install-uninstall.test.mjs tests/install.test.mjs` |
 | `knowledge/PROVENANCE.md` | Human-readable provenance report of ingested sources, tree SHAs, counts and live sources. | `node --test tests/repo-file-integrity.test.mjs` |
 | `knowledge/_meta/advisories.json` | Captured GitHub security advisories for anomalyco/blood used by the bundle. | `node tools/cli.mjs verify` |
 | `knowledge/_meta/releases.json` | Captured GitHub release metadata and notes including the pinned Blood v0.0.28 release. | `node tools/cli.mjs verify` |
@@ -51,8 +51,8 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `knowledge/search-index.json` | Deterministic generated BM25 section index committed for offline CLI and MCP search. | `node tools/cli.mjs index --check` |
 | `mcp/build-index.mjs` | Deterministic BM25 index builder over knowledge and skills markdown sections. | `node --test tests/determinism.test.mjs` |
 | `mcp/search.mjs` | Index loader with structural validation, tokenizer search, scopes and limits. | `node --test tests/contract-mcp.test.mjs tests/search-edge.test.mjs` |
-| `mcp/server.mjs` | Zero-dependency newline JSON-RPC stdio MCP server exposing five read-only tools. | `node --test tests/contract-mcp.test.mjs` |
-| `package.json` | Node package metadata, bin entries, scripts, engines >=20 and zero dependencies. | `node --test tests/coverage-gate.test.mjs` |
+| `mcp/server.mjs` | Zero-dependency JSON-RPC MCP server with five tools, strict validation and read allowlist jail. | `node --test tests/contract-mcp.test.mjs tests/read-allowlist.test.mjs` |
+| `package.json` | Node package metadata, bin entries, scripts, files allowlist, engines >=20 and zero dependencies. | `node --test tests/coverage-gate.test.mjs tests/package.test.mjs` |
 | `scripts/audit-docs.mjs` | Documentation federation auditor validating submodules, manifests, relative links and unfinished-marker prose. | `node --test tests/docs-audit.test.mjs` |
 | `scripts/audit-files.mjs` | Root file manifest auditor validating git coverage, upstream lock coherence, regular-file lstat, exclusions and runnable verification commands. | `node --test tests/file-manifest.test.mjs` |
 | `scripts/run-coverage.mjs` | Node built-in coverage gate runner enforcing baseline thresholds and instrumentation drift checks. | `node --test tests/coverage-gate.test.mjs` |
@@ -74,26 +74,33 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `tests/contract-mcp.test.mjs` | Contract tests for MCP JSON-RPC validation, tool schemas, read jail and limits. | `node --test tests/contract-mcp.test.mjs` |
 | `tests/coverage-gate.test.mjs` | Tests for coverage gate baseline consistency, thresholds, exclusions and fail-closed behavior. | `node --test tests/coverage-gate.test.mjs` |
 | `tests/determinism.test.mjs` | Determinism tests for index rebuild, manifest/lock coherence, evals and stable outputs. | `node --test tests/determinism.test.mjs` |
+| `tests/doctor.test.mjs` | Tests for doctor checks, HOME harness detection, deterministic JSON, failures and flags. | `node --test tests/doctor.test.mjs` |
 | `tests/docs-audit.test.mjs` | Fixture and real-repo tests for the docs federation auditor and manifest parser. | `node --test tests/docs-audit.test.mjs` |
 | `tests/eval-harness.test.mjs` | Tests for eval metrics, baseline schema validation, holdout handling and override rules. | `node --test tests/eval-harness.test.mjs` |
+| `tests/eval-pipe.test.mjs` | Regression tests proving large piped eval --json output flushes completely on all paths. | `node --test tests/eval-pipe.test.mjs` |
 | `tests/file-manifest.test.mjs` | Tests for FILE-MANIFEST coverage, ghost, missing, duplicate and unusable rows plus audit CLI. | `node --test tests/file-manifest.test.mjs` |
 | `tests/fixtures/coverage-gate/sample.test.mjs` | Tiny fixture test file used by coverage-gate tests to measure fixture source coverage. | `node --test tests/fixtures/coverage-gate/sample.test.mjs` |
 | `tests/fixtures/coverage-gate/src.mjs` | Tiny fixture module with covered and never-called functions for coverage gate tests. | `node --test tests/coverage-gate.test.mjs` |
 | `tests/governance.test.mjs` | Governance tests for required files, templates, warnings, versions, links and secrets. | `node --test tests/governance.test.mjs` |
+| `tests/install.test.mjs` | Hardening tests for install.sh help, flags, all harnesses, XDG/BIN env and preservation. | `node --test tests/install.test.mjs` |
 | `tests/install-uninstall.test.mjs` | End-to-end temp-HOME tests for install.sh install, uninstall, idempotence and preservation. | `node --test tests/install-uninstall.test.mjs` |
 | `tests/observability.test.mjs` | Tests for tracing, metrics, redaction, monitor, bench, report, trace and CLI integration. | `node --test tests/observability.test.mjs` |
+| `tests/package.test.mjs` | Real npm pack/extract smoke test for tarball completeness, exclusions and packaged CLI/MCP. | `node --test tests/package.test.mjs` |
 | `tests/pipeline.test.mjs` | Tests for fail-fast pipeline steps, registry, tracing linkage and CLI pipeline behavior. | `node --test tests/pipeline.test.mjs` |
 | `tests/provenance.test.mjs` | Tests for provenance SHA verification, tamper/missing/extra/symlink detection and coherence. | `node --test tests/provenance.test.mjs` |
+| `tests/read-allowlist.test.mjs` | MCP/CLI read allowlist, symlink jail bypasses, bounds and help/sync/mcp flag tests. | `node --test tests/read-allowlist.test.mjs` |
+| `tests/register-mcp.test.mjs` | Tests for register-mcp four harnesses, backups, dry-run, JSONC/TOML and malformed configs. | `node --test tests/register-mcp.test.mjs` |
 | `tests/repo-file-integrity.test.mjs` | Tests for LICENSE, .gitignore, workflow YAML/triggers/scripts, .gitmodules, adapters, PROVENANCE and entrypoint integrity. | `node --test tests/repo-file-integrity.test.mjs` |
 | `tests/router-edge.test.mjs` | Edge tests for deterministic keyword router boundaries and defaults. | `node --test tests/router-edge.test.mjs` |
 | `tests/scan.test.mjs` | Tests for every scan rule, SHA-pinned allowlist freshness, strict mode and scan CLI. | `node --test tests/scan.test.mjs` |
 | `tests/search-edge.test.mjs` | Edge tests for tokenizer, index validation and scoped BM25 search behavior. | `node --test tests/search-edge.test.mjs` |
 | `tests/skill.test.mjs` | Tests for bundle provenance, canonical docs, skill frontmatter, routing evals and MCP. | `node --test tests/skill.test.mjs` |
 | `tests/skills-content.test.mjs` | Tests for skill warnings/untrusted rule, guide registry, routing datasets and golden/holdout separation. | `node --test tests/skills-content.test.mjs` |
-| `tools/cli.mjs` | Zero-dependency bloodlang CLI dispatching status, search, verify, scan, eval and observability commands. | `node --test tests/contract-cli.test.mjs tests/provenance.test.mjs tests/scan.test.mjs` |
+| `tests/smoke-mcp.test.mjs` | Tests for smoke stdout purity parser, full handshake, stray stdout/stderr and timeout failures. | `node --test tests/smoke-mcp.test.mjs` |
+| `tools/cli.mjs` | Zero-dependency CLI dispatching status, search, allowlisted read, doctor, verify, scan, eval and observability. | `node --test tests/contract-cli.test.mjs tests/doctor.test.mjs tests/read-allowlist.test.mjs` |
 | `tools/evals.mjs` | Deterministic eval harness computing routing/golden metrics and validating baselines. | `node --test tests/eval-harness.test.mjs` |
 | `tools/ingest.mjs` | Upstream sync that downloads sources, verifies blob SHAs and regenerates lock, manifest and provenance. | `node --test tests/repo-file-integrity.test.mjs` |
-| `tools/lib.mjs` | Shared zero-dependency utilities for paths, frontmatter, tokenization, git blob SHA and fetching. | `node --test tests/search-edge.test.mjs tests/contract-cli.test.mjs` |
+| `tools/lib.mjs` | Shared utilities for paths, read allowlist realpath jail, frontmatter, tokenization, git blob SHA and fetching. | `node --test tests/search-edge.test.mjs tests/read-allowlist.test.mjs` |
 | `tools/lib/observability.mjs` | Observability core for runs, spans, JSONL traces, metrics, redaction and sanitization. | `node --test tests/observability.test.mjs` |
 | `tools/observability/bench.mjs` | Latency benchmark harness with p50/p95 metrics and anti-regression baseline checks. | `node --test tests/observability.test.mjs` |
 | `tools/observability/checks.mjs` | Shared bundle validation, provenance integration, index freshness and eval bundle checks. | `node --test tests/determinism.test.mjs tests/provenance.test.mjs` |
@@ -102,6 +109,6 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `tools/observability/report.mjs` | Deterministic health report writer producing health.json and health.md under a report directory. | `node --test tests/observability.test.mjs` |
 | `tools/observability/trace.mjs` | Trace reader listing runs and validating JSONL span records and malformed lines. | `node --test tests/observability.test.mjs` |
 | `tools/provenance.mjs` | Full provenance verifier for per-file git blob SHA-1, top-level upstream entries, safe source ids, metadata arrays and lock/source/manifest coherence. | `node --test tests/provenance.test.mjs` |
-| `tools/register-mcp.mjs` | Standalone idempotent MCP registration helper for OpenCode, Codex and Claude local configs. | `node --check tools/register-mcp.mjs` |
+| `tools/register-mcp.mjs` | Idempotent MCP registration helper for OpenCode, Codex, Claude and Cursor with backups and dry-run. | `node --test tests/register-mcp.test.mjs` |
 | `tools/scan.mjs` | Untrusted-content scanner with normalized injection/homoglyph matching, global secret redaction, remote-exec/continuation rules, fail-closed roots and SHA allowlist. | `node --test tests/scan.test.mjs` |
-| `tools/smoke-mcp.mjs` | Real stdio smoke test spawning mcp/server.mjs and completing a JSON-RPC handshake. | `node tools/smoke-mcp.mjs` |
+| `tools/smoke-mcp.mjs` | Real stdio smoke test with full handshake, strict stdout purity, empty stderr and clean close checks. | `node --test tests/smoke-mcp.test.mjs` |

@@ -92,7 +92,7 @@ describe('MCP contract: protocol basics', () => {
     assert.deepEqual(searchSchema.required, ['query']);
     assert.equal(searchSchema.properties.limit.minimum, 1);
     assert.equal(searchSchema.properties.limit.maximum, 50);
-    assert.equal(searchSchema.properties.query.maxLength, 500);
+    assert.equal(searchSchema.properties.query.maxLength, 2000);
     assert.ok(searchSchema.properties.scope.enum.includes('guide'));
     const readSchema = byName.get('bloodlang_read');
     assert.equal(readSchema.properties.maxChars.minimum, 500);
@@ -186,13 +186,13 @@ describe('MCP contract: tool validation', () => {
       const res = await toolJson('bloodlang_search', { query: 'ownership', scope, limit: 1 });
       assert.equal(res.scope, scope);
     }
-    assert.equal((await toolJson('bloodlang_search', { query: 'a'.repeat(500) })).count, 0);
+    assert.equal((await toolJson('bloodlang_search', { query: 'a'.repeat(2000) })).count, 0);
     assert.equal((await toolJson('bloodlang_search', { query: 'ownership', limit: 1 })).results.length, 1);
     assert.equal((await toolJson('bloodlang_search', { query: 'ownership', limit: 50 })).results.length, 50);
     assert.equal((await toolJson('bloodlang_search', { query: '   ownership   ', limit: 1 })).count, 1);
 
     for (const args of [
-      {}, { query: '' }, { query: '   ' }, { query: 123 }, { query: null }, { query: [] }, { query: 'a'.repeat(501) },
+      {}, { query: '' }, { query: '   ' }, { query: 123 }, { query: null }, { query: [] }, { query: 'a'.repeat(2001) },
       { query: 'ownership', scope: 'bogus' }, { query: 'ownership', scope: '' }, { query: 'ownership', scope: null }, { query: 'ownership', scope: 42 },
       { query: 'ownership', limit: 0 }, { query: 'ownership', limit: 51 }, { query: 'ownership', limit: -1 },
       { query: 'ownership', limit: 1.5 }, { query: 'ownership', limit: '3' }, { query: 'ownership', limit: null }, { query: 'ownership', limit: true },
@@ -201,7 +201,7 @@ describe('MCP contract: tool validation', () => {
     }
     await expectToolError('bloodlang_search', { query: 'ownership', scope: 'bogus' }, /invalid scope/);
     await expectToolError('bloodlang_search', { query: 'ownership', limit: 51 }, /limit must be an integer/);
-    await expectToolError('bloodlang_search', { query: 'a'.repeat(501) }, /query too long/);
+    await expectToolError('bloodlang_search', { query: 'a'.repeat(2001) }, /query too long/);
   });
 
   test('read enforces path, maxChars and jail', async (t) => {

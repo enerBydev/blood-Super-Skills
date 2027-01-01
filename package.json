@@ -38,7 +38,9 @@
     "observe:monitor": "node tools/cli.mjs monitor --json",
     "observe:bench": "node tools/cli.mjs bench --json",
     "observe:report": "node tools/cli.mjs report --json",
-    "observe:pipeline": "node tools/cli.mjs pipeline --json"
+    "observe:pipeline": "node tools/cli.mjs pipeline --json",
+    "doctor": "node tools/cli.mjs doctor",
+    "package:smoke": "node --test tests/package.test.mjs"
   },
   "files": [
     "skills",
@@ -48,7 +50,8 @@
     "tools",
     "adapters",
     "install.sh",
-    "docs",
+    "docs/README.md",
+    "docs/public",
     "README.md",
     "AGENTS.md",
     "LICENSE"

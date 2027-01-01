@@ -144,7 +144,7 @@ describe('CLI contract: search', () => {
       ['search', 'ownership', '--limit'],
       ['search', 'ownership', '--bogus'],
       ['search', 'ownership', '-x'],
-      ['search', 'a'.repeat(501)],
+      ['search', 'a'.repeat(2001)],
     ]) {
       const res = runCli(args);
       assert.equal(res.status, 2, args.join(' ') + ' -> ' + res.status + ' ' + res.stderr);
@@ -153,7 +153,7 @@ describe('CLI contract: search', () => {
     assert.match(runCli(['search', 'ownership', '-x']).stderr, /unknown flag: -x/);
     assert.match(runCli(['search', 'ownership', '--scope', 'bogus']).stderr, /bad scope: bogus/);
     assert.match(runCli(['search', 'ownership', '--limit', '0']).stderr, /invalid --limit/);
-    assert.match(runCli(['search', 'a'.repeat(501)]).stderr, /query too long/);
+    assert.match(runCli(['search', 'a'.repeat(2001)]).stderr, /query too long/);
   });
 });
 

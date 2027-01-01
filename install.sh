@@ -2,42 +2,112 @@
 # BloodLang SuperSkill universal installer.
 # Installs the Agent Skills (bloodlang*) into OpenCode / Claude Code / Codex /
 # Cursor / generic agent dirs, links the `bloodlang` CLI, and prints MCP config.
-# Safe by design: only manages symlinks/copies it created; never overwrites an
-# existing non-symlink skill directory without --force.
+# Safe by design: only manages symlinks it created; never overwrites an
+# existing non-symlink skill/binary or a foreign symlink without --force.
+# No network access is performed.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="${BASH_SOURCE[0]}"
+if command -v readlink >/dev/null 2>&1; then
+  RESOLVED="$(readlink -f "$SCRIPT_PATH" 2>/dev/null || true)"
+  if [ -n "$RESOLVED" ]; then SCRIPT_PATH="$RESOLVED"; fi
+fi
+ROOT="$(cd "$(dirname "$SCRIPT_PATH")" && pwd -P)"
 SKILLS_SRC="$ROOT/skills"
-BIN_DIR="${BLOODLANG_BIN_DIR:-$HOME/.local/bin}"
 
-HARNESS="all"; SCOPE="global"; DO_BIN=1; DO_MCP=0; DO_CHECK=0; DO_UNINSTALL=0; FORCE=0
-for arg in "$@"; do
-  case "$arg" in
-    --harness=*) HARNESS="${arg#*=}" ;;
-    --harness) shift_next=1 ;;
-    --global) SCOPE="global" ;;
-    --project) SCOPE="project" ;;
-    --bin) DO_BIN=1 ;;
-    --no-bin) DO_BIN=0 ;;
-    --mcp) DO_MCP=1 ;;
-    --check) DO_CHECK=1 ;;
-    --uninstall) DO_UNINSTALL=1 ;;
-    --force) FORCE=1 ;;
-    -h|--help)
-      sed -n '2,20p' "$0"; exit 0 ;;
-    *) if [ "${shift_next:-0}" = 1 ]; then HARNESS="$arg"; shift_next=0; fi ;;
-  esac
-done
-# support `--harness opencode` (space form)
-if [ "${1:-}" = "--harness" ] && [ -n "${2:-}" ]; then HARNESS="$2"; fi
+usage() {
+  cat <<'EOF'
+Usage: ./install.sh [options]
+
+Installs the six bloodlang* Agent Skills as symlinks for each harness, links
+the bloodlang CLI into BLOODLANG_BIN_DIR (default: $HOME/.local/bin), and
+prints MCP configuration snippets. No network access is used.
+
+Options:
+  --harness <h>       Harness list: all (default) or comma-separated
+                      opencode,claude,codex,cursor,generic
+  --global            Install into user-level harness directories (default)
+  --project           Install into ./.opencode, ./.claude, ./.codex, ./.cursor, ./.agents
+  --bin               Link the bloodlang CLI (default)
+  --no-bin            Skip linking the bloodlang CLI
+  --mcp               Register MCP via tools/register-mcp.mjs (all four harnesses);
+                      writes HOME configs, so it cannot be combined with --project
+  --check             Run bundle validation and status, then exit
+  --uninstall         Remove symlinks managed by this installer (idempotent)
+  --force             Replace existing non-symlink skill dirs/binary when installing
+  -h, --help          Show this help
+
+Environment:
+  HOME                Target home directory (required)
+  XDG_CONFIG_HOME     Overrides $HOME/.config for OpenCode (default: $HOME/.config)
+  BLOODLANG_BIN_DIR   CLI symlink directory (default: $HOME/.local/bin)
+
+Exit codes: 0 ok, 1 runtime/validation failure, 2 usage error.
+EOF
+}
 
 log() { printf '\033[1;34m[bloodlang-install]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[warn]\033[0m %s\n' "$*" >&2; }
 err() { printf '\033[1;31m[error]\033[0m %s\n' "$*" >&2; }
 
+HARNESS="all"; SCOPE="global"; DO_BIN=1; DO_MCP=0; DO_CHECK=0; DO_UNINSTALL=0; FORCE=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --harness=*) HARNESS="${1#*=}"; shift ;;
+    --harness)
+      if [ $# -lt 2 ]; then err "--harness requires a value"; exit 2; fi
+      case "$2" in
+        -*) err "--harness requires a value"; exit 2 ;;
+      esac
+      HARNESS="$2"; shift 2 ;;
+    --global) SCOPE="global"; shift ;;
+    --project) SCOPE="project"; shift ;;
+    --bin) DO_BIN=1; shift ;;
+    --no-bin) DO_BIN=0; shift ;;
+    --mcp) DO_MCP=1; shift ;;
+    --check) DO_CHECK=1; shift ;;
+    --uninstall) DO_UNINSTALL=1; shift ;;
+    --force) FORCE=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    --)
+      shift
+      if [ $# -gt 0 ]; then err "unexpected argument: $1"; exit 2; fi ;;
+    -*)
+      err "unknown flag: $1"
+      usage >&2
+      exit 2 ;;
+    *)
+      err "unexpected argument: $1"
+      usage >&2
+      exit 2 ;;
+  esac
+done
+
+if [ "$SCOPE" = "project" ] && [ "$DO_MCP" = 1 ]; then
+  err "--project cannot be combined with --mcp (MCP registration writes HOME configs)"
+  exit 2
+fi
+
+if [ -z "${HOME:-}" ]; then
+  err "HOME is not set"
+  exit 2
+fi
+BIN_DIR="${BLOODLANG_BIN_DIR:-$HOME/.local/bin}"
+XDG_CONFIG_BASE="${XDG_CONFIG_HOME:-$HOME/.config}"
+
 command -v node >/dev/null 2>&1 || { err "Node.js >=20 is required (node not found)."; exit 1; }
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
-[ "$NODE_MAJOR" -ge 20 ] || { err "Node >=20 required, found $(node --version)"; exit 1; }
+if [ "$NODE_MAJOR" -lt 20 ]; then err "Node >=20 required, found $(node --version)"; exit 1; fi
+
+if [ "$HARNESS" = "all" ]; then HARNESS="opencode,claude,codex,cursor,generic"; fi
+if [ -z "$HARNESS" ]; then err "invalid --harness: empty"; exit 2; fi
+IFS=',' read -ra HARNESSES <<< "$HARNESS"
+for h in "${HARNESSES[@]}"; do
+  case "$h" in
+    opencode|claude|codex|cursor|generic) ;;
+    *) err "invalid harness: $h (expected all or comma-separated opencode,claude,codex,cursor,generic)"; exit 2 ;;
+  esac
+done
 
 # harness -> skills target directory (Agent Skills standard layout)
 target_for() {
@@ -52,7 +122,7 @@ target_for() {
     esac
   else
     case "$h" in
-      opencode) echo "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills" ;;
+      opencode) echo "$XDG_CONFIG_BASE/opencode/skills" ;;
       claude)   echo "$HOME/.claude/skills" ;;
       codex)    echo "$HOME/.codex/skills" ;;
       cursor)   echo "$HOME/.cursor/skills" ;;
@@ -61,11 +131,8 @@ target_for() {
   fi
 }
 
-if [ "$HARNESS" = "all" ]; then HARNESS="opencode,claude,codex,cursor,generic"; fi
-IFS=',' read -ra HARNESSES <<< "$HARNESS"
-
 mapfile -t SKILL_DIRS < <(find "$SKILLS_SRC" -mindepth 1 -maxdepth 1 -type d -name 'bloodlang*' | sort)
-[ "${#SKILL_DIRS[@]}" -ge 6 ] || { err "expected 6 bloodlang* skills in $SKILLS_SRC"; exit 1; }
+if [ "${#SKILL_DIRS[@]}" -lt 6 ]; then err "expected 6 bloodlang* skills in $SKILLS_SRC"; exit 1; fi
 
 install_one() {
   local src="$1" target_dir="$2" name; name="$(basename "$src")"
@@ -74,7 +141,12 @@ install_one() {
   if [ -L "$dst" ]; then
     local cur; cur="$(readlink "$dst")"
     if [ "$cur" = "$src" ]; then log "ok $name (already linked)"; return; fi
-    rm -f "$dst"
+    if [ "$FORCE" = 1 ]; then
+      rm -f "$dst"
+    else
+      warn "skip $dst (symlink not managed by this install: $cur; use --force to replace)"
+      return
+    fi
   elif [ -e "$dst" ]; then
     if [ "$FORCE" = 1 ]; then rm -rf "$dst"; else
       warn "skip $dst (exists, not a symlink; use --force to replace)"; return; fi
@@ -99,6 +171,27 @@ uninstall_one() {
   fi
 }
 
+install_bin() {
+  mkdir -p "$BIN_DIR"
+  local dst="$BIN_DIR/bloodlang"
+  local target="$ROOT/tools/cli.mjs"
+  if [ -L "$dst" ]; then
+    local cur; cur="$(readlink "$dst")"
+    if [ "$cur" = "$target" ]; then log "ok CLI (already linked)"; return; fi
+    if [ "$FORCE" = 1 ]; then
+      rm -f "$dst"
+    else
+      warn "skip $dst (symlink not managed by this install: $cur; use --force to replace)"
+      return
+    fi
+  elif [ -e "$dst" ]; then
+    if [ "$FORCE" = 1 ]; then rm -f "$dst"; else
+      warn "skip $dst (exists, not a symlink; use --force to replace)"; return; fi
+  fi
+  ln -s "$target" "$dst"
+  log "CLI linked: $dst"
+}
+
 if [ "$DO_CHECK" = 1 ]; then
   log "Node $(node --version)"
   node "$ROOT/tools/cli.mjs" validate
@@ -120,7 +213,7 @@ if [ "$DO_UNINSTALL" = 1 ]; then
       warn "skip $BIN_DIR/bloodlang (symlink not managed by this install: $cur_bin)"
     fi
   fi
-  log "uninstall complete (MCP config entries must be removed manually if added)"
+  log "uninstall complete (MCP config entries must be removed manually if added; backups use .bak-bloodlang*)"
   exit 0
 fi
 
@@ -137,10 +230,8 @@ for h in "${HARNESSES[@]}"; do
 done
 
 if [ "$DO_BIN" = 1 ]; then
-  mkdir -p "$BIN_DIR"
-  ln -sf "$ROOT/tools/cli.mjs" "$BIN_DIR/bloodlang"
-  chmod +x "$ROOT/tools/cli.mjs" "$ROOT/mcp/server.mjs"
-  log "CLI linked: $BIN_DIR/bloodlang"
+  install_bin
+  chmod +x "$ROOT/tools/cli.mjs" "$ROOT/mcp/server.mjs" 2>/dev/null || true
   case ":$PATH:" in *":$BIN_DIR:"*) ;; *) warn "$BIN_DIR is not on PATH; add: export PATH=\"$BIN_DIR:\$PATH\"" ;; esac
 fi
 
@@ -158,18 +249,23 @@ cat <<EOF
    bloodlang status
    bloodlang search "ownership view" --scope guide
    bloodlang validate
+   bloodlang doctor --json
 
  MCP server (zero-dep Node stdio): $ROOT/mcp/server.mjs
- Add it to your agent config:
+ Register it automatically (idempotent, backups .bak-bloodlang*, --dry-run):
+   node $ROOT/tools/register-mcp.mjs opencode codex claude cursor
 
  OpenCode (opencode.json -> mcp):
 $MCP_OPCODE
 
- Claude Code (.mcp.json, or: claude mcp add bloodlang node $ROOT/mcp/server.mjs):
+ Claude Code (~/.claude.json -> mcpServers.bloodlang):
 $MCP_CLAUDE
 
  Codex (~/.codex/config.toml):
 $MCP_CODEX
+
+ Cursor (~/.cursor/mcp.json -> mcpServers.bloodlang):
+   { "mcpServers": { "bloodlang": { "command": "node", "args": ["$ROOT/mcp/server.mjs"] } } }
 
  Universal agent instructions block: $ROOT/adapters/AGENTS.md
  To update knowledge later: bloodlang sync   (or run the CI workflow)
@@ -177,6 +273,9 @@ $MCP_CODEX
 EOF
 
 if [ "$DO_MCP" = 1 ]; then
-  log "Registering MCP server (opencode + codex config; claude via CLI if present)..."
-  node "$ROOT/tools/register-mcp.mjs" opencode codex claude || warn "automatic MCP registration partially failed; use the snippets above"
+  log "Registering MCP server (opencode, codex, claude, cursor)..."
+  if ! node "$ROOT/tools/register-mcp.mjs" opencode codex claude cursor; then
+    warn "automatic MCP registration failed; skills/CLI installation remains, fix the config error above or use the snippets"
+    exit 1
+  fi
 fi

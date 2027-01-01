@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "bloodlang-quality-baseline",
-  "note": "Measured with Node built-in test coverage over the full node:test suite (tests/*.test.mjs, docs submodules initialized). Includes source under tools/**, mcp/** and scripts/**. Explicitly excluded entry scripts (declared with reasons below): tools/register-mcp.mjs, tools/smoke-mcp.mjs, scripts/run-coverage.mjs. Every other source file matching the include globs must appear in instrumented; the coverage gate fails closed on empty matches, missing/unexpected instrumented files, or count mismatches. Thresholds are rounded down from the measured baseline with an honest margin. Runtime/tests require Node >=20; coverage requires Node >=22 and CI runs Node 24. No timestamps.",
+  "note": "Measured with Node built-in test coverage over the full node:test suite (tests/*.test.mjs, docs submodules initialized). Includes source under tools/**, mcp/** and scripts/**. Explicitly excluded entry scripts (declared with reasons below): tools/register-mcp.mjs, tools/smoke-mcp.mjs, scripts/run-coverage.mjs. Every other source file matching the include globs must appear in instrumented; the coverage gate fails closed on empty matches, missing/unexpected instrumented files, or count mismatches. Thresholds are rounded down from the measured baseline with an honest margin. Runtime/tests require Node >=20; coverage requires Node >=22 and CI runs Node 24. No timestamps. Stored counts come from the final measured run; parallel runs vary slightly (observed 92.89-92.90% lines, 83.41-83.49% branches, 95.47% functions).",
   "coverage": {
     "nodeMinMajor": 22,
     "include": [
@@ -41,19 +41,19 @@
     ],
     "measured": {
       "lines": {
-        "percent": 92.61,
-        "covered": 5817,
-        "total": 6281
+        "percent": 92.9,
+        "covered": 6046,
+        "total": 6508
       },
       "branches": {
-        "percent": 83.52,
-        "covered": 2138,
-        "total": 2560
+        "percent": 83.49,
+        "covered": 2194,
+        "total": 2628
       },
       "functions": {
-        "percent": 95.27,
-        "covered": 423,
-        "total": 444
+        "percent": 95.47,
+        "covered": 443,
+        "total": 464
       }
     },
     "thresholds": {
