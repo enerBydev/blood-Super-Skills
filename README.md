@@ -110,8 +110,11 @@ node tools/cli.mjs sync && npm test && node tools/cli.mjs validate
 ## 4. Verificación y calidad
 
 ```bash
-npm test                 # node:test: bundle, frontmatter, determinismo, BM25, MCP JSON-RPC, docs audit, gobernanza
-node tools/cli.mjs eval  # 24 rutas + 20 golden-QA (44/44 en el snapshot actual)
+npm test                 # node:test: contratos CLI/MCP, búsqueda/router, determinismo, evals, cobertura, docs audit, gobernanza
+npm run test:coverage    # cobertura nativa Node (requiere Node ≥22; CI Node 24) con umbrales de shared/quality-baseline.json
+npm run eval             # 24 rutas + 20 golden-QA (44/44 en el snapshot actual)
+npm run eval:check       # compara contra evals/baseline.json y falla ante cualquier regresión
+node tools/cli.mjs eval --json --holdout  # métricas reproducibles; holdout opcional (se omite con aviso si no existe)
 node tools/cli.mjs validate
 node tools/cli.mjs index --check
 node tools/smoke-mcp.mjs # handshake MCP stdio real
@@ -119,6 +122,10 @@ npm run docs:audit       # federación docs: .gitmodules, manifiestos, enlaces y
 ```
 
 El índice es **determinista**: reconstruirlo produce secciones idénticas; el test de determinismo lo comprueba.
+
+El harness de evals (`tools/evals.mjs`) emite métricas por set (`total`, `passed`, `failed`, `passRate`, `recall@k` y `MRR` para QA), baseline versionado sin timestamps en `evals/baseline.json` (y `evals/baseline-holdout.json` cuando exista `evals/holdout.json`) y falla en `--check` ante regresiones de métricas, casos eliminados o expectativas cambiadas. `--accept --note "..."` actualiza el baseline solo si todos los casos pasan (`--holdout` añade también `evals/baseline-holdout.json`); `--override --reason "..."` documenta una excepción en `--check` sin ocultar fallos de casos. Schema QA: `mustInclude`, `expectPath`/`relevantPaths` (substring de ruta), `topK` (1..50, default 6).
+
+La cobertura se mide con `npm run test:coverage` (Node ≥22) sobre `tools/**`, `mcp/**` y `scripts/audit-docs.mjs`, sin exclusiones de código; el baseline medido y los umbrales (líneas/ramas/funciones) viven en `shared/quality-baseline.json` sin timestamps, y `tests/coverage-gate.test.mjs` comprueba que el gate falla por debajo del umbral.
 
 La documentación pública vive en el submódulo `docs/public` y la interna en el submódulo privado `docs/internal`; consulta [`docs/README.md`](docs/README.md) para inicialización, clasificación público/internal y actualización pin por commit.
 
@@ -147,13 +154,13 @@ La documentación pública vive en el submódulo `docs/public` y la interna en e
 ```
 blood-super-skill/
 ├── skills/bloodlang*/SKILL.md (+ references/, SKILL.es.md)
-├── shared/            sources.json · source-lock.json · routing.json · guide-topics.json
+├── shared/            sources.json · source-lock.json · routing.json · guide-topics.json · quality-baseline.json
 ├── knowledge/         upstream/ · community/ · _meta/ · manifest.json · PROVENANCE.md · search-index.json
 ├── mcp/               server.mjs · search.mjs · build-index.mjs
-├── tools/             cli.mjs · ingest.mjs · lib.mjs · register-mcp.mjs · smoke-mcp.mjs
-├── scripts/           audit-docs.mjs
-├── tests/             skill.test.mjs · docs-audit.test.mjs · governance.test.mjs
-├── evals/             routing.json · golden-qa.json
+├── tools/             cli.mjs · evals.mjs · ingest.mjs · lib.mjs · observability/ · register-mcp.mjs · smoke-mcp.mjs
+├── scripts/           audit-docs.mjs · run-coverage.mjs
+├── tests/             skill · contract-cli · contract-mcp · search-edge · router-edge · determinism · eval-harness · coverage-gate · observability · pipeline · docs-audit · governance · install-uninstall
+├── evals/             routing.json · golden-qa.json · baseline.json (+ holdout.json/baseline-holdout.json cuando existan)
 ├── adapters/          AGENTS.md, Cursor .mdc, snippets MCP, comando /blood-sync
 ├── .claude-plugin/    plugin + marketplace; .mcp.json
 ├── .github/           workflows/ (ci.yml · blood-sync.yml) · ISSUE_TEMPLATE/issue.md · pull_request_template.md
@@ -165,7 +172,7 @@ blood-super-skill/
 
 ## 7. Avisos de seguridad
 
-Blood es **pre-alpha**; el checker de ownership tiene huecos conocidos y la **criptografía/TLS no está auditada**. Esta skill replica esos avisos y no eleva ninguna garantía. **No se abren PRs ni issues externos en `anomalyco/blood`**. Los paquetes `knowledge/` son datos estáticos; el servidor MCP es local y de solo lectura, solo lee archivos dentro del bundle (jail con `realpath`; la allowlist estricta de lectura está planificada para `v0.2.0`) y rechaza *path traversal*.
+Blood es **pre-alpha**; el checker de ownership tiene huecos conocidos y la **criptografía/TLS no está auditada**. Esta skill replica esos avisos y no eleva ninguna garantía. **No se abren PRs ni issues externos en `anomalyco/blood`**. Los paquetes `knowledge/` son datos estáticos; el servidor MCP y `bloodlang read` son locales y de solo lectura, solo leen archivos dentro del bundle (jail léxico + `realpath` que rechaza rutas absolutas, *path traversal*, backslashes y escapes por symlink) y validan los límites de entrada; la allowlist estricta de lectura está planificada para `v0.2.0` (#8 / ISS-006).
 
 ## Licencia
 

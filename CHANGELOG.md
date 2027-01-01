@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Zero-dependency contract/edge test suites: `tests/contract-cli.test.mjs`, `tests/contract-mcp.test.mjs`, `tests/search-edge.test.mjs`, `tests/router-edge.test.mjs`, `tests/determinism.test.mjs`, `tests/eval-harness.test.mjs` and `tests/coverage-gate.test.mjs` (#6 / ISS-004).
+- Deterministic eval harness `tools/evals.mjs`: `bloodlang eval --json` with per-set pass rate and QA recall@k/MRR, versioned baselines `evals/baseline.json` (and `evals/baseline-holdout.json` when holdout exists), `--check`, `--accept --note`, `--override --reason` and optional `--holdout`; npm scripts `eval:check`, `eval:holdout`, `eval:check:holdout` (#6 / ISS-004).
+- Native coverage gate `scripts/run-coverage.mjs` (`npm run test:coverage`, Node >=22) over `tools/**`, `mcp/**` and `scripts/audit-docs.mjs` with measured baseline and thresholds in `shared/quality-baseline.json` (#6 / ISS-004).
 - Federated documentation in two git submodules: `docs/public` (HTTPS, public product docs) and `docs/internal` (SSH, private program docs), with `docs/README.md` federation guide (#3 / ISS-001).
 - Zero-dependency docs auditor `scripts/audit-docs.mjs` and fixture/real-repo tests `tests/docs-audit.test.mjs`; npm scripts `docs:audit`, `docs:audit:public`, `docs:audit:internal` (#3 / ISS-001).
 - Formal program and governance documentation: internal program, roadmap, issue catalog (all 10 issues), file plan, quality gates, risk register, operations protocol, decision log and evaluation log; public requirements, architecture, API, testing, observability (five pillars), harnesses, provenance, release and ADR-0001..ADR-0008 (#4 / ISS-002).
@@ -16,11 +19,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `README.md` and `AGENTS.md` document the eval harness (metrics, baselines, `--accept --note`, `--override --reason`, holdout, QA schema), the coverage gate (Node >=22, `shared/quality-baseline.json`) and the hardened CLI/MCP read jail and input bounds (#6 / ISS-004).
+- `evaluateBundle` now delegates to the shared eval harness while keeping report/pipeline compatible shapes (#6 / ISS-004).
 - `README.md` and `AGENTS.md` updated with governance, docs federation and current snapshot facts (491 files, 4,562,846 bytes, 480 documents, 2523 sections, 17 guide cards).
 - `CHANGELOG.md` normalized to Keep a Changelog format with an `[Unreleased]` section.
 
 ### Fixed
 
+- CLI `read` now uses a lexical + `realpath` jail (rejects absolute paths, traversal, backslashes, NUL, non-files and symlink escapes); CLI `search` accepts flags before the query and validates query length, scope and limit 1..50; CLI `route`/`guide`/`status`/`index`/`validate` reject invalid flags and extra args (#6 / ISS-004).
+- MCP server enforces strict JSON-RPC validation (`-32700`, `-32600`, `-32601`, `-32602`) and tool bounds (search query <=500 chars, scope enum, limit integer 1..50; read maxChars 500..60000 and path jail; route task <=2000 chars; guide topic slug <=64 chars) while keeping stdout protocol-only and calls serialized (#6 / ISS-004).
+- `loadIndex` rejects missing/null/non-object index structures; router normalizes internal whitespace; search limit is sanitized/clamped deterministically (#6 / ISS-004).
 - `install.sh --uninstall` no longer fails with `set -u` (unbound `target_dir`), removes managed skill symlinks by exact target regardless of clone directory name, preserves user files/foreign symlinks, removes the CLI symlink only when managed, and is idempotent; covered by new `tests/install-uninstall.test.mjs` (#4 / ISS-002, round 2).
 - Public and internal docs corrected to match real 0.1.0 behavior: no skill-level untrusted-content instructions yet (planned), index loaded on demand per call, smoke test does not assert stdout purity, `reports/`/`coverage/`/`.bloodlang/` already ignored, H1–H3 sectioning, aggregator submodule policy (`blood-Super-Skills`, branch `develop`), installer/register-mcp wording, and removed machine-specific paths from `guides/PUBLISHING.md` (#4 / ISS-002, round 2).
 - `.claude-plugin/plugin.json` and `marketplace.json` descriptions now say router + 5 domain skills (6 skills total) (#4 / ISS-002, round 2).

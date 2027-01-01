@@ -10,7 +10,9 @@ export function loadIndex(path = indexPath()) {
     if (e.code === 'ENOENT') throw new Error(`search index missing at ${path}; run: node tools/cli.mjs index`);
     throw new Error(`cannot read index ${path}: ${e.message}`);
   }
-  if (!Array.isArray(index.sections) || typeof index.terms !== 'object') throw new Error(`invalid index at ${path}`);
+  if (!index || typeof index !== 'object' || Array.isArray(index) || !Array.isArray(index.sections) || !index.terms || typeof index.terms !== 'object' || Array.isArray(index.terms)) {
+    throw new Error(`invalid index at ${path}`);
+  }
   return index;
 }
 
@@ -47,6 +49,7 @@ function snippet(content, querySet) {
 
 export function search(query, { limit = 8, scope = 'all', index } = {}) {
   if (typeof query !== 'string') throw new Error('query must be a string');
+  const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.min(50, Math.trunc(limit))) : 8;
   const source = index ?? loadIndex();
   const q = [...new Set(tokenize(query))];
   if (!q.length || !source.sections.length) return [];
@@ -73,5 +76,5 @@ export function search(query, { limit = 8, scope = 'all', index } = {}) {
     })
     .filter((r) => r.score > 0)
     .sort((x, y) => y.score - x.score || (x.path < y.path ? -1 : x.path > y.path ? 1 : 0) || x.section.localeCompare(y.section))
-    .slice(0, Math.max(1, Math.min(50, limit)));
+    .slice(0, safeLimit);
 }

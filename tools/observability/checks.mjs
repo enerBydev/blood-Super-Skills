@@ -2,9 +2,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { P, readJson, walk, relPosix, parseFrontmatter } from '../lib.mjs';
-import { loadIndex, search } from '../../mcp/search.mjs';
+import { loadIndex } from '../../mcp/search.mjs';
 import { buildIndex } from '../../mcp/build-index.mjs';
-import { routeTask } from '../../mcp/server.mjs';
+import { evaluateCases } from '../evals.mjs';
 
 export function indexPathFor(root = P.root) {
   return resolve(root) === resolve(P.root)
@@ -89,61 +89,16 @@ export function checkIndex({ root = P.root, indexPath } = {}) {
 }
 
 export function evaluateBundle({ root = P.root, index } = {}) {
-  let pass = 0;
-  let fail = 0;
-  const failures = [];
-  let rPass = 0;
-  let rFail = 0;
-  let gPass = 0;
-  let gFail = 0;
-
-  const routingCases = readJson(join(root, 'evals', 'routing.json'));
-  for (let i = 0; i < routingCases.cases.length; i++) {
-    const c = routingCases.cases[i];
-    const got = routeTask(c.task).skill;
-    if (got === c.expect) { pass++; rPass++; }
-    else {
-      fail++; rFail++;
-      failures.push({
-        suite: 'routing',
-        case: i,
-        task: c.task,
-        expected: c.expect,
-        got,
-        message: `ROUTE FAIL: "${c.task}" -> ${got}, expected ${c.expect}`,
-      });
-    }
-  }
-
-  const golden = readJson(join(root, 'evals', 'golden-qa.json'));
-  const idx = index ?? loadIndex(indexPathFor(root));
-  for (let i = 0; i < golden.questions.length; i++) {
-    const q = golden.questions[i];
-    const hits = search(q.q, { limit: q.topK ?? 6, scope: q.scope ?? 'all', index: idx });
-    const hay = hits.map((h) => `${h.path}\n${h.section}\n${h.snippet}`).join('\n').toLowerCase();
-    const missing = (q.mustInclude ?? []).filter((term) => !hay.includes(term.toLowerCase()));
-    if (!missing.length && hits.length) { pass++; gPass++; }
-    else {
-      fail++; gFail++;
-      failures.push({
-        suite: 'golden',
-        case: i,
-        q: q.q,
-        missing,
-        message: `QA FAIL: "${q.q}" missing [${missing.join(', ')}] in top results`,
-      });
-    }
-  }
-
-  const rTotal = routingCases.cases.length;
-  const gTotal = golden.questions.length;
+  const report = evaluateCases({ root, index, holdout: false });
   return {
-    ok: fail === 0,
-    pass,
-    fail,
-    total: pass + fail,
-    routing: { pass: rPass, fail: rFail, total: rTotal },
-    golden: { pass: gPass, fail: gFail, total: gTotal },
-    failures,
+    schema: report.schema,
+    ok: report.ok,
+    pass: report.passed,
+    fail: report.failed,
+    total: report.total,
+    routing: report.routing,
+    golden: report.golden,
+    metrics: report.metrics,
+    failures: report.failures,
   };
 }

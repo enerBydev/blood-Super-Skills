@@ -8,8 +8,12 @@ This repository is itself an Agent Skill pack. Follow these rules when changing 
 node tools/cli.mjs status       # bundle state
 node tools/cli.mjs validate     # skills + lock + index freshness
 node tools/cli.mjs eval         # routing + golden QA
+node tools/cli.mjs eval --json  # structured metrics (passRate, recall@k, MRR)
+npm run eval:check              # eval vs evals/baseline.json; fails on regression
+node tools/cli.mjs eval --holdout --json  # include evals/holdout.json when present; skipped with note if absent
 node tools/smoke-mcp.mjs        # real MCP stdio handshake
 npm test                        # full node:test suite (includes docs audit + governance)
+npm run test:coverage           # Node >=22 built-in coverage gate (CI runs Node 24)
 node tools/cli.mjs sync         # re-ingest upstream (network; updates knowledge/)
 node tools/cli.mjs index        # rebuild knowledge/search-index.json
 npm run docs:audit              # docs federation audit (public + internal if initialized)
@@ -25,7 +29,9 @@ git diff --check                # whitespace/conflict check
 - The BM25 index must stay deterministic: no timestamps inside indexed sections; rebuild and commit `knowledge/search-index.json` after knowledge changes (`index --check` in CI).
 - Skills are thin routing/procedure layers; upstream truth stays in `knowledge/`. Avoid copying large upstream passages into `skills/` (drift). Link to bundle paths instead.
 - Zero runtime dependencies (Node >=20 stdlib only). Dev/test uses the built-in test runner. Do not add npm dependencies of any kind.
-- Keep the MCP server stdout protocol-only; logs go to stderr. The MCP server is local and read-only.
+- Keep the MCP server stdout protocol-only; logs go to stderr. The MCP server is local and read-only. CLI/MCP validation bounds: search query <=500 chars, scope enum, limit integer 1..50; read maxChars integer 500..60000, path jail via lexical checks + realpath (rejects absolute, traversal, backslash, NUL and symlink escape); route task <=2000 chars; guide topic lowercase slug <=64 chars. The strict read allowlist belongs to the dedicated hardening issue (ISS-006).
+- Evals are deterministic and measured: `evals/routing.json` + `evals/golden-qa.json` are the golden set; optional `evals/holdout.json` is never used for tuning. Baselines (`evals/baseline.json`, `evals/baseline-holdout.json`) have no volatile timestamps and are updated only via `bloodlang eval --accept --note "..."` (refuses failing cases) or documented with `--override --reason`; `npm run eval:check` must stay green. QA expectations support `mustInclude`, `expectPath`/`relevantPaths` and `topK` (1..50, default 6).
+- Coverage thresholds live in `shared/quality-baseline.json` (measured baseline, no timestamps, no source exclusions) and are enforced by `npm run test:coverage` on Node >=22; do not lower them without an explicit decision and updated baseline/note.
 - Docs are federated as git submodules: product docs in `docs/public` (public, HTTPS) and program docs in `docs/internal` (private, SSH). See `docs/README.md` for classification, initialization and pin-by-commit updates. Docs changes are committed in the docs repository first, update that repo's `FILE-MANIFEST.md`, then pin the new commit in this repository; run `npm run docs:audit` after any docs change. Relative links must stay within the same docs repository.
 - Keep version carriers consistent: `VERSION`, `package.json#version`, `.claude-plugin/plugin.json#version`, `knowledge/manifest.json#bundleVersion`. Current version is `0.1.0`; release target `v0.2.0` must not be bumped before the release issue (ISS-010).
 - Preserve critical warnings in user-facing docs, skills and adapters: Blood is pre-alpha, crypto/TLS unaudited, ownership checker gaps, no external PRs/issues to `anomalyco/blood`.
@@ -39,7 +45,7 @@ git diff --check                # whitespace/conflict check
 - `CHANGELOG.md` follows Keep a Changelog with `[Unreleased]`; add the version section only at release.
 - Public docs must not reference internal program paths or contain secrets. Internal docs live only in `docs/internal`.
 - Do not open PRs or issues upstream against `anomalyco/blood`.
-- Planned capabilities (coverage, benchmark, trace/report/pipeline, verify, scan, root file manifest, strict read allowlist, release workflows) are documented honestly as planned; do not claim they exist before their issue lands.
+- Planned capabilities (offline verify, scan, root file manifest audit, strict read allowlist, installer/doctor hardening, release workflows, CI matrix) are documented honestly as planned; do not claim they exist before their issue lands.
 
 ## Adding a source
 
@@ -47,7 +53,7 @@ git diff --check                # whitespace/conflict check
 2. Run `node tools/cli.mjs sync`.
 3. If it is a new domain, add/adjust a skill and `shared/routing.json` + `evals/routing.json`.
 4. Add golden QA terms when the source answers a recurring question.
-5. Run `npm test && node tools/cli.mjs validate && node tools/cli.mjs eval`.
+5. Run `npm test && node tools/cli.mjs validate && npm run eval:check` (and `npm run test:coverage` on Node >=22 when source changes).
 
 ## Releasing the skill
 

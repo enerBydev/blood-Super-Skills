@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "kind": "bloodlang-quality-baseline",
+  "note": "Measured on Node 24.22.3 with Node built-in test coverage over the full node:test suite (tests/*.test.mjs, docs submodules initialized). Includes all runtime source under tools/**, mcp/** and scripts/audit-docs.mjs with no source exclusions; the coverage runner itself (scripts/run-coverage.mjs) is an entry wrapper, not runtime source. Thresholds are rounded down from the measured baseline with an honest margin. Coverage requires Node >=22; CI runs Node 24. No timestamps.",
+  "coverage": {
+    "nodeMinMajor": 22,
+    "include": [
+      "tools/**",
+      "mcp/**",
+      "scripts/audit-docs.mjs"
+    ],
+    "exclude": [],
+    "measured": {
+      "lines": {
+        "percent": 91.49,
+        "covered": 4212,
+        "total": 4604
+      },
+      "branches": {
+        "percent": 79.92,
+        "covered": 1441,
+        "total": 1803
+      },
+      "functions": {
+        "percent": 93.37,
+        "covered": 338,
+        "total": 362
+      }
+    },
+    "thresholds": {
+      "lines": 90,
+      "branches": 78,
+      "functions": 92
+    }
+  }
+}

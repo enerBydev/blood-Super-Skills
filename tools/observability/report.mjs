@@ -110,8 +110,20 @@ export function runReport({
       pass: evaluated.pass,
       fail: evaluated.fail,
       total: evaluated.total,
-      routing: evaluated.routing,
-      golden: evaluated.golden,
+      routing: {
+        pass: evaluated.routing.pass,
+        fail: evaluated.routing.fail,
+        total: evaluated.routing.total,
+        passRate: evaluated.routing.passRate,
+      },
+      golden: {
+        pass: evaluated.golden.pass,
+        fail: evaluated.golden.fail,
+        total: evaluated.golden.total,
+        passRate: evaluated.golden.passRate,
+        recallAtK: evaluated.golden.recallAtK,
+        mrr: evaluated.golden.mrr,
+      },
       failures: evaluated.failures,
     };
   } catch (e) {

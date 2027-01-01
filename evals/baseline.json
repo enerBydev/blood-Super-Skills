@@ -1,0 +1,396 @@
+{
+  "schema": 1,
+  "kind": "bloodlang-eval-baseline",
+  "set": "golden",
+  "note": "initial baseline: 24 routing + 20 golden QA, 44/44 (ISS-004)",
+  "metrics": {
+    "routing": {
+      "total": 24,
+      "passed": 24,
+      "failed": 0,
+      "passRate": 1
+    },
+    "golden": {
+      "total": 20,
+      "passed": 20,
+      "failed": 0,
+      "passRate": 1,
+      "recallAtK": 1,
+      "mrr": 0.891667
+    },
+    "overall": {
+      "total": 44,
+      "passed": 44,
+      "failed": 0,
+      "passRate": 1,
+      "recallAtK": 1,
+      "mrr": 0.891667
+    }
+  },
+  "cases": {
+    "routing": [
+      {
+        "key": "explain ownership borrows and views in Blood",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "fix a type mismatch in my .blood struct and match enum",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "how do typed effects needs fails provide work",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "write concurrent tasks with channels and race",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "add a derive json struct",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "blood new project and blood run hello",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "configure blood lsp with neovim and tree-sitter",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "install blood via homebrew or AUR",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "package.blood caps and grants for http",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "upgrade from 0.0.24 with blood rewrite migrations",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "how does the compiler store_v2 cache work",
+        "expect": "bloodlang-compiler",
+        "ok": true
+      },
+      {
+        "key": "change compiler/own ownership checker",
+        "expect": "bloodlang-compiler",
+        "ok": true
+      },
+      {
+        "key": "github actions compiler-release workflow and seed PR",
+        "expect": "bloodlang-compiler",
+        "ok": true
+      },
+      {
+        "key": "release process and ratchet diff CI",
+        "expect": "bloodlang-compiler",
+        "ok": true
+      },
+      {
+        "key": "property test shrinking seeds and replay",
+        "expect": "bloodlang-verify",
+        "ok": true
+      },
+      {
+        "key": "audit pkg/tls with wycheproof and constant time",
+        "expect": "bloodlang-verify",
+        "ok": true
+      },
+      {
+        "key": "security advisory for view use after free",
+        "expect": "bloodlang-verify",
+        "ok": true
+      },
+      {
+        "key": "write my first Bloodshot film scene",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "switchblade MCP CLI extensions",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "build a website with blood-web islands",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "publish a thorn package recipe to thorn-packages",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "build an OCI image with bpack",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "blood benchmarks vs rust",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "find community blood projects on awesome list",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      }
+    ],
+    "golden": [
+      {
+        "key": "guide|ownership view clone to_owned",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "ownership"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "guide|typed effects needs fails provide",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "effects"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "guide|concurrency tasks race channels",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "concurrency"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "guide|ffi c abi export wasm",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "ffi"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "guide|blood test property seeds shrink",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "test"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "guide|package manifest caps grants",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "package"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "guide|native ui tui terminal",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "ui"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "guide|performance profile simd budget",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "perf"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "guide|common traps diagnostics",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "traps"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "guide|upgrading rewrite toolchain",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "upgrading"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "ecosystem|bloodshot first film setup",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "bloodshot"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "ecosystem|switchblade mcp extensions docs",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "switchblade"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "ecosystem|thorn registry recipes",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "thorn"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "ecosystem|bpack dockerfile OCI",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "bpack"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "ecosystem|blood web islands ssr",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "blood-web"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "ecosystem|blood watch census repositories csv",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "blood-watch"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "compiler|TLS audit onboarding wycheproof",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "tls"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "compiler|compiler invariants canonical owner",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "invariant"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "all|homebrew formula install",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "brew"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      },
+      {
+        "key": "community|bloodlings exercises",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "bloodlings"
+          ],
+          "expectPath": null,
+          "relevantPaths": []
+        },
+        "ok": true
+      }
+    ]
+  }
+}
