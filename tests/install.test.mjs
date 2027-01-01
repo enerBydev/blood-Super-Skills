@@ -197,6 +197,85 @@ describe('install.sh hardening (temp HOME)', () => {
     });
   });
 
+  test('--project --mcp is rejected with exit 2 and creates nothing', { skip: skipNoBash }, (t) => {
+    withTempHome(({ env }) => {
+      const project = mkdtempSync(join(tmpdir(), 'bloodlang-install-proj-mcp-'));
+      t.after(() => rmSync(project, { recursive: true, force: true }));
+      const res = runInstall(env, ['--project', '--mcp'], project);
+      assert.equal(res.status, 2, res.stdout + res.stderr);
+      assert.match(res.stderr, /--project cannot be combined with --mcp/);
+      assert.equal(existsSync(join(project, '.cursor')), false);
+      assert.equal(existsSync(join(project, '.opencode')), false);
+      assert.equal(existsSync(join(env.HOME, '.config', 'opencode', 'opencode.json')), false);
+      assert.equal(existsSync(env.BLOODLANG_BIN_DIR), false);
+    });
+  });
+
+  test('--mcp propagates register-mcp failure (exit 1) while skills remain installed', { skip: skipNoBash }, () => {
+    withTempHome(({ home, env }) => {
+      const badConfig = join(home, '.config', 'opencode', 'opencode.json');
+      mkdirSync(join(home, '.config', 'opencode'), { recursive: true });
+      writeFileSync(badConfig, '{ not valid json', 'utf8');
+      const res = runInstall(env, ['--harness', 'opencode', '--no-bin', '--mcp']);
+      assert.equal(res.status, 1, res.stdout + res.stderr);
+      assert.match(res.stderr, /automatic MCP registration failed/);
+      assert.match(res.stderr, /opencode: invalid JSON/);
+      assertSkillLinks(join(home, '.config', 'opencode', 'skills'));
+      assert.equal(readFileSync(badConfig, 'utf8'), '{ not valid json');
+      assert.equal(existsSync(`${badConfig}.bak-bloodlang`), false);
+    });
+  });
+
+  test('preserves foreign skill/binary symlinks without --force and replaces them with --force', { skip: skipNoBash }, () => {
+    withTempHome(({ home, bin, env }) => {
+      const skillsDir = join(home, '.config', 'opencode', 'skills');
+      mkdirSync(skillsDir, { recursive: true });
+      const foreignSkill = join(home, 'foreign-skill');
+      writeFileSync(foreignSkill, 'foreign skill\n');
+      symlinkSync(foreignSkill, join(skillsDir, 'bloodlang'));
+      mkdirSync(bin, { recursive: true });
+      const foreignCli = join(home, 'foreign-cli');
+      writeFileSync(foreignCli, 'foreign cli\n');
+      symlinkSync(foreignCli, join(bin, 'bloodlang'));
+
+      const kept = runInstall(env, ['--harness', 'opencode']);
+      assert.equal(kept.status, 0, kept.stderr || kept.stdout);
+      assert.equal(readlinkSync(join(skillsDir, 'bloodlang')), foreignSkill);
+      assert.equal(readlinkSync(join(bin, 'bloodlang')), foreignCli);
+      assert.match(kept.stderr, /symlink not managed by this install/);
+      for (const name of SKILLS.slice(1)) {
+        assert.equal(readlinkSync(join(skillsDir, name)), resolve(P.root, 'skills', name));
+      }
+
+      const forced = runInstall(env, ['--harness', 'opencode', '--force']);
+      assert.equal(forced.status, 0, forced.stderr || forced.stdout);
+      assert.equal(readlinkSync(join(skillsDir, 'bloodlang')), resolve(P.root, 'skills', 'bloodlang'));
+      assert.equal(readlinkSync(join(bin, 'bloodlang')), resolve(P.root, 'tools', 'cli.mjs'));
+    });
+  });
+
+  test('install.sh --mcp invoked through a symlinked repository directory creates four configs', { skip: skipNoBash }, () => {
+    withTempHome(({ home, env }) => {
+      const linkDir = join(home, 'repo-link');
+      symlinkSync(P.root, linkDir, 'dir');
+      const res = spawnSync('bash', [join(linkDir, 'install.sh'), '--harness', 'opencode', '--no-bin', '--mcp'], {
+        env, encoding: 'utf8', cwd: home,
+      });
+      assert.equal(res.status, 0, res.stderr || res.stdout);
+      assert.equal(res.stderr, '');
+      const opencode = join(home, '.config', 'opencode', 'opencode.json');
+      const claude = join(home, '.claude.json');
+      const codex = join(home, '.codex', 'config.toml');
+      const cursor = join(home, '.cursor', 'mcp.json');
+      for (const file of [opencode, claude, codex, cursor]) assert.ok(existsSync(file), file);
+      assert.ok(JSON.parse(readFileSync(opencode, 'utf8')).mcp.servers.bloodlang);
+      assert.ok(JSON.parse(readFileSync(claude, 'utf8')).mcpServers.bloodlang);
+      assert.ok(readFileSync(codex, 'utf8').includes('[mcp_servers.bloodlang]'));
+      assert.ok(JSON.parse(readFileSync(cursor, 'utf8')).mcpServers.bloodlang);
+      assertSkillLinks(join(home, '.config', 'opencode', 'skills'));
+    });
+  });
+
   test('installer script performs no network access', () => {
     const text = readFileSync(installScript, 'utf8');
     assert.doesNotMatch(text, /\b(curl|wget)\b/);

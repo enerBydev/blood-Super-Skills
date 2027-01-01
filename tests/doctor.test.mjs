@@ -43,7 +43,7 @@ function tempDir(t, prefix) {
 describe('bloodlang doctor --json', () => {
   test('reports healthy core checks, docs, harness detection and deterministic JSON', (t) => {
     const home = tempDir(t, 'bloodlang-doctor-home-');
-    writeRel(home, '.config/opencode/opencode.json', JSON.stringify({ theme: 'dark', mcp: { servers: { bloodlang: { type: 'local', command: ['node', '/x/mcp/server.mjs'] } } } }));
+    writeRel(home, '.config/opencode/opencode.json', '// user comment\n{\n  "theme": "dark", // inline\n  "mcp": {\n    "servers": {\n      "bloodlang": { "type": "local", "command": ["node", "/x/mcp/server.mjs"], },\n    },\n  },\n}\n');
     writeRel(home, '.claude.json', JSON.stringify({ mcpServers: { bloodlang: { command: 'node', args: ['/x/mcp/server.mjs'] } } }));
     writeRel(home, '.codex/config.toml', '[mcp_servers.other]\ncommand = "x"\n\n[mcp_servers.bloodlang]\ncommand = "node"\nargs = ["/x/mcp/server.mjs"]\n');
     writeRel(home, '.cursor/mcp.json', JSON.stringify({ mcpServers: { bloodlang: { command: 'node', args: ['/x/mcp/server.mjs'] } } }));
@@ -150,9 +150,43 @@ describe('bloodlang doctor --json', () => {
     const partialReport = JSON.parse(partialRes.stdout);
     assert.equal(partialReport.ok, false);
     assert.equal(partialReport.bundle.ok, false, 'fewer than 6 skills / no locked sources must fail bundle check');
-    assert.match(partialReport.bundle.error, /bundle metadata incomplete/);
+    assert.match(partialReport.bundle.error, /expected >=6 SKILL\.md/);
     assert.equal(partialReport.provenance.ok, false);
     assert.equal(partialReport.index.ok, false);
+  });
+
+  test('bundle check fails for empty skill dirs or invalid SKILL.md frontmatter', (t) => {
+    const names = ['bloodlang', 'bloodlang-language', 'bloodlang-cli', 'bloodlang-compiler', 'bloodlang-verify', 'bloodlang-ecosystem'];
+    const makeRoot = () => {
+      const dir = tempDir(t, 'bloodlang-doctor-skills-');
+      writeRel(dir, 'package.json', JSON.stringify({ name: 'fixture', version: '0.1.0' }));
+      writeRel(dir, 'knowledge/manifest.json', JSON.stringify({ bloodLatest: 'v0.0.28', counts: {} }));
+      writeRel(dir, 'shared/source-lock.json', JSON.stringify({ schema: 1, bloodLatest: 'v0.0.28', sources: { demo: { id: 'demo', repo: 'org/demo', branch: 'main', treeSha: 'a'.repeat(40), fileCount: 0, bytes: 0, files: [] } } }));
+      writeRel(dir, 'shared/sources.json', JSON.stringify({ sources: [{ id: 'demo', repo: 'org/demo', branch: 'main' }] }));
+      return dir;
+    };
+    const emptyDirs = makeRoot();
+    for (const name of names) mkdirSync(join(emptyDirs, 'skills', name), { recursive: true });
+    const emptyRes = runDoctor(['--json', '--root', emptyDirs], { home: tempDir(t, 'bloodlang-doctor-skills-h1-') });
+    assert.equal(emptyRes.status, 1, emptyRes.stderr);
+    const emptyReport = JSON.parse(emptyRes.stdout);
+    assert.equal(emptyReport.ok, false);
+    assert.equal(emptyReport.bundle.ok, false, 'six empty bloodlang* dirs must not pass bundle check');
+    assert.equal(emptyReport.bundle.skills, 0);
+    assert.match(emptyReport.bundle.error, /expected >=6 SKILL\.md, found 0/);
+
+    const corrupt = makeRoot();
+    const description = 'Concise fixture skill description that is long enough for frontmatter validation checks';
+    for (const name of names) {
+      writeRel(corrupt, `skills/${name}/SKILL.md`, `---\nname: ${name}\ndescription: ${description}\n---\n# ${name}\n`);
+    }
+    writeRel(corrupt, 'skills/bloodlang-language/SKILL.md', `---\nname: wrong-name\ndescription: short\n---\n# bad\n`);
+    const corruptRes = runDoctor(['--json', '--root', corrupt], { home: tempDir(t, 'bloodlang-doctor-skills-h2-') });
+    assert.equal(corruptRes.status, 1, corruptRes.stderr);
+    const corruptReport = JSON.parse(corruptRes.stdout);
+    assert.equal(corruptReport.bundle.ok, false);
+    assert.equal(corruptReport.bundle.skills, 6);
+    assert.match(corruptReport.bundle.error, /name "wrong-name" != dir "bloodlang-language"/);
   });
 
   test('human output works for OK and FAILED states and flags are validated', (t) => {

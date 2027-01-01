@@ -21,6 +21,7 @@ const REQUIRED_ENTRIES = [
   'package/AGENTS.md',
   'package/LICENSE',
   'package/install.sh',
+  'package/docs/README.md',
   'package/mcp/server.mjs',
   'package/mcp/search.mjs',
   'package/mcp/build-index.mjs',
@@ -51,7 +52,17 @@ const REQUIRED_ENTRIES = [
   'package/adapters/AGENTS.md',
 ];
 
-const REQUIRED_DIRS = ['skills/', 'knowledge/', 'shared/', 'mcp/', 'tools/', 'adapters/'];
+const REQUIRED_DIRS = ['skills/', 'knowledge/', 'shared/', 'mcp/', 'tools/', 'adapters/', 'docs/'];
+
+function listExtracted(dir, out = []) {
+  for (const name of readdirSync(dir)) {
+    const abs = join(dir, name);
+    const st = statSync(abs);
+    if (st.isDirectory()) listExtracted(abs, out);
+    else if (st.isFile()) out.push(abs);
+  }
+  return out.sort();
+}
 
 describe('package smoke: npm pack tarball', () => {
   test('tarball is complete, excludes internals, and packaged CLI + MCP smoke run', { skip }, (t) => {
@@ -100,6 +111,20 @@ describe('package smoke: npm pack tarball', () => {
     }
     for (const required of REQUIRED_ENTRIES) assert.ok(entries.includes(required), 'tarball missing ' + required);
     for (const prefix of REQUIRED_DIRS) assert.ok(entries.some((e) => e.startsWith('package/' + prefix)), 'tarball missing dir ' + prefix);
+    assert.ok(entries.includes('package/docs/README.md'), 'docs/README.md must ship');
+    const docsPublicReady = existsSync(join(root, 'docs', 'public', 'README.md')) && existsSync(join(root, 'docs', 'public', 'architecture', 'ARCHITECTURE.md'));
+    if (docsPublicReady) {
+      for (const rel of ['package/docs/public/README.md', 'package/docs/public/architecture/ARCHITECTURE.md']) {
+        assert.ok(entries.includes(rel), 'initialized docs/public must ship ' + rel);
+      }
+      const publicDocs = entries.filter((e) => e.startsWith('package/docs/public/'));
+      assert.ok(publicDocs.length >= 10, 'package/docs/public should be non-empty/complete: ' + publicDocs.length);
+      assert.ok(!entries.some((e) => e.startsWith('package/docs/internal/')), 'docs/internal must never ship');
+      assert.ok(!entries.some((e) => e.includes('/.git/') || e.endsWith('/.git')), 'no .git metadata under docs or anywhere');
+    } else {
+      assert.ok(!entries.some((e) => e.startsWith('package/docs/internal/')), 'docs/internal must never ship even without docs/public');
+      assert.ok(!entries.some((e) => e.startsWith('package/docs/public/')), 'uninitialized docs/public should not ship partial files');
+    }
 
     const extractDir = join(dir, 'extract');
     mkdirSync(extractDir);
@@ -119,6 +144,14 @@ describe('package smoke: npm pack tarball', () => {
     assert.ok(!pkgJson.peerDependencies || Object.keys(pkgJson.peerDependencies).length === 0, 'no peer dependencies');
     assert.equal(pkgJson.scripts['package:smoke'], 'node --test tests/package.test.mjs');
     assert.ok(statSync(join(pkgDir, 'install.sh')).mode & 0o111, 'install.sh stays executable in tarball');
+
+    const absoluteHits = [];
+    for (const abs of listExtracted(pkgDir)) {
+      if (!/\.(md|mdx|json|mjs|js|cjs|sh|toml|txt|ya?ml)$/i.test(abs)) continue;
+      const text = readFileSync(abs, 'utf8');
+      if (text.includes('/home/enerby')) absoluteHits.push(abs.slice(pkgDir.length + 1));
+    }
+    assert.deepEqual(absoluteHits, [], 'packaged files must not contain author-local absolute paths');
 
     const runPkg = (args) => spawnSync(process.execPath, [join(pkgDir, 'tools', 'cli.mjs'), ...args], {
       cwd: pkgDir, env, encoding: 'utf8', timeout: 60000, maxBuffer: 16 * 1024 * 1024,

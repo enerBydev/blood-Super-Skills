@@ -6,7 +6,7 @@
     {
       "path": "knowledge/community/2026-12-30-ecosystem-sources-dossier.md",
       "rule": "remote-exec",
-      "fileSha": "f30e87c9888a90956203e5e2bb5af059d224592a",
+      "fileSha": "28330454689fb0bffc255013d7f38eba1347844f",
       "reason": "Human ecosystem dossier documents the official blood-lang.org POSIX installer command; prose example, not executed by tooling."
     },
     {

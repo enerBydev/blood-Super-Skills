@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -43,13 +43,24 @@ function withHome(fn) {
   }
 }
 
-function runReg(env, args) {
-  return spawnSync(process.execPath, [script, ...args], {
+function runReg(env, args, scriptPath = script) {
+  return spawnSync(process.execPath, [scriptPath, ...args], {
     cwd: root,
     env,
     encoding: 'utf8',
     timeout: 30000,
   });
+}
+
+const pythonTomllib = spawnSync('python3', ['-c', 'import tomllib'], { encoding: 'utf8' }).status === 0;
+const skipNoTomllib = pythonTomllib ? false : 'python3 tomllib not available';
+
+function parseTomlWithPython(text) {
+  const res = spawnSync('python3', ['-c', 'import sys,json,tomllib; print(json.dumps(tomllib.loads(sys.stdin.read())))'], {
+    input: text, encoding: 'utf8', timeout: 30000,
+  });
+  assert.equal(res.status, 0, res.stderr);
+  return JSON.parse(res.stdout);
 }
 
 const PATHS = (home) => ({
@@ -280,6 +291,108 @@ describe('register-mcp: all four harnesses', () => {
       assert.match(res.stdout, /leaving untouched/);
       assert.equal(readFileSync(file, 'utf8'), original);
       assert.equal(existsSync(`${file}.bak-bloodlang`), false);
+    });
+  });
+
+  test('codex recognizes every valid existing mcp_servers.bloodlang form and never duplicates it', { skip: skipNoTomllib }, () => {
+    const forms = [
+      ['table-with-comment', '[mcp_servers.bloodlang] # manually managed\ncommand = "node"\nargs = ["/old/server.mjs"]\n'],
+      ['quoted-table-key', '[mcp_servers."bloodlang"]\ncommand = "node"\nargs = ["/old/server.mjs"]\n'],
+      ['literal-quoted-table-key', "[mcp_servers.'bloodlang']\ncommand = 'node'\n"],
+      ['inline-table-under-parent', '[mcp_servers]\nbloodlang = { command = "node", args = ["/old/server.mjs"] }\n'],
+      ['quoted-inline-key', '[mcp_servers]\n"bloodlang" = { command = "node", args = ["/old/server.mjs"] }\n'],
+      ['root-dotted-inline', 'mcp_servers.bloodlang = { command = "node", args = ["/old/server.mjs"] }\n'],
+      ['dotted-subkeys', '[mcp_servers]\nbloodlang.command = "node"\nbloodlang.args = ["/old/server.mjs"]\n'],
+      ['dotted-subtable-header', '[mcp_servers.bloodlang.options]\ncommand = "node"\n'],
+    ];
+    for (const [name, original] of forms) {
+      withHome(({ home, env }) => {
+        const file = join(home, '.codex', 'config.toml');
+        writeRel(home, '.codex/config.toml', original);
+        const res = runReg(env, ['codex']);
+        assert.equal(res.status, 0, name + ': ' + (res.stderr || res.stdout));
+        assert.match(res.stdout, /leaving untouched/, name);
+        assert.equal(readFileSync(file, 'utf8'), original, name + ' must stay byte-identical');
+        assert.equal(existsSync(`${file}.bak-bloodlang`), false, name + ' must not create backup');
+        assert.ok(!readFileSync(file, 'utf8').includes('# >>> bloodlang mcp >>>'), name + ' must not append managed block');
+        const parsed = parseTomlWithPython(readFileSync(file, 'utf8'));
+        assert.equal(typeof parsed.mcp_servers.bloodlang, 'object', name + ' tomllib parse');
+        if (name === 'dotted-subtable-header') assert.equal(parsed.mcp_servers.bloodlang.options.command, 'node', name);
+        else assert.equal(parsed.mcp_servers.bloodlang.command, 'node', name + ' tomllib parse');
+      });
+    }
+  });
+
+  test('codex valid fresh/update configs parse as TOML with tomllib and exactly one bloodlang table', { skip: skipNoTomllib }, () => {
+    withHome(({ home, env }) => {
+      const file = join(home, '.codex', 'config.toml');
+      const fresh = runReg(env, ['codex']);
+      assert.equal(fresh.status, 0, fresh.stderr || fresh.stdout);
+      const parsedFresh = parseTomlWithPython(readFileSync(file, 'utf8'));
+      assert.deepEqual(parsedFresh.mcp_servers.bloodlang, { command: 'node', args: [server] });
+      assert.equal((readFileSync(file, 'utf8').match(/^\[mcp_servers\.bloodlang\]$/gm) || []).length, 1);
+
+      const existing = '# keep me\nmodel = "x"\n[mcp_servers.other]\ncommand = "node"\nargs = [\n  "a",\n  "b",\n]\n';
+      // use a separate home to exercise fresh append with multiline arrays
+      withHome(({ home: home2, env: env2 }) => {
+        const file2 = join(home2, '.codex', 'config.toml');
+        writeRel(home2, '.codex/config.toml', existing);
+        const res = runReg(env2, ['codex']);
+        assert.equal(res.status, 0, res.stderr || res.stdout);
+        assert.match(res.stdout, /created|updated/);
+        const parsed = parseTomlWithPython(readFileSync(file2, 'utf8'));
+        assert.equal(parsed.model, 'x');
+        assert.deepEqual(parsed.mcp_servers.other, { command: 'node', args: ['a', 'b'] });
+        assert.deepEqual(parsed.mcp_servers.bloodlang, { command: 'node', args: [server] });
+        assert.ok(existsSync(`${file2}.bak-bloodlang`), 'backup for existing config');
+        assert.equal(readFileSync(`${file2}.bak-bloodlang`, 'utf8'), existing);
+
+        const brokenBlock = readFileSync(file2, 'utf8').replace(JSON.stringify(server), JSON.stringify('/old/mcp/server.mjs'));
+        writeFileSync(file2, brokenBlock, 'utf8');
+        const updated = runReg(env2, ['codex']);
+        assert.equal(updated.status, 0, updated.stderr || updated.stdout);
+        const parsedUpdated = parseTomlWithPython(readFileSync(file2, 'utf8'));
+        assert.deepEqual(parsedUpdated.mcp_servers.bloodlang, { command: 'node', args: [server] });
+        assert.equal(parsedUpdated.model, 'x');
+        assert.equal((readFileSync(file2, 'utf8').match(/^\[mcp_servers\.bloodlang\]$/gm) || []).length, 1);
+      });
+    });
+  });
+
+  test('codex fails closed on malformed TOML without modifying the file or creating backups', () => {
+    const malformed = [
+      'not toml [[[',
+      '[mcp_servers.bloodlang\ncommand = "node"\n',
+      'model = "unterminated\n',
+      '[mcp_servers]\nbloodlang = { command = "node"\n',
+      'just some bare words\n',
+    ];
+    for (const content of malformed) {
+      withHome(({ home, env }) => {
+        const file = join(home, '.codex', 'config.toml');
+        writeRel(home, '.codex/config.toml', content);
+        const res = runReg(env, ['codex']);
+        assert.equal(res.status, 1, JSON.stringify(content) + ' -> ' + res.stdout + res.stderr);
+        assert.match(res.stderr, /invalid TOML/);
+        assert.equal(readFileSync(file, 'utf8'), content, 'malformed file must stay unchanged');
+        assert.equal(existsSync(`${file}.bak-bloodlang`), false, 'malformed file must not create backup');
+        const dry = runReg(env, ['codex', '--dry-run']);
+        assert.equal(dry.status, 1);
+        assert.equal(readFileSync(file, 'utf8'), content);
+        assert.equal(existsSync(`${file}.bak-bloodlang`), false);
+      });
+    }
+  });
+
+  test('register-mcp invoked through a symlinked repository directory still writes configs', () => {
+    withHome(({ home, env }) => {
+      const linkDir = join(home, 'repo-link');
+      symlinkSync(root, linkDir, 'dir');
+      const res = runReg(env, ['cursor'], join(linkDir, 'tools', 'register-mcp.mjs'));
+      assert.equal(res.status, 0, res.stderr || res.stdout);
+      assert.match(res.stdout, /created|updated/);
+      const cursor = JSON.parse(readFileSync(join(home, '.cursor', 'mcp.json'), 'utf8'));
+      assert.deepEqual(cursor.mcpServers.bloodlang, { command: 'node', args: [server] });
     });
   });
 

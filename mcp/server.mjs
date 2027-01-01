@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // BloodLang SuperSkill MCP server — zero dependencies, newline JSON-RPC over stdio.
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -325,6 +325,14 @@ export function serve(input = process.stdin, output = process.stdout) {
   });
   return new Promise((resolve) => rl.on('close', () => queue.then(resolve)));
 }
-if (process.argv[1] && process.argv[1] === fileURLToPath(import.meta.url)) {
+function isMainModule() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+if (isMainModule()) {
   serve().catch((e) => { console.error('[mcp] fatal', e); process.exitCode = 1; });
 }

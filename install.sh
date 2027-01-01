@@ -2,12 +2,17 @@
 # BloodLang SuperSkill universal installer.
 # Installs the Agent Skills (bloodlang*) into OpenCode / Claude Code / Codex /
 # Cursor / generic agent dirs, links the `bloodlang` CLI, and prints MCP config.
-# Safe by design: only manages symlinks created by this installer; never
-# overwrites an existing non-symlink skill directory or binary without --force.
+# Safe by design: only manages symlinks it created; never overwrites an
+# existing non-symlink skill/binary or a foreign symlink without --force.
 # No network access is performed.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_PATH="${BASH_SOURCE[0]}"
+if command -v readlink >/dev/null 2>&1; then
+  RESOLVED="$(readlink -f "$SCRIPT_PATH" 2>/dev/null || true)"
+  if [ -n "$RESOLVED" ]; then SCRIPT_PATH="$RESOLVED"; fi
+fi
+ROOT="$(cd "$(dirname "$SCRIPT_PATH")" && pwd -P)"
 SKILLS_SRC="$ROOT/skills"
 
 usage() {
@@ -25,7 +30,8 @@ Options:
   --project           Install into ./.opencode, ./.claude, ./.codex, ./.cursor, ./.agents
   --bin               Link the bloodlang CLI (default)
   --no-bin            Skip linking the bloodlang CLI
-  --mcp               Register MCP via tools/register-mcp.mjs (all four harnesses)
+  --mcp               Register MCP via tools/register-mcp.mjs (all four harnesses);
+                      writes HOME configs, so it cannot be combined with --project
   --check             Run bundle validation and status, then exit
   --uninstall         Remove symlinks managed by this installer (idempotent)
   --force             Replace existing non-symlink skill dirs/binary when installing
@@ -76,6 +82,11 @@ while [ $# -gt 0 ]; do
       exit 2 ;;
   esac
 done
+
+if [ "$SCOPE" = "project" ] && [ "$DO_MCP" = 1 ]; then
+  err "--project cannot be combined with --mcp (MCP registration writes HOME configs)"
+  exit 2
+fi
 
 if [ -z "${HOME:-}" ]; then
   err "HOME is not set"
@@ -130,7 +141,12 @@ install_one() {
   if [ -L "$dst" ]; then
     local cur; cur="$(readlink "$dst")"
     if [ "$cur" = "$src" ]; then log "ok $name (already linked)"; return; fi
-    rm -f "$dst"
+    if [ "$FORCE" = 1 ]; then
+      rm -f "$dst"
+    else
+      warn "skip $dst (symlink not managed by this install: $cur; use --force to replace)"
+      return
+    fi
   elif [ -e "$dst" ]; then
     if [ "$FORCE" = 1 ]; then rm -rf "$dst"; else
       warn "skip $dst (exists, not a symlink; use --force to replace)"; return; fi
@@ -162,7 +178,12 @@ install_bin() {
   if [ -L "$dst" ]; then
     local cur; cur="$(readlink "$dst")"
     if [ "$cur" = "$target" ]; then log "ok CLI (already linked)"; return; fi
-    rm -f "$dst"
+    if [ "$FORCE" = 1 ]; then
+      rm -f "$dst"
+    else
+      warn "skip $dst (symlink not managed by this install: $cur; use --force to replace)"
+      return
+    fi
   elif [ -e "$dst" ]; then
     if [ "$FORCE" = 1 ]; then rm -f "$dst"; else
       warn "skip $dst (exists, not a symlink; use --force to replace)"; return; fi
@@ -253,5 +274,8 @@ EOF
 
 if [ "$DO_MCP" = 1 ]; then
   log "Registering MCP server (opencode, codex, claude, cursor)..."
-  node "$ROOT/tools/register-mcp.mjs" opencode codex claude cursor || warn "automatic MCP registration partially failed; use the snippets above"
+  if ! node "$ROOT/tools/register-mcp.mjs" opencode codex claude cursor; then
+    warn "automatic MCP registration failed; skills/CLI installation remains, fix the config error above or use the snippets"
+    exit 1
+  fi
 fi

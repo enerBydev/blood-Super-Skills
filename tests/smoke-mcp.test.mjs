@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -121,5 +121,40 @@ describe('smoke-mcp: full handshake and failure detection', () => {
   test('smoke fails on timeout with a hanging server', async (t) => {
     const fixture = fixtureScript(t, `setInterval(() => {}, 1000);`);
     await assert.rejects(() => runSmoke({ server: fixture, timeoutMs: 150 }), /timed out after 150ms/);
+  });
+
+  test('smoke, MCP server and cli mcp work through a symlinked repository directory', (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-symlink-entry-'));
+    const obs = join(dir, 'obs');
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const link = join(dir, 'repo-link');
+    symlinkSync(root, link, 'dir');
+    const env = { ...process.env, BLOODLANG_OBSERVABILITY_DIR: obs };
+
+    const smoke = spawnSync(process.execPath, [join(link, 'tools', 'smoke-mcp.mjs')], {
+      cwd: link, env, encoding: 'utf8', timeout: 30000,
+    });
+    assert.equal(smoke.status, 0, smoke.stderr || smoke.stdout);
+    assert.equal(smoke.stderr, '');
+    assert.match(smoke.stdout, /^MCP STDIO SMOKE OK$/m);
+
+    const ping = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping', params: {} }) + '\n';
+    const server = spawnSync(process.execPath, [join(link, 'mcp', 'server.mjs')], {
+      cwd: link, env, input: ping, encoding: 'utf8', timeout: 30000,
+    });
+    assert.equal(server.status, 0, server.stderr || server.stdout);
+    assert.equal(server.stderr, '');
+    const serverLines = server.stdout.split('\n').filter(Boolean);
+    assert.equal(serverLines.length, 1);
+    assert.deepEqual(JSON.parse(serverLines[0]), { jsonrpc: '2.0', id: 1, result: {} });
+
+    const cliMcp = spawnSync(process.execPath, [join(link, 'tools', 'cli.mjs'), 'mcp'], {
+      cwd: link, env, input: ping, encoding: 'utf8', timeout: 30000,
+    });
+    assert.equal(cliMcp.status, 0, cliMcp.stderr || cliMcp.stdout);
+    assert.equal(cliMcp.stderr, '');
+    const cliLines = cliMcp.stdout.split('\n').filter(Boolean);
+    assert.equal(cliLines.length, 1);
+    assert.deepEqual(JSON.parse(cliLines[0]), { jsonrpc: '2.0', id: 1, result: {} });
   });
 });

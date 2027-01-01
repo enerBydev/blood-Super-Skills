@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // bloodlang — universal CLI for the Blood SuperSkill knowledge bundle.
 // Zero dependencies beyond Node >=20. Also launches the MCP stdio server.
-import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
-import { P, readJson, resolveReadPath, BundlePathError } from './lib.mjs';
+import { P, readJson, resolveReadPath, BundlePathError, walk, parseFrontmatter } from './lib.mjs';
 import { loadIndex, search, SCOPE_NAMES } from '../mcp/search.mjs';
 import { buildIndex } from '../mcp/build-index.mjs';
 import { runIngest } from './ingest.mjs';
@@ -19,6 +19,7 @@ import { runReport } from './observability/report.mjs';
 import { runPipeline, DEFAULT_PIPELINE_STEPS, listSteps } from './observability/pipeline.mjs';
 import { verifyProvenance } from './provenance.mjs';
 import { scanBundle } from './scan.mjs';
+import { stripJsonc } from './register-mcp.mjs';
 
 const args = process.argv.slice(2);
 const cmd = args[0] ?? 'help';
@@ -430,7 +431,8 @@ function cmdEval() {
 function detectJsonHarness(file, getRegistered) {
   if (!existsSync(file)) return { present: false, registered: false };
   try {
-    const cfg = JSON.parse(readFileSync(file, 'utf8'));
+    const cleaned = stripJsonc(readFileSync(file, 'utf8'));
+    const cfg = JSON.parse(cleaned.trim() ? cleaned : '{}');
     return { present: true, registered: Boolean(getRegistered(cfg)) };
   } catch {
     return { present: true, registered: false };
@@ -465,17 +467,31 @@ export function runDoctor({ root = P.root, env = process.env } = {}) {
     const pkg = readJson(join(root, 'package.json'));
     const lock = readJson(join(root, 'shared', 'source-lock.json'));
     const skillsDir = join(root, 'skills');
-    const skills = existsSync(skillsDir) ? readdirSync(skillsDir).filter((name) => name.startsWith('bloodlang')).length : 0;
+    const problems = [];
+    const skillFiles = existsSync(skillsDir) ? walk(skillsDir).filter((f) => f.endsWith('SKILL.md')) : [];
+    if (skillFiles.length < 6) problems.push(`expected >=6 SKILL.md, found ${skillFiles.length}`);
+    for (const f of skillFiles) {
+      const dirName = f.split('/').slice(-2, -1)[0];
+      const rel = f.startsWith(`${root}/`) ? f.slice(root.length + 1) : f.split('/').slice(-2).join('/');
+      let text;
+      try { text = readFileSync(f, 'utf8'); } catch { problems.push(`${rel}: unreadable`); continue; }
+      const meta = parseFrontmatter(text);
+      if (!meta.name) { problems.push(`${rel}: missing frontmatter name`); continue; }
+      if (meta.name !== dirName) problems.push(`${rel}: name "${meta.name}" != dir "${dirName}"`);
+      if (!meta.description || meta.description.replace(/[>\-\s]/g, '').length < 60) problems.push(`${rel}: description too short`);
+    }
     const lockSources = lock && typeof lock.sources === 'object' && lock.sources !== null ? Object.keys(lock.sources).length : 0;
-    const ok = skills >= 6 && typeof manifest.bloodLatest === 'string' && lockSources > 0;
+    if (typeof manifest.bloodLatest !== 'string') problems.push('manifest bloodLatest missing');
+    if (lockSources <= 0) problems.push('locked sources missing');
+    const ok = problems.length === 0;
     bundle = {
       ok,
       version: typeof pkg.version === 'string' ? pkg.version : null,
       bloodLatest: typeof manifest.bloodLatest === 'string' ? manifest.bloodLatest : null,
-      skills,
+      skills: skillFiles.length,
       sources: lockSources,
       counts: manifest.counts ?? null,
-      error: ok ? null : 'bundle metadata incomplete (expected >=6 skills, bloodLatest and locked sources)',
+      error: ok ? null : problems.join('; '),
     };
   } catch (e) {
     bundle = { ok: false, version: null, bloodLatest: null, skills: 0, sources: 0, counts: null, error: e.message };
