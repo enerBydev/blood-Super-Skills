@@ -140,6 +140,16 @@ function brokenRelativeLinks(baseDir, relFile, text) {
       : resolve(dirname(join(baseDir, relFile)), target);
     const rootAbs = resolve(baseDir);
     const inside = resolved === rootAbs || resolved.startsWith(rootAbs + sep);
+    if (inside && !existsSync(resolved)) {
+      // Uninitialized docs submodules have no content in a plain clone; links
+      // into them are validated only when that docs repo is initialized, while
+      // links inside initialized docs stay strictly checked.
+      const publicRoot = resolve(rootAbs, 'docs', 'public');
+      const internalRoot = resolve(rootAbs, 'docs', 'internal');
+      const inDocs = (dir) => resolved === dir || resolved.startsWith(dir + sep);
+      if (inDocs(publicRoot) && !existsSync(join(publicRoot, 'README.md'))) continue;
+      if (inDocs(internalRoot) && !existsSync(join(internalRoot, 'README.md'))) continue;
+    }
     if (!inside || !existsSync(resolved)) broken.push(`${relFile} -> ${rawTarget}`);
   }
   return broken;

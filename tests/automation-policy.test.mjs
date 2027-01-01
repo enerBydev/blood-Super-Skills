@@ -461,7 +461,7 @@ describe('automation policy: security workflows and dependabot', () => {
     assert.match(text, /persist-credentials:\s*false/);
   });
 
-  test('dependency-review runs on pull requests only, read-only, fail-on-severity high', () => {
+  test('dependency-review runs on pull requests only, read-only, fail-on-severity high, and skips with zero declared dependencies', () => {
     const text = readWorkflow('dependency-review.yml');
     const triggers = triggerBlock(text);
     assert.ok(triggers.includes('pull_request:'));
@@ -471,6 +471,12 @@ describe('automation policy: security workflows and dependabot', () => {
     assert.ok(text.includes('uses: actions/dependency-review-action@'));
     assert.match(text, /fail-on-severity: high/);
     assert.ok(!/\bwrite\b/.test(text.replace(/^\s*#.*$/gm, '')), 'dependency-review must stay read-only');
+    assert.match(text, /id: deps/);
+    assert.match(text, /Detect declared dependencies/);
+    assert.match(text, /dependencies.*devDependencies.*optionalDependencies.*peerDependencies/);
+    assert.match(text, /if: steps\.deps\.outputs\.has_deps == 'true'/);
+    assert.match(text, /if: steps\.deps\.outputs\.has_deps != 'true'/);
+    assert.match(text, /Zero-dependency skip notice/);
   });
 
   test('dependabot v2 config covers npm and github-actions weekly with grouped conventional commits', { skip: hasPyYaml ? false : 'python3 PyYAML not available' }, () => {
