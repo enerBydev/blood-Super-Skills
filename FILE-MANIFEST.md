@@ -17,6 +17,15 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `.github/workflows/pr-policy.yml` | Workflow enforcing PR title, issue link and branch topology with read-only permissions. | `node --test tests/repo-policy.test.mjs` |
 | `.github/workflows/staging.yml` | Release-candidate gate workflow for the temporary staging branch running full checks and packaging. | `node --test tests/repo-policy.test.mjs` |
 | `.github/workflows/sync-main-to-develop.yml` | Release-triggered workflow opening the main-to-develop back-merge pull request when main is ahead. | `node --test tests/repo-policy.test.mjs` |
+| `.github/dependabot.yml` | Dependabot v2 configuration for grouped weekly npm and GitHub Actions updates. | `node --test tests/automation-policy.test.mjs` |
+| `.github/workflows/monitor.yml` | Daily freshness monitor workflow running monitor --fail-on-stale and opening staleness issues. | `node --test tests/automation-policy.test.mjs` |
+| `.github/workflows/benchmark.yml` | Weekly benchmark workflow measuring latency and enforcing bench --check against the baseline. | `node --test tests/automation-policy.test.mjs` |
+| `.github/workflows/docs.yml` | Public documentation audit and GitHub Pages build/deploy workflow (public submodule only). | `node --test tests/automation-policy.test.mjs` |
+| `.github/workflows/codeql.yml` | CodeQL javascript-typescript security analysis workflow. | `node --test tests/automation-policy.test.mjs` |
+| `.github/workflows/scorecard.yml` | OSSF Scorecard supply-chain security workflow publishing SARIF results. | `node --test tests/automation-policy.test.mjs` |
+| `.github/workflows/dependency-review.yml` | Pull-request dependency review workflow failing on high-severity vulnerabilities. | `node --test tests/automation-policy.test.mjs` |
+| `.github/workflows/release.yml` | Tag-triggered release workflow running the full gate and publishing tarball, checksums and SBOM. | `node --test tests/automation-policy.test.mjs` |
+| `.github/workflows/publish-npm.yml` | Manual npm publish workflow with dry-run default, NPM_TOKEN guard and job-scoped OIDC permissions. | `node --test tests/automation-policy.test.mjs` |
 | `.gitignore` | Git ignore rules for node_modules, coverage, reports, .bloodlang and logs. | `node --test tests/repo-file-integrity.test.mjs` |
 | `.gitmodules` | Submodule definitions for docs/public (HTTPS) and docs/internal (SSH). | `node --test tests/repo-file-integrity.test.mjs` |
 | `.mcp.json` | Claude plugin MCP server configuration launching mcp/server.mjs via CLAUDE_PLUGIN_ROOT. | `node --test tests/repo-file-integrity.test.mjs` |
@@ -58,6 +67,7 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `package.json` | Node package metadata, bin entries, scripts, files allowlist, engines >=20 and zero dependencies. | `node --test tests/coverage-gate.test.mjs tests/package.test.mjs` |
 | `scripts/audit-docs.mjs` | Documentation federation auditor validating submodules, manifests, relative links and unfinished-marker prose. | `node --test tests/docs-audit.test.mjs` |
 | `scripts/check-pr-policy.mjs` | Zero-dependency PR policy checker validating Conventional Commits titles, issue links and branch topology. | `node --test tests/pr-policy.test.mjs` |
+| `scripts/check-version.mjs` | Zero-dependency version/changelog/tag consistency checker for release gates. | `node --test tests/automation-policy.test.mjs` |
 | `scripts/audit-files.mjs` | Root file manifest auditor validating git coverage, upstream lock coherence, regular-file lstat, exclusions and runnable verification commands. | `node --test tests/file-manifest.test.mjs` |
 | `scripts/run-coverage.mjs` | Node built-in coverage gate runner enforcing baseline thresholds and instrumentation drift checks. | `node --test tests/coverage-gate.test.mjs` |
 | `shared/bench-baseline.json` | Anti-regression latency budget baseline for search, route, index load and MCP message benches. | `node --test tests/observability.test.mjs` |
@@ -74,6 +84,7 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `skills/bloodlang-verify/SKILL.md` | Domain skill for Blood testing, model checking, fuzzing and security verification. | `node --test tests/skill.test.mjs` |
 | `skills/bloodlang/SKILL.es.md` | Spanish entry router skill redirecting to the canonical English bloodlang skills. | `node --test tests/skill.test.mjs` |
 | `skills/bloodlang/SKILL.md` | Primary BloodLang SuperSkill router with retrieval protocol, routing table and caveats. | `node --test tests/skill.test.mjs` |
+| `tests/automation-policy.test.mjs` | Policy and fixture tests for automation, security, release workflows and check-version. | `node --test tests/automation-policy.test.mjs` |
 | `tests/contract-cli.test.mjs` | Contract tests for CLI commands, bounds, flags, help, status, index, validate and route. | `node --test tests/contract-cli.test.mjs` |
 | `tests/contract-mcp.test.mjs` | Contract tests for MCP JSON-RPC validation, tool schemas, read jail and limits. | `node --test tests/contract-mcp.test.mjs` |
 | `tests/coverage-gate.test.mjs` | Tests for coverage gate baseline consistency, thresholds, exclusions and fail-closed behavior. | `node --test tests/coverage-gate.test.mjs` |

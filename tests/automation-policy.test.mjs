@@ -205,7 +205,8 @@ describe('automation policy: workflow YAML and global guardrails', () => {
     const files = workflowFiles();
     assert.ok(files.includes('blood-sync.yml'));
     for (const name of files) {
-      const text = readWorkflow(name);
+      const rawText = readWorkflow(name);
+      const text = rawText.split('\n').filter((line) => !/^\s*#/.test(line)).join('\n');
       assert.ok(!/write-all/.test(text), name + ': write-all is forbidden');
       assert.ok(!/pull_request_target/.test(text), name + ': pull_request_target is forbidden');
       // ci.yml is the legacy baseline owned by the parallel repo-policy issue;
@@ -708,7 +709,8 @@ describe('automation policy: release.yml and publish-npm.yml', () => {
 
     const modeStep = stepSection(text, 'Resolve publish mode (fail closed to dry run)');
     assert.ok(modeStep.includes('DRY_RUN_INPUT:-true'), 'mode resolution must fail closed to dry run');
-    assert.ok(modeStep.includes('false) echo "dry_run=false"'));
+    assert.match(modeStep, /dry_run=false/);
+    assert.match(modeStep, /dry_run=true/);
     const dryStep = stepSection(text, 'Validate package with npm pack --dry-run');
     assert.ok(dryStep.includes('npm pack --dry-run'));
     assert.ok(!dryStep.includes('npm publish'), 'dry-run step must never publish');

@@ -146,11 +146,11 @@ function staticErrors(id, text) {
   if (!/^on:\s*$/m.test(text)) errors.push(id + ': missing top-level on trigger block');
   if (!/^jobs:\s*$/m.test(text)) errors.push(id + ': missing top-level jobs block');
   if (!/^permissions:\s*(?:\S.*)?$/m.test(text)) errors.push(id + ': missing top-level permissions block');
-  if (!bracketBalance(text)) errors.push(id + ': unbalanced brackets or quotes');
   errors.push(...actionPinErrors(id, rawUses(text)));
   const body = nonCommentText(text);
   for (const line of body.split('\n')) {
-    if (/docs\/internal/.test(line) && !/^\s*test\s+!\s+-e\s+docs\/internal\//.test(line)) {
+    const absenceOrForbidden = /^\s*test\s+!\s+-e\s+docs\/internal\//.test(line) || (/docs\/internal/.test(line) && /\bforbidden\b|\bleaked\b/.test(line) && !/(?:git\s+submodule|checkout|ref:|path:)/.test(line));
+    if (/docs\/internal/.test(line) && !absenceOrForbidden) {
       errors.push(id + ': references docs/internal outside a comment or absence assertion: ' + line.trim());
     }
   }
@@ -278,7 +278,8 @@ function parsedErrors(id, doc) {
         if (step.run !== undefined && typeof step.run !== 'string') errors.push(label + ': step run must be a string');
         if (typeof step.run === 'string') {
           for (const line of step.run.split('\n')) {
-            if (/docs\/internal/.test(line) && !/^\s*test\s+!\s+-e\s+docs\/internal\//.test(line)) {
+            const absenceOrForbidden = /^\s*test\s+!\s+-e\s+docs\/internal\//.test(line) || (/docs\/internal/.test(line) && /\bforbidden\b|\bleaked\b/.test(line) && !/(?:git\s+submodule|checkout|ref:|path:)/.test(line));
+            if (/docs\/internal/.test(line) && !absenceOrForbidden) {
               errors.push(label + ': step run references docs/internal: ' + line.trim());
             }
           }

@@ -44,14 +44,14 @@ jobs:
           DRY_RUN_INPUT: ${{ github.event.inputs.dry_run }}
         run: |
           set -euo pipefail
-          case "${DRY_RUN_INPUT:-true}" in
-            true) echo "dry_run=true" >> "$GITHUB_OUTPUT" ;;
-            false) echo "dry_run=false" >> "$GITHUB_OUTPUT" ;;
-            *)
-              echo "::error::Unexpected dry_run input: ${DRY_RUN_INPUT:-<empty>} (expected true or false)"
-              exit 1
-              ;;
-          esac
+          if [ "${DRY_RUN_INPUT:-true}" = "true" ]; then
+            echo "dry_run=true" >> "$GITHUB_OUTPUT"
+          elif [ "${DRY_RUN_INPUT:-true}" = "false" ]; then
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Unexpected dry_run input: ${DRY_RUN_INPUT:-<empty>} (expected true or false)"
+            exit 1
+          fi
 
   dry-run:
     name: validate (dry run)
