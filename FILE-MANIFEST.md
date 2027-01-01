@@ -38,6 +38,8 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `docs/internal` | Git submodule gitlink pinning the private internal program documentation repository. | `node --test tests/docs-audit.test.mjs` |
 | `docs/public` | Git submodule gitlink pinning the public product documentation repository. | `node --test tests/docs-audit.test.mjs` |
 | `evals/baseline.json` | Schema 2 golden eval baseline with per-case recall@k and reciprocal rank metrics. | `node tools/cli.mjs eval --check` |
+| `evals/baseline-holdout.json` | Schema 2 holdout eval baseline with per-case recall@k and reciprocal rank metrics. | `node tools/cli.mjs eval --check --holdout` |
+| `evals/holdout.json` | Reserved routing + QA holdout set separated from golden by normalized Jaccard and duplicate checks. | `node tools/cli.mjs eval --check --holdout` |
 | `evals/golden-qa.json` | Golden BM25 QA questions with scopes, required terms and top-k expectations. | `node tools/cli.mjs eval --check` |
 | `evals/routing.json` | Deterministic router evaluation cases mapping tasks to expected skills. | `node tools/cli.mjs eval --check` |
 | `install.sh` | Universal installer and uninstaller managing skill symlinks, CLI link and MCP config output. | `node --test tests/install-uninstall.test.mjs` |
@@ -87,6 +89,7 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `tests/scan.test.mjs` | Tests for every scan rule, SHA-pinned allowlist freshness, strict mode and scan CLI. | `node --test tests/scan.test.mjs` |
 | `tests/search-edge.test.mjs` | Edge tests for tokenizer, index validation and scoped BM25 search behavior. | `node --test tests/search-edge.test.mjs` |
 | `tests/skill.test.mjs` | Tests for bundle provenance, canonical docs, skill frontmatter, routing evals and MCP. | `node --test tests/skill.test.mjs` |
+| `tests/skills-content.test.mjs` | Tests for skill warnings/untrusted rule, guide registry, routing datasets and golden/holdout separation. | `node --test tests/skills-content.test.mjs` |
 | `tools/cli.mjs` | Zero-dependency bloodlang CLI dispatching status, search, verify, scan, eval and observability commands. | `node --test tests/contract-cli.test.mjs tests/provenance.test.mjs tests/scan.test.mjs` |
 | `tools/evals.mjs` | Deterministic eval harness computing routing/golden metrics and validating baselines. | `node --test tests/eval-harness.test.mjs` |
 | `tools/ingest.mjs` | Upstream sync that downloads sources, verifies blob SHAs and regenerates lock, manifest and provenance. | `node --test tests/repo-file-integrity.test.mjs` |
