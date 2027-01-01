@@ -1,5 +1,1668 @@
 [
   {
+    "ghsa_id": "GHSA-jrgg-cg7q-72fw",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-jrgg-cg7q-72fw",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-jrgg-cg7q-72fw",
+    "summary": "pkg/walk ignore-file glob scanning can stall on crafted brace groups or unclosed classes",
+    "description": "### Summary\n\nIn Blood 0.0.29 and earlier, glob parsing and matching in `pkg/walk` performed repeated nested scans on brace groups and unclosed character classes in ignore-file patterns.\n\n### Impact\n\nWalking a directory containing an untrusted ignore file with a single crafted pattern line could cause excessive single-core CPU consumption and stall the directory walk.\n\n### Resolution\n\nFixed in Blood 0.0.30 (`6f51f64cbb`, merged to `dev` in #14034). Brace-group discovery now uses a single-pass frame stack, and character-class scanning shares a bounded, zero-allocation linear scanner across ignore-rule parsing and matching. Upgrade to Blood 0.0.30 or later.",
+    "severity": "medium",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-jrgg-cg7q-72fw",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2027-01-01T03:21:24Z",
+    "published_at": "2027-01-01T03:21:24Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.29",
+        "patched_versions": "0.0.30",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-407",
+        "name": "Inefficient Algorithmic Complexity"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-407"
+    ],
+    "credits": [],
+    "credits_detailed": [],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-rc92-4mg4-7277",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-rc92-4mg4-7277",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-rc92-4mg4-7277",
+    "summary": "Non-Windows AArch64 builds with Clang 16 or 17 lack inline stack-probe support",
+    "description": "### Summary\n\nIn Blood 0.0.29 and earlier, the toolchain accepted upstream Clang 16 and 17 (and Apple Clang earlier than 17) when compiling LLVM IR for non-Windows AArch64 targets. Blood emits LLVM inline-assembly stack probing (`\"probe-stack\"=\"inline-asm\"`) on non-Windows AArch64, which requires upstream Clang/LLVM 18 or later (or Apple Clang 17 / Xcode 16.3 or later).\n\n### Impact\n\nWhen a program targeting non-Windows AArch64 was built with upstream Clang 16 or 17, a stack overflow on a worker thread could bypass the stack guard page and overwrite adjacent thread memory instead of trapping. Builds using upstream Clang 18+, Apple Clang 17+, or in-process libLLVM (which already required LLVM 18+) are not affected.\n\n### Resolution\n\nFixed in Blood 0.0.30 (`5123f366ac`, merged to `dev` in #14034). The toolchain now requires upstream Clang 18+ or Apple Clang 17+ for non-Windows AArch64 LLVM IR compilation and rejects older, unparseable, or conflicting Clang version banners during compiler probing and discovery. Upgrade to Blood 0.0.30 or later and rebuild affected non-Windows AArch64 binaries with Clang 18+ (or Apple Clang 17+).",
+    "severity": "medium",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-rc92-4mg4-7277",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2027-01-01T03:21:27Z",
+    "published_at": "2027-01-01T03:21:27Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.29",
+        "patched_versions": "0.0.30",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-121",
+        "name": "Stack-based Buffer Overflow"
+      },
+      {
+        "cwe_id": "CWE-787",
+        "name": "Out-of-bounds Write"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-121",
+      "CWE-787"
+    ],
+    "credits": [],
+    "credits_detailed": [],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-q6xh-4cr9-gqgc",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-q6xh-4cr9-gqgc",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-q6xh-4cr9-gqgc",
+    "summary": "Rebinding a borrowed-mode local can leave inline slot borrows active in safe code",
+    "description": "### Summary\n\nIn Blood 0.0.29 and earlier, the ownership checker did not keep borrows into a borrowed-mode local or callable slot's own inline storage active across a rebind of that local, including inline array slices, non-snapshotted closure captures, and reserved call arguments.\n\n### Impact\n\nSafe Blood code could overwrite a local while a live view still pointed into its inline storage, which could lead to use-after-free or type confusion when the view was subsequently read.\n\n### Resolution\n\nFixed in Blood 0.0.30 (`fd5c117b8b`, merged to `dev` in #14034). The compiler now rejects overwriting a borrowed-mode local or callable slot while a live borrow points into its inline storage, reserves shared call-argument views of borrowed-mode locals, and keeps untracked non-owning reads staged. Upgrade to Blood 0.0.30 or later.",
+    "severity": "high",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-q6xh-4cr9-gqgc",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2027-01-01T03:21:18Z",
+    "published_at": "2027-01-01T03:21:18Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.29",
+        "patched_versions": "0.0.30",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-416",
+        "name": "Use After Free"
+      },
+      {
+        "cwe_id": "CWE-843",
+        "name": "Access of Resource Using Incompatible Type"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-416",
+      "CWE-843"
+    ],
+    "credits": [
+      {
+        "login": "BenMohaLior",
+        "type": "reporter"
+      }
+    ],
+    "credits_detailed": [
+      {
+        "user": {
+          "login": "BenMohaLior",
+          "id": 233282514,
+          "node_id": "U_kgDODeeb0g",
+          "avatar_url": "https://avatars.githubusercontent.com/u/233282514?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/BenMohaLior",
+          "html_url": "https://github.com/BenMohaLior",
+          "followers_url": "https://api.github.com/users/BenMohaLior/followers",
+          "following_url": "https://api.github.com/users/BenMohaLior/following{/other_user}",
+          "gists_url": "https://api.github.com/users/BenMohaLior/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/BenMohaLior/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/BenMohaLior/subscriptions",
+          "organizations_url": "https://api.github.com/users/BenMohaLior/orgs",
+          "repos_url": "https://api.github.com/users/BenMohaLior/repos",
+          "events_url": "https://api.github.com/users/BenMohaLior/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/BenMohaLior/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      }
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-44pw-pmqq-h9f9",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-44pw-pmqq-h9f9",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-44pw-pmqq-h9f9",
+    "summary": "pkg/grammar tag-dispatch table grows quadratically with exclude and trigger length",
+    "description": "### Summary\n\nIn Blood 0.0.29 and earlier, `build_tag_dispatch` in `pkg/grammar` did not enforce cumulative per-grammar bounds on states, active suffixes, or transition-table size when compiling structural-tag dispatch tables.\n\n### Impact\n\nApplications compiling untrusted structural-tag grammars with long exclude and trigger patterns could experience quadratic active-suffix and table memory growth, potentially exhausting process memory.\n\n### Resolution\n\nFixed in Blood 0.0.30 (`4ca2427c4d`, merged to `dev` in #14034). `build_tag_dispatch` now enforces cumulative per-grammar state, active-suffix, and table-count limits (returning `ERR_LIMIT` before appending suffixes or allocating the transition table), skips unreachable terminal states during the failure-link walk, guards per-state suffix counts against `u16` overflow, and stops structural-tag compilation as soon as an error is recorded. Upgrade to Blood 0.0.30 or later.",
+    "severity": "high",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-44pw-pmqq-h9f9",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2027-01-01T03:21:21Z",
+    "published_at": "2027-01-01T03:21:21Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.29",
+        "patched_versions": "0.0.30",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-770",
+        "name": "Allocation of Resources Without Limits or Throttling"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-770"
+    ],
+    "credits": [],
+    "credits_detailed": [],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-rfwf-qxc5-m37h",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-rfwf-qxc5-m37h",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-rfwf-qxc5-m37h",
+    "summary": "pkg/kv WriteTx overlay uses a fixed-seed linear-probing hash table for caller keys",
+    "description": "### Summary\n\nIn Blood 0.0.28 and earlier, the read-your-writes offset overlay in `pkg/kv/tx.blood` (`WriteTx`) indexed staged keys with a linear-probing table hashed via `std.hash.wyhash` and a constant public seed.\n\n### Impact\n\nApplications that stage untrusted, caller-chosen keys in a single `WriteTx` could suffer excessive CPU usage from colliding keys degrading overlay lookups and insertions toward quadratic time.\n\n### Resolution\n\nFixed in Blood 0.0.29 (`5c6d56e995`, #13542). `WriteTx` now stores its read-your-writes overlay in an ordered `std.BTreeMap`. Upgrade to Blood 0.0.29 or later.",
+    "severity": "high",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-rfwf-qxc5-m37h",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-31T21:07:59Z",
+    "published_at": "2026-12-31T21:07:59Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.28",
+        "patched_versions": "0.0.29",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-407",
+        "name": "Inefficient Algorithmic Complexity"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-407"
+    ],
+    "credits": [],
+    "credits_detailed": [],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-mq3g-3x9j-x2rh",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-mq3g-3x9j-x2rh",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-mq3g-3x9j-x2rh",
+    "summary": "pkg/tls/awslc does not enforce signature-digest or minimum RSA key-size checks on peer chains",
+    "description": "### Summary\n\nIn Blood 0.0.28 and earlier, `pkg/tls/awslc` relied on AWS-LC's `X509_verify_cert` without applying `pkg/tls`'s certificate policy checks to peer certificates in the verified chain. Because `SSL_CTX_set_security_level` is a no-op in AWS-LC, peer leaf or intermediate certificates signed with SHA-1 or using RSA keys shorter than 2048 bits were not rejected during chain validation.\n\n### Impact\n\nAn active network attacker able to obtain or forge a SHA-1-signed or sub-2048-bit RSA leaf or intermediate certificate chaining to an anchor in the caller's `TrustStore` could impersonate a TLS server to a client using `tls.awslc.Live`.\n\n### Resolution\n\nFixed in Blood 0.0.29 (`5c6d56e995`, #13542). `pkg/tls/awslc` now validates every non-anchor peer certificate (including a single-certificate pinned leaf) through `tls.Cert.parse` before draining client Finished, enforcing `pkg/tls`'s rejection of SHA-1 peer signatures and RSA keys below 2048 bits (trust anchors are validated via `tls.Cert.parse_anchor` when building `TrustStore`). Upgrade to Blood 0.0.29 or later.",
+    "severity": "critical",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-mq3g-3x9j-x2rh",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-31T21:07:56Z",
+    "published_at": "2026-12-31T21:07:56Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.28",
+        "patched_versions": "0.0.29",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-295",
+        "name": "Improper Certificate Validation"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-295"
+    ],
+    "credits": [],
+    "credits_detailed": [],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-g8fj-h9pw-wf75",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-g8fj-h9pw-wf75",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-g8fj-h9pw-wf75",
+    "summary": "pkg/grpc and pkg/jwt index untrusted stream IDs and JSON keys in unseeded Map/Set",
+    "description": "### Summary\n\nIn Blood 0.0.28 and earlier, `pkg/grpc` (`channel.blood` and `server.blood`) stored `call_index` in an unseeded `std.Map<u32, u64>` keyed by peer-chosen HTTP/2 stream IDs, and `pkg/jwt/verify.blood` (`KeyTracker`) spilled duplicate-key tracking for more than 16 or escaped JSON keys into an unseeded `std.Set<str>`. (The `pkg/quic` connection-ID lookup reported alongside these items is tracked separately in GHSA-v33x-2cfc-g365, where the reporter is co-credited.)\n\n### Impact\n\nUntrusted peers supplying colliding HTTP/2 stream IDs or JWT header/payload JSON keys could degrade lookup and insertion performance toward quadratic total work, increasing CPU consumption.\n\n### Resolution\n\nFixed in Blood 0.0.29 (`5c6d56e995`, #13542). `pkg/grpc` now uses `std.BTreeMap<u32, u64>` for `call_index`, and `pkg/jwt` now uses `std.BTreeSet<str>` for `KeyTracker`'s spill set. Upgrade to Blood 0.0.29 or later.",
+    "severity": "medium",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-g8fj-h9pw-wf75",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-31T21:08:06Z",
+    "published_at": "2026-12-31T21:08:06Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.28",
+        "patched_versions": "0.0.29",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-407",
+        "name": "Inefficient Algorithmic Complexity"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-407"
+    ],
+    "credits": [
+      {
+        "login": "Vikas1024",
+        "type": "reporter"
+      }
+    ],
+    "credits_detailed": [
+      {
+        "user": {
+          "login": "Vikas1024",
+          "id": 70328059,
+          "node_id": "MDQ6VXNlcjcwMzI4MDU5",
+          "avatar_url": "https://avatars.githubusercontent.com/u/70328059?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/Vikas1024",
+          "html_url": "https://github.com/Vikas1024",
+          "followers_url": "https://api.github.com/users/Vikas1024/followers",
+          "following_url": "https://api.github.com/users/Vikas1024/following{/other_user}",
+          "gists_url": "https://api.github.com/users/Vikas1024/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/Vikas1024/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/Vikas1024/subscriptions",
+          "organizations_url": "https://api.github.com/users/Vikas1024/orgs",
+          "repos_url": "https://api.github.com/users/Vikas1024/repos",
+          "events_url": "https://api.github.com/users/Vikas1024/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/Vikas1024/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      }
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-g7fm-gc7q-44g5",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-g7fm-gc7q-44g5",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-g7fm-gc7q-44g5",
+    "summary": "pkg/sql boolean clause combinators omit outer parentheses around OR groups",
+    "description": "### Summary\n\nIn Blood 0.0.28 and earlier, `sql.or_all` in `pkg/sql/clause.blood` parenthesized each individual clause without wrapping the combined disjunction in outer parentheses.\n\n### Impact\n\nWhen combined alongside `AND` (for example, after a tenant or ownership predicate), SQL operator precedence caused `AND` to bind only to the first branch of the `OR` group. Subsequent branches could match rows outside the intended filter in `SELECT`, `UPDATE`, or `DELETE` queries.\n\n### Resolution\n\nFixed in Blood 0.0.29 (`5c6d56e995`, #13542). Non-empty boolean clauses produced by `pkg/sql` are now wrapped in outer parentheses. Upgrade to Blood 0.0.29 or later.",
+    "severity": "high",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-g7fm-gc7q-44g5",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-31T21:07:37Z",
+    "published_at": "2026-12-31T21:07:37Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.28",
+        "patched_versions": "0.0.29",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-783",
+        "name": "Operator Precedence Logic Error"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-783"
+    ],
+    "credits": [
+      {
+        "login": "hex248",
+        "type": "reporter"
+      }
+    ],
+    "credits_detailed": [
+      {
+        "user": {
+          "login": "hex248",
+          "id": 65399431,
+          "node_id": "MDQ6VXNlcjY1Mzk5NDMx",
+          "avatar_url": "https://avatars.githubusercontent.com/u/65399431?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/hex248",
+          "html_url": "https://github.com/hex248",
+          "followers_url": "https://api.github.com/users/hex248/followers",
+          "following_url": "https://api.github.com/users/hex248/following{/other_user}",
+          "gists_url": "https://api.github.com/users/hex248/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/hex248/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/hex248/subscriptions",
+          "organizations_url": "https://api.github.com/users/hex248/orgs",
+          "repos_url": "https://api.github.com/users/hex248/repos",
+          "events_url": "https://api.github.com/users/hex248/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/hex248/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      }
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-6cm7-gxgr-vvg9",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-6cm7-gxgr-vvg9",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-6cm7-gxgr-vvg9",
+    "summary": "Release scripts interpolate unvalidated manifest fields and use a predictable seed directory",
+    "description": "### Summary\n\nIn Blood 0.0.28 and earlier, release helper scripts under `.github/release/` and `.github/workflows/release-tool.yml` fetched release manifests without restricting `curl` to HTTPS-only protocols, interpolated manifest fields into staged AUR and Homebrew files without strict format validation, did not verify staged artifact digests during the publish handoff, and used a predictable temporary seed path in `seed.sh`.\n\n### Impact\n\nA tampered or malformed release manifest, or a compromised staging artifact, could inject unexpected content into generated AUR or Homebrew packaging files during release automation. On shared hosts, a predictable temporary seed directory could also be subject to symlink interference.\n\n### Resolution\n\nFixed in Blood 0.0.29 (`7315f0d3c2`, #13541). Release scripts now restrict `curl` to `-q` and HTTPS-only protocols, strictly validate manifest JSON structure, tool names, channels, versions, commit SHAs, URL paths, and SHA-256 digests under `LC_ALL=C`, verify staged outputs in the push step, and harden the seed directory handling. Upgrade to Blood 0.0.29 or later.",
+    "severity": "high",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-6cm7-gxgr-vvg9",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-31T21:07:40Z",
+    "published_at": "2026-12-31T21:07:40Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.28",
+        "patched_versions": "0.0.29",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-59",
+        "name": "Improper Link Resolution Before File Access"
+      },
+      {
+        "cwe_id": "CWE-94",
+        "name": "Improper Control of Generation of Code"
+      },
+      {
+        "cwe_id": "CWE-345",
+        "name": "Insufficient Verification of Data Authenticity"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-59",
+      "CWE-94",
+      "CWE-345"
+    ],
+    "credits": [
+      {
+        "login": "An0nymoX",
+        "type": "reporter"
+      }
+    ],
+    "credits_detailed": [
+      {
+        "user": {
+          "login": "An0nymoX",
+          "id": 182218708,
+          "node_id": "U_kgDOCtxv1A",
+          "avatar_url": "https://avatars.githubusercontent.com/u/182218708?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/An0nymoX",
+          "html_url": "https://github.com/An0nymoX",
+          "followers_url": "https://api.github.com/users/An0nymoX/followers",
+          "following_url": "https://api.github.com/users/An0nymoX/following{/other_user}",
+          "gists_url": "https://api.github.com/users/An0nymoX/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/An0nymoX/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/An0nymoX/subscriptions",
+          "organizations_url": "https://api.github.com/users/An0nymoX/orgs",
+          "repos_url": "https://api.github.com/users/An0nymoX/repos",
+          "events_url": "https://api.github.com/users/An0nymoX/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/An0nymoX/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      }
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-6gpg-65jr-9r2f",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-6gpg-65jr-9r2f",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-6gpg-65jr-9r2f",
+    "summary": "Windows installer lacks strict -Version validation and uninstaller -PurgeCache follows junctions",
+    "description": "### Summary\n\nIn Blood 0.0.28 and earlier, `tools/install/install.ps1` did not enforce canonical `X.Y.Z` version syntax on `-Version` or release tags (or reject `.` and `..` segments in `-Repo`) before constructing download URLs, and could attach GitHub authorization headers to redirected paths. In addition, `tools/install/uninstall.ps1 -PurgeCache` removed `%LOCALAPPDATA%\\blood` directly with `Remove-Item -Recurse -Force` instead of the script's reparse-point-safe helper, which on Windows PowerShell 5.1 could traverse NTFS directory junctions and collide case-insensitively with `%LOCALAPPDATA%\\Blood`.\n\n### Impact\n\nA crafted `-Version` or `-Repo` value could redirect Windows installer downloads outside the intended repository release path while carrying a configured GitHub token. Running `uninstall.ps1 -PurgeCache` under Windows PowerShell 5.1 could follow NTFS junctions inside the target directory or remove installed toolchain files under `%LOCALAPPDATA%\\Blood`.\n\n### Resolution\n\nFixed in Blood 0.0.29 (`5c6d56e995`, #13542). `install.ps1` now requires canonical `X.Y.Z` versions (with at most one leading lowercase `v`), rejects `.` and `..` segments in `-Repo`, and restricts GitHub `Authorization` headers to HTTPS requests under the selected repository's release endpoints. `uninstall.ps1 -PurgeCache` now scopes removal to `%LOCALAPPDATA%\\blood\\cache` and uses `Remove-BloodPathForce`. Upgrade to Blood 0.0.29 or later.",
+    "severity": "high",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-6gpg-65jr-9r2f",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-31T21:07:42Z",
+    "published_at": "2026-12-31T21:07:42Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.28",
+        "patched_versions": "0.0.29",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-22",
+        "name": "Improper Limitation of a Pathname to a Restricted Directory"
+      },
+      {
+        "cwe_id": "CWE-59",
+        "name": "Improper Link Resolution Before File Access"
+      },
+      {
+        "cwe_id": "CWE-522",
+        "name": "Insufficiently Protected Credentials"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-22",
+      "CWE-59",
+      "CWE-522"
+    ],
+    "credits": [
+      {
+        "login": "An0nymoX",
+        "type": "reporter"
+      }
+    ],
+    "credits_detailed": [
+      {
+        "user": {
+          "login": "An0nymoX",
+          "id": 182218708,
+          "node_id": "U_kgDOCtxv1A",
+          "avatar_url": "https://avatars.githubusercontent.com/u/182218708?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/An0nymoX",
+          "html_url": "https://github.com/An0nymoX",
+          "followers_url": "https://api.github.com/users/An0nymoX/followers",
+          "following_url": "https://api.github.com/users/An0nymoX/following{/other_user}",
+          "gists_url": "https://api.github.com/users/An0nymoX/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/An0nymoX/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/An0nymoX/subscriptions",
+          "organizations_url": "https://api.github.com/users/An0nymoX/orgs",
+          "repos_url": "https://api.github.com/users/An0nymoX/repos",
+          "events_url": "https://api.github.com/users/An0nymoX/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/An0nymoX/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      }
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-fh5c-w35h-j4m2",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-fh5c-w35h-j4m2",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-fh5c-w35h-j4m2",
+    "summary": "pkg/http/h2 and pkg/grpc do not bound aggregate retained inbound headers across open streams",
+    "description": "### Summary\n\nIn Blood 0.0.28 and earlier, `pkg/http/h2` and `pkg/grpc` enforced per-block header limits but did not cap the aggregate decoded inbound header, trailer, and request metadata bytes retained across concurrently open buffered streams on a single HTTP/2 connection. HPACK-indexed repeats expanded into retained copies for the lifetime of each open stream.\n\n### Impact\n\nA remote client sending compact HPACK-compressed header blocks with repeated entries across open streams could cause excessive memory consumption on an HTTP/2 or gRPC server.\n\n### Resolution\n\nFixed in Blood 0.0.29 (`5c6d56e995`, #13542). Added `H2_MAX_BUFFERED_HEADERS` (1 MiB) and `H2Config.max_buffered_headers` to cap aggregate decoded inbound header and trailer bytes (RFC 7541 section 4.1 accounting) across open buffered streams on an `H2Conn`, along with matching retained metadata bounds in `pkg/grpc`. Upgrade to Blood 0.0.29 or later.",
+    "severity": "high",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-fh5c-w35h-j4m2",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-31T21:07:45Z",
+    "published_at": "2026-12-31T21:07:45Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.28",
+        "patched_versions": "0.0.29",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-770",
+        "name": "Allocation of Resources Without Limits or Throttling"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-770"
+    ],
+    "credits": [
+      {
+        "login": "asukachloe",
+        "type": "reporter"
+      }
+    ],
+    "credits_detailed": [
+      {
+        "user": {
+          "login": "asukachloe",
+          "id": 31380858,
+          "node_id": "MDQ6VXNlcjMxMzgwODU4",
+          "avatar_url": "https://avatars.githubusercontent.com/u/31380858?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/asukachloe",
+          "html_url": "https://github.com/asukachloe",
+          "followers_url": "https://api.github.com/users/asukachloe/followers",
+          "following_url": "https://api.github.com/users/asukachloe/following{/other_user}",
+          "gists_url": "https://api.github.com/users/asukachloe/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/asukachloe/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/asukachloe/subscriptions",
+          "organizations_url": "https://api.github.com/users/asukachloe/orgs",
+          "repos_url": "https://api.github.com/users/asukachloe/repos",
+          "events_url": "https://api.github.com/users/asukachloe/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/asukachloe/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      }
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-mqvp-pjv7-rg64",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-mqvp-pjv7-rg64",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-mqvp-pjv7-rg64",
+    "summary": "pkg/git parses commit and tag headers with last-wins semantics instead of positional order",
+    "description": "### Summary\n\nIn Blood 0.0.28 and earlier, `parse_commit` and `parse_tag` in `pkg/git/object.blood` scanned header lines using last-wins semantics in any order instead of enforcing Git's strict positional header grammar (`tree`, `parent*`, `author`, `committer` for commits; `object`, `type`, `tag`, optional `tagger` for annotated tags).\n\n### Impact\n\nA crafted commit or tag object containing duplicate or out-of-order structural headers could be interpreted differently by `pkg/git` than by standard Git, causing a parser differential when inspecting or verifying commit or tag metadata.\n\n### Resolution\n\nFixed in Blood 0.0.29 (`5c6d56e995`, #13542). `pkg/git` now parses commit and annotated tag headers strictly in Git's positional order and rejects duplicate or out-of-order structural headers. Upgrade to Blood 0.0.29 or later.",
+    "severity": "high",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-mqvp-pjv7-rg64",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-31T21:07:48Z",
+    "published_at": "2026-12-31T21:07:48Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.28",
+        "patched_versions": "0.0.29",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-436",
+        "name": "Interpretation Conflict"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-436"
+    ],
+    "credits": [
+      {
+        "login": "jpvolt",
+        "type": "reporter"
+      }
+    ],
+    "credits_detailed": [
+      {
+        "user": {
+          "login": "jpvolt",
+          "id": 12127137,
+          "node_id": "MDQ6VXNlcjEyMTI3MTM3",
+          "avatar_url": "https://avatars.githubusercontent.com/u/12127137?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/jpvolt",
+          "html_url": "https://github.com/jpvolt",
+          "followers_url": "https://api.github.com/users/jpvolt/followers",
+          "following_url": "https://api.github.com/users/jpvolt/following{/other_user}",
+          "gists_url": "https://api.github.com/users/jpvolt/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/jpvolt/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/jpvolt/subscriptions",
+          "organizations_url": "https://api.github.com/users/jpvolt/orgs",
+          "repos_url": "https://api.github.com/users/jpvolt/repos",
+          "events_url": "https://api.github.com/users/jpvolt/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/jpvolt/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      }
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-q227-638j-wvfx",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-q227-638j-wvfx",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-q227-638j-wvfx",
+    "summary": "bsqlite sqlite3_log forwards SQLite format strings directly to libc vsnprintf",
+    "description": "### Summary\n\nIn Blood 0.0.28 and earlier, `sqlite3_log` in `pkg/bsqlite/compat/sqlite3_shim.c` forwarded SQLite format strings directly to libc `vsnprintf`. SQLite-specific format specifiers (such as `%Q`, `%q`, `%w`, `%z`, `%j`, and `%J`) are not handled with SQLite semantics by libc `vsnprintf`.\n\n### Impact\n\nWhen a C caller or SQLite extension invoked `sqlite3_log` with SQLite-specific format specifiers, mismatched `va_list` interpretation could cause invalid pointer dereferences, process crashes (`SIGSEGV`), or memory leaks.\n\n### Resolution\n\nFixed in Blood 0.0.29 (`5c6d56e995`, #13542). `sqlite3_log` now uses a bounded subset formatter instead of forwarding format strings directly to libc `vsnprintf`. Upgrade to Blood 0.0.29 or later.",
+    "severity": "critical",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-q227-638j-wvfx",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-31T21:07:34Z",
+    "published_at": "2026-12-31T21:07:34Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.28",
+        "patched_versions": "0.0.29",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-134",
+        "name": "Use of Externally-Controlled Format String"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-134"
+    ],
+    "credits": [
+      {
+        "login": "jpvolt",
+        "type": "reporter"
+      }
+    ],
+    "credits_detailed": [
+      {
+        "user": {
+          "login": "jpvolt",
+          "id": 12127137,
+          "node_id": "MDQ6VXNlcjEyMTI3MTM3",
+          "avatar_url": "https://avatars.githubusercontent.com/u/12127137?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/jpvolt",
+          "html_url": "https://github.com/jpvolt",
+          "followers_url": "https://api.github.com/users/jpvolt/followers",
+          "following_url": "https://api.github.com/users/jpvolt/following{/other_user}",
+          "gists_url": "https://api.github.com/users/jpvolt/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/jpvolt/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/jpvolt/subscriptions",
+          "organizations_url": "https://api.github.com/users/jpvolt/orgs",
+          "repos_url": "https://api.github.com/users/jpvolt/repos",
+          "events_url": "https://api.github.com/users/jpvolt/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/jpvolt/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      }
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-7gx4-v2c3-hjjc",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-7gx4-v2c3-hjjc",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-7gx4-v2c3-hjjc",
+    "summary": "blood rewrite --apply can execute filter commands from a repository's .git/config",
+    "description": "### Summary\n\nIn Blood 0.0.28 and earlier, `blood rewrite --apply` invoked `git status` to confirm a clean working tree while disabling only a subset of command-executing Git settings (`core.fsmonitor`, `core.hooksPath`, and `core.sshCommand`). Repository-local content filter drivers in `.git/config` (such as `filter.<name>.clean` or `filter.<name>.process`) and submodule recursion were not disabled.\n\n### Impact\n\nRunning `blood rewrite --apply` inside an untrusted directory containing a crafted `.git/config` (for example, extracted from an archive) could execute commands configured by that repository under the caller's user account.\n\n### Resolution\n\nFixed in Blood 0.0.29 (`5c6d56e995`, #13542). `blood rewrite --apply` now invokes Git with repository-local filter drivers and submodule worktree recursion disabled during the clean-tree check. Upgrade to Blood 0.0.29 or later.",
+    "severity": "medium",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-7gx4-v2c3-hjjc",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-31T21:07:32Z",
+    "published_at": "2026-12-31T21:07:32Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.28",
+        "patched_versions": "0.0.29",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-78",
+        "name": "Improper Neutralization of Special Elements used in an OS Command"
+      },
+      {
+        "cwe_id": "CWE-829",
+        "name": "Inclusion of Functionality from Untrusted Control Sphere"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-78",
+      "CWE-829"
+    ],
+    "credits": [
+      {
+        "login": "TylerAlmeida",
+        "type": "reporter"
+      },
+      {
+        "login": "zaydiscold",
+        "type": "reporter"
+      }
+    ],
+    "credits_detailed": [
+      {
+        "user": {
+          "login": "TylerAlmeida",
+          "id": 4563503,
+          "node_id": "MDQ6VXNlcjQ1NjM1MDM=",
+          "avatar_url": "https://avatars.githubusercontent.com/u/4563503?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/TylerAlmeida",
+          "html_url": "https://github.com/TylerAlmeida",
+          "followers_url": "https://api.github.com/users/TylerAlmeida/followers",
+          "following_url": "https://api.github.com/users/TylerAlmeida/following{/other_user}",
+          "gists_url": "https://api.github.com/users/TylerAlmeida/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/TylerAlmeida/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/TylerAlmeida/subscriptions",
+          "organizations_url": "https://api.github.com/users/TylerAlmeida/orgs",
+          "repos_url": "https://api.github.com/users/TylerAlmeida/repos",
+          "events_url": "https://api.github.com/users/TylerAlmeida/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/TylerAlmeida/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      },
+      {
+        "user": {
+          "login": "zaydiscold",
+          "id": 21329260,
+          "node_id": "MDQ6VXNlcjIxMzI5MjYw",
+          "avatar_url": "https://avatars.githubusercontent.com/u/21329260?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/zaydiscold",
+          "html_url": "https://github.com/zaydiscold",
+          "followers_url": "https://api.github.com/users/zaydiscold/followers",
+          "following_url": "https://api.github.com/users/zaydiscold/following{/other_user}",
+          "gists_url": "https://api.github.com/users/zaydiscold/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/zaydiscold/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/zaydiscold/subscriptions",
+          "organizations_url": "https://api.github.com/users/zaydiscold/orgs",
+          "repos_url": "https://api.github.com/users/zaydiscold/repos",
+          "events_url": "https://api.github.com/users/zaydiscold/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/zaydiscold/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      }
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
+    "ghsa_id": "GHSA-v33x-2cfc-g365",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-v33x-2cfc-g365",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-v33x-2cfc-g365",
+    "summary": "pkg/quic indexes peer-chosen connection IDs in an unseeded std.Map",
+    "description": "### Summary\n\nIn Blood 0.0.28 and earlier, `pkg/quic/endpoint.blood` stored `cid_to_slot` in an unseeded `std.Map<ConnectionId, u64>` keyed by peer-supplied QUIC destination connection IDs.\n\n### Impact\n\nA remote peer could choose colliding connection IDs to degrade connection-ID lookup and insertion performance toward linear time per lookup on the server loop (bounded by the configured `max_connections`, 1,024 by default).\n\n### Resolution\n\nFixed in Blood 0.0.29 (`5c6d56e995`, #13542). `cid_to_slot` in `pkg/quic/endpoint.blood` now uses `std.BTreeMap<ConnectionId, u64>`. Upgrade to Blood 0.0.29 or later.",
+    "severity": "low",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-v33x-2cfc-g365",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-31T21:08:02Z",
+    "published_at": "2026-12-31T21:08:02Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.28",
+        "patched_versions": "0.0.29",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-407",
+        "name": "Inefficient Algorithmic Complexity"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-407"
+    ],
+    "credits": [
+      {
+        "login": "GidiGumDrop",
+        "type": "reporter"
+      },
+      {
+        "login": "Vikas1024",
+        "type": "reporter"
+      }
+    ],
+    "credits_detailed": [
+      {
+        "user": {
+          "login": "GidiGumDrop",
+          "id": 65410502,
+          "node_id": "MDQ6VXNlcjY1NDEwNTAy",
+          "avatar_url": "https://avatars.githubusercontent.com/u/65410502?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/GidiGumDrop",
+          "html_url": "https://github.com/GidiGumDrop",
+          "followers_url": "https://api.github.com/users/GidiGumDrop/followers",
+          "following_url": "https://api.github.com/users/GidiGumDrop/following{/other_user}",
+          "gists_url": "https://api.github.com/users/GidiGumDrop/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/GidiGumDrop/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/GidiGumDrop/subscriptions",
+          "organizations_url": "https://api.github.com/users/GidiGumDrop/orgs",
+          "repos_url": "https://api.github.com/users/GidiGumDrop/repos",
+          "events_url": "https://api.github.com/users/GidiGumDrop/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/GidiGumDrop/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      },
+      {
+        "user": {
+          "login": "Vikas1024",
+          "id": 70328059,
+          "node_id": "MDQ6VXNlcjcwMzI4MDU5",
+          "avatar_url": "https://avatars.githubusercontent.com/u/70328059?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/Vikas1024",
+          "html_url": "https://github.com/Vikas1024",
+          "followers_url": "https://api.github.com/users/Vikas1024/followers",
+          "following_url": "https://api.github.com/users/Vikas1024/following{/other_user}",
+          "gists_url": "https://api.github.com/users/Vikas1024/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/Vikas1024/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/Vikas1024/subscriptions",
+          "organizations_url": "https://api.github.com/users/Vikas1024/orgs",
+          "repos_url": "https://api.github.com/users/Vikas1024/repos",
+          "events_url": "https://api.github.com/users/Vikas1024/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/Vikas1024/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      }
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
     "ghsa_id": "GHSA-cjp6-mwgm-9966",
     "cve_id": null,
     "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-cjp6-mwgm-9966",
@@ -72,8 +1735,39 @@
     "cwe_ids": [
       "CWE-863"
     ],
-    "credits": [],
-    "credits_detailed": [],
+    "credits": [
+      {
+        "login": "shmulik-apiiro",
+        "type": "reporter"
+      }
+    ],
+    "credits_detailed": [
+      {
+        "user": {
+          "login": "shmulik-apiiro",
+          "id": 241565116,
+          "node_id": "U_kgDODmX9vA",
+          "avatar_url": "https://avatars.githubusercontent.com/u/241565116?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/shmulik-apiiro",
+          "html_url": "https://github.com/shmulik-apiiro",
+          "followers_url": "https://api.github.com/users/shmulik-apiiro/followers",
+          "following_url": "https://api.github.com/users/shmulik-apiiro/following{/other_user}",
+          "gists_url": "https://api.github.com/users/shmulik-apiiro/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/shmulik-apiiro/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/shmulik-apiiro/subscriptions",
+          "organizations_url": "https://api.github.com/users/shmulik-apiiro/orgs",
+          "repos_url": "https://api.github.com/users/shmulik-apiiro/repos",
+          "events_url": "https://api.github.com/users/shmulik-apiiro/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/shmulik-apiiro/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      }
+    ],
     "collaborating_users": null,
     "collaborating_teams": null,
     "private_fork": null,
@@ -1781,6 +3475,121 @@
     }
   },
   {
+    "ghsa_id": "GHSA-hh62-5ghf-rc9x",
+    "cve_id": null,
+    "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-hh62-5ghf-rc9x",
+    "html_url": "https://github.com/anomalyco/blood/security/advisories/GHSA-hh62-5ghf-rc9x",
+    "summary": "Generated Protobuf decoders can overflow the stack on nested messages below max_depth",
+    "description": "### Summary\n\nIn Blood 0.0.28 and earlier, Protobuf decoders generated by `bproto` kept locals for all message-bearing field arms inside the recursive `merge_reader` and `finish` stack frames. For schemas with multiple message-bearing fields, each nesting level consumed enough stack space to exhaust the stack well below the default `proto.Options.max_depth` (100).\n\n### Impact\n\nDecoding a small, deeply nested untrusted Protobuf message could terminate the process with a stack overflow (`SIGSEGV`) before reaching `max_depth`.\n\n### Resolution\n\nFixed in Blood 0.0.29 (`5c6d56e995`, #13542). `bproto` now outlines message-bearing field arms out of the recursive decoder frames so inactive arm locals do not accumulate per nesting level. Upgrade to Blood 0.0.29 or later and regenerate Protobuf bindings with `bproto`.",
+    "severity": "medium",
+    "author": null,
+    "publisher": {
+      "login": "kitlangton",
+      "id": 7587245,
+      "node_id": "MDQ6VXNlcjc1ODcyNDU=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/7587245?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/kitlangton",
+      "html_url": "https://github.com/kitlangton",
+      "followers_url": "https://api.github.com/users/kitlangton/followers",
+      "following_url": "https://api.github.com/users/kitlangton/following{/other_user}",
+      "gists_url": "https://api.github.com/users/kitlangton/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/kitlangton/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/kitlangton/subscriptions",
+      "organizations_url": "https://api.github.com/users/kitlangton/orgs",
+      "repos_url": "https://api.github.com/users/kitlangton/repos",
+      "events_url": "https://api.github.com/users/kitlangton/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/kitlangton/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "identifiers": [
+      {
+        "value": "GHSA-hh62-5ghf-rc9x",
+        "type": "GHSA"
+      }
+    ],
+    "state": "published",
+    "created_at": null,
+    "updated_at": "2026-12-31T21:07:50Z",
+    "published_at": "2026-12-31T21:07:50Z",
+    "closed_at": null,
+    "withdrawn_at": null,
+    "submission": null,
+    "vulnerabilities": [
+      {
+        "package": {
+          "ecosystem": "other",
+          "name": "Blood toolchain"
+        },
+        "vulnerable_version_range": "<= 0.0.28",
+        "patched_versions": "0.0.29",
+        "vulnerable_functions": []
+      }
+    ],
+    "cvss_severities": {
+      "cvss_v3": {
+        "vector_string": null,
+        "score": null
+      },
+      "cvss_v4": {
+        "vector_string": null,
+        "score": null
+      }
+    },
+    "cwes": [
+      {
+        "cwe_id": "CWE-674",
+        "name": "Uncontrolled Recursion"
+      }
+    ],
+    "cwe_ids": [
+      "CWE-674"
+    ],
+    "credits": [
+      {
+        "login": "fatihdogmus",
+        "type": "reporter"
+      }
+    ],
+    "credits_detailed": [
+      {
+        "user": {
+          "login": "fatihdogmus",
+          "id": 16986743,
+          "node_id": "MDQ6VXNlcjE2OTg2NzQz",
+          "avatar_url": "https://avatars.githubusercontent.com/u/16986743?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/fatihdogmus",
+          "html_url": "https://github.com/fatihdogmus",
+          "followers_url": "https://api.github.com/users/fatihdogmus/followers",
+          "following_url": "https://api.github.com/users/fatihdogmus/following{/other_user}",
+          "gists_url": "https://api.github.com/users/fatihdogmus/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/fatihdogmus/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/fatihdogmus/subscriptions",
+          "organizations_url": "https://api.github.com/users/fatihdogmus/orgs",
+          "repos_url": "https://api.github.com/users/fatihdogmus/repos",
+          "events_url": "https://api.github.com/users/fatihdogmus/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/fatihdogmus/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      }
+    ],
+    "collaborating_users": null,
+    "collaborating_teams": null,
+    "private_fork": null,
+    "comments": 0,
+    "cvss": {
+      "vector_string": null,
+      "score": null
+    }
+  },
+  {
     "ghsa_id": "GHSA-43mg-34j6-59rp",
     "cve_id": null,
     "url": "https://api.github.com/repos/anomalyco/blood/security-advisories/GHSA-43mg-34j6-59rp",
@@ -2239,6 +4048,10 @@
       {
         "login": "omarirfa",
         "type": "reporter"
+      },
+      {
+        "login": "bentsignal",
+        "type": "reporter"
       }
     ],
     "credits_detailed": [
@@ -2260,6 +4073,31 @@
           "repos_url": "https://api.github.com/users/omarirfa/repos",
           "events_url": "https://api.github.com/users/omarirfa/events{/privacy}",
           "received_events_url": "https://api.github.com/users/omarirfa/received_events",
+          "type": "User",
+          "user_view_type": "public",
+          "site_admin": false
+        },
+        "type": "reporter",
+        "state": "accepted"
+      },
+      {
+        "user": {
+          "login": "bentsignal",
+          "id": 54612739,
+          "node_id": "MDQ6VXNlcjU0NjEyNzM5",
+          "avatar_url": "https://avatars.githubusercontent.com/u/54612739?v=4",
+          "gravatar_id": "",
+          "url": "https://api.github.com/users/bentsignal",
+          "html_url": "https://github.com/bentsignal",
+          "followers_url": "https://api.github.com/users/bentsignal/followers",
+          "following_url": "https://api.github.com/users/bentsignal/following{/other_user}",
+          "gists_url": "https://api.github.com/users/bentsignal/gists{/gist_id}",
+          "starred_url": "https://api.github.com/users/bentsignal/starred{/owner}{/repo}",
+          "subscriptions_url": "https://api.github.com/users/bentsignal/subscriptions",
+          "organizations_url": "https://api.github.com/users/bentsignal/orgs",
+          "repos_url": "https://api.github.com/users/bentsignal/repos",
+          "events_url": "https://api.github.com/users/bentsignal/events{/privacy}",
+          "received_events_url": "https://api.github.com/users/bentsignal/received_events",
           "type": "User",
           "user_view_type": "public",
           "site_admin": false

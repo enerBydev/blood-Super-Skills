@@ -58,7 +58,7 @@ Bleed is free and needs no account. Your files stay on your computer, in browser
 | **Exports** | `.bleed`, layered PSD, SVG, PDF, PNG, JPG, and WebP |
 | **Fonts** | 4,437 families you can search by feeling, plus installed fonts and any `.woff2` |
 | **Renderer** | WebGPU, with a WebGL2 fallback |
-| **Size** | 3.4 MiB for the whole editor, compressed with Brotli |
+| **Size** | 4.43 MiB for the core editor, compressed with Brotli (optional workers load on demand) |
 
 ## Work with an agent
 
