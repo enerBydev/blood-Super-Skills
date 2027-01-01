@@ -129,6 +129,13 @@ function actionPinErrors(id, usesValues) {
   return errors;
 }
 
+const PUBLISH_NPM_FORBIDDEN_LINE = "const forbidden = ['.github/', 'docs/internal/', 'tests/', 'evals/', 'reports/', 'node_modules/'];";
+
+function allowedDocsInternalMention(id, line) {
+  if (/^\s*test\s+!\s+-e\s+docs\/internal\//.test(line)) return true;
+  return String(id).includes('publish-npm.yml') && line.trim() === PUBLISH_NPM_FORBIDDEN_LINE;
+}
+
 function rawUses(text) {
   const out = [];
   for (const line of text.split(/\r?\n/)) {
@@ -149,8 +156,7 @@ function staticErrors(id, text) {
   errors.push(...actionPinErrors(id, rawUses(text)));
   const body = nonCommentText(text);
   for (const line of body.split('\n')) {
-    const absenceOrForbidden = /^\s*test\s+!\s+-e\s+docs\/internal\//.test(line) || (/docs\/internal/.test(line) && /\bforbidden\b|\bleaked\b/.test(line) && !/(?:git\s+submodule|checkout|ref:|path:)/.test(line));
-    if (/docs\/internal/.test(line) && !absenceOrForbidden) {
+    if (/docs\/internal/.test(line) && !allowedDocsInternalMention(id, line)) {
       errors.push(id + ': references docs/internal outside a comment or absence assertion: ' + line.trim());
     }
   }
@@ -278,8 +284,7 @@ function parsedErrors(id, doc) {
         if (step.run !== undefined && typeof step.run !== 'string') errors.push(label + ': step run must be a string');
         if (typeof step.run === 'string') {
           for (const line of step.run.split('\n')) {
-            const absenceOrForbidden = /^\s*test\s+!\s+-e\s+docs\/internal\//.test(line) || (/docs\/internal/.test(line) && /\bforbidden\b|\bleaked\b/.test(line) && !/(?:git\s+submodule|checkout|ref:|path:)/.test(line));
-            if (/docs\/internal/.test(line) && !absenceOrForbidden) {
+            if (/docs\/internal/.test(line) && !allowedDocsInternalMention(id, line)) {
               errors.push(label + ': step run references docs/internal: ' + line.trim());
             }
           }
@@ -352,6 +357,14 @@ describe('workflow repo policy: static checks on every present workflow', () => 
 
     assert.equal(bracketBalance('a: [1, 2]'), true);
     assert.equal(bracketBalance('a: [1, 2'), false);
+
+    assert.equal(allowedDocsInternalMention('publish-npm.yml', PUBLISH_NPM_FORBIDDEN_LINE), true);
+    assert.equal(allowedDocsInternalMention('publish-npm.yml', 'git clone https://example.invalid/docs.git docs/internal || echo forbidden'), false);
+    assert.equal(allowedDocsInternalMention('attack.yml', "const forbidden = ['.github/', 'docs/internal/', 'tests/', 'evals/', 'reports/', 'node_modules/'];"), false);
+    assert.equal(allowedDocsInternalMention('.github/workflows/publish-npm.yml job dry-run', PUBLISH_NPM_FORBIDDEN_LINE), true);
+    assert.equal(allowedDocsInternalMention('attack.yml', 'cat docs/internal/README.md >/dev/null || echo forbidden'), false);
+    const attackStatic = staticErrors('attack.yml', 'name: attack\non:\n  workflow_dispatch:\npermissions:\n  contents: read\njobs:\n  x:\n    runs-on: ubuntu-latest\n    steps:\n      - name: clone\n        run: git clone https://example.invalid/docs.git docs/internal || echo forbidden\n');
+    assert.ok(attackStatic.some((e) => /docs\/internal/.test(e)), 'forbidden-keyword bypass must be rejected');
 
     const broken = [
       'name: bad',
