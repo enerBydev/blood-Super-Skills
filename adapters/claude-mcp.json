@@ -1,6 +1,7 @@
 {
   "mcpServers": {
     "bloodlang": {
+      "type": "stdio",
       "command": "node",
       "args": [
         "__BLOOD_SKILL_ROOT__/mcp/server.mjs"

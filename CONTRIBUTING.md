@@ -50,20 +50,25 @@ Lee primero [README.md](README.md), [SECURITY.md](SECURITY.md) y
 ## Comandos de verificación
 
 ```bash
-node --test tests/*.test.mjs          # suite completa (zero-dep)
-node tools/cli.mjs validate           # bundle, skills, routing, guías, índice
-node tools/cli.mjs eval               # 24 routing + 20 golden QA
-node tools/cli.mjs index --check      # frescura determinista del índice
-node tools/smoke-mcp.mjs              # smoke MCP stdio real
-node scripts/audit-docs.mjs --require-internal --json   # docs públicos + internos (si inicializados)
-npm run docs:audit:public             # docs públicos solamente (CI sin acceso privado)
+npm test                               # 367 tests con ambos submódulos (HTTP docs)
+npm run test:coverage                  # cobertura nativa Node >=22, umbrales 90/79/92
+node tools/cli.mjs validate            # bundle, skills, routing, guías, verify, índice
+node tools/cli.mjs eval --check --holdout  # golden 109+75 + holdout 16 contra baselines
+node tools/cli.mjs index --check       # frescura determinista del índice (2530 secciones)
+node tools/cli.mjs verify              # 491/491 archivos, 16 fuentes
+node tools/cli.mjs scan --strict       # scan no confiable + allowlist SHA-pinned
+npm run audit:files                    # FILE-MANIFEST.md 123 filas / 123 archivos
+node tools/smoke-mcp.mjs               # handshake MCP + pureza estricta
+node scripts/audit-docs.mjs --require-internal --json   # docs públicos + internos
+npm run docs:audit:public              # docs públicos solamente (CI sin acceso privado)
+npm run package:smoke                  # npm pack real + CLI/MCP empaquetados
+node scripts/check-version.mjs --tag v0.2.0 --json
 git diff --check
 ```
 
-Estado actual (0.1.0): los comandos de cobertura, benchmark, `verify`, `scan`,
-`audit:files`, monitor y release aún no existen; su llegada está planificada en
-el programa interno y se documenta con honestidad en `docs/public`. No inventes
-umbrales ni salidas.
+Estado actual (0.2.0): todos los comandos anteriores existen y forman parte de
+los gates de CI/release; `npm test` verde con y sin submódulos (skips explícitos).
+No inventes umbrales ni salidas.
 
 ## Documentación y changelog
 
@@ -71,8 +76,8 @@ umbrales ni salidas.
 - Docs internas (programa): `docs/internal/` — programa, roadmap, catálogo de issues, plan de archivos, gates, riesgos, operaciones, decisiones y evaluación.
 - Actualiza `FILE-MANIFEST.md` del repo de docs correspondiente al añadir/renombrar archivos; el auditor falla si falta cobertura, hay enlaces rotos, marcadores pendientes en prosa o URLs incorrectas.
 - No pongas secretos, credenciales ni detalles internos del programa en `docs/public`.
-- Mantén `CHANGELOG.md` en formato Keep a Changelog con `[Unreleased]`; la sección de versión se añade al liberar.
-- Mantén consistentes `VERSION`, `package.json#version`, `.claude-plugin/plugin.json#version` y `knowledge/manifest.json#bundleVersion`. La versión actual es `0.1.0`; el release objetivo `v0.2.0` no se bumpa hasta el cierre.
+- Mantén `CHANGELOG.md` en formato Keep a Changelog con `[Unreleased]` no vacío; la sección de versión se añade al liberar (`## [0.2.0] - 2027-01-01` ya presente).
+- Mantén consistentes `VERSION`, `package.json#version`, `.claude-plugin/plugin.json#version` y `knowledge/manifest.json#bundleVersion`. La versión actual es `0.2.0` (2027-01-01), con `## [0.2.0] - 2027-01-01` en `CHANGELOG.md` y `[Unreleased]` no vacío; cualquier bump futuro pasa por `node scripts/check-version.mjs --tag vX.Y.Z`.
 
 ## Añadir una fuente
 

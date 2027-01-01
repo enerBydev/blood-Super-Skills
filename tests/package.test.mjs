@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { P } from '../tools/lib.mjs';
 
 const root = P.root;
+const expectVersion = readFileSync(join(root, 'VERSION'), 'utf8').trim();
 const npmProbe = spawnSync('npm', ['--version'], { encoding: 'utf8' });
 const tarProbe = spawnSync('tar', ['--version'], { encoding: 'utf8' });
 const skip = npmProbe.status !== 0
@@ -83,7 +84,7 @@ describe('package smoke: npm pack tarball', () => {
     try { parsedPack = JSON.parse(pack.stdout); } catch (e) { assert.fail('npm pack --json output is not JSON: ' + pack.stdout.slice(0, 500)); }
     const packInfo = Array.isArray(parsedPack) ? parsedPack[0] : (parsedPack[0] ?? Object.values(parsedPack)[0]);
     assert.equal(packInfo.name, 'blood-super-skills');
-    assert.equal(packInfo.version, '0.1.0');
+    assert.equal(packInfo.version, expectVersion);
     const tgzs = readdirSync(dir).filter((name) => name.endsWith('.tgz'));
     assert.equal(tgzs.length, 1, 'expected exactly one tarball');
     const tgzPath = join(dir, tgzs[0]);
@@ -134,7 +135,7 @@ describe('package smoke: npm pack tarball', () => {
     assert.ok(existsSync(join(pkgDir, 'package.json')));
     const pkgJson = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
     assert.equal(pkgJson.name, 'blood-super-skills');
-    assert.equal(pkgJson.version, '0.1.0');
+    assert.equal(pkgJson.version, expectVersion);
     assert.equal(pkgJson.engines.node, '>=20');
     assert.equal(pkgJson.bin.bloodlang, 'tools/cli.mjs');
     assert.equal(pkgJson.bin['blood-super-skills'], 'tools/cli.mjs');
@@ -162,7 +163,7 @@ describe('package smoke: npm pack tarball', () => {
     assert.equal(status.stderr, '');
     const statusJson = JSON.parse(status.stdout);
     assert.equal(statusJson.skill, 'blood-super-skills');
-    assert.equal(statusJson.version, '0.1.0');
+    assert.equal(statusJson.version, expectVersion);
     assert.match(statusJson.bloodLatest, /^v0\.0\.\d+$/);
     assert.ok(statusJson.index.sections > 2000);
     assert.ok(statusJson.lockedSources >= 14);

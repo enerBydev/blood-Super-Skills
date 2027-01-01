@@ -55,6 +55,9 @@ const PUBLIC_REQUIRED = [
   'adr/ADR-0006-branch-model.md',
   'adr/ADR-0007-dev-eval-loop-worktree.md',
   'adr/ADR-0008-provenance-untrusted-content.md',
+  'adr/ADR-0009-observability-five-pillars.md',
+  'adr/ADR-0010-provenance-scan-file-manifest.md',
+  'adr/ADR-0011-ci-release-topology.md',
 ];
 
 const INTERNAL_REQUIRED = [
@@ -137,6 +140,16 @@ function brokenRelativeLinks(baseDir, relFile, text) {
       : resolve(dirname(join(baseDir, relFile)), target);
     const rootAbs = resolve(baseDir);
     const inside = resolved === rootAbs || resolved.startsWith(rootAbs + sep);
+    if (inside && !existsSync(resolved)) {
+      // Uninitialized docs submodules have no content in a plain clone; links
+      // into them are validated only when that docs repo is initialized, while
+      // links inside initialized docs stay strictly checked.
+      const publicRoot = resolve(rootAbs, 'docs', 'public');
+      const internalRoot = resolve(rootAbs, 'docs', 'internal');
+      const inDocs = (dir) => resolved === dir || resolved.startsWith(dir + sep);
+      if (inDocs(publicRoot) && !existsSync(join(publicRoot, 'README.md'))) continue;
+      if (inDocs(internalRoot) && !existsSync(join(internalRoot, 'README.md'))) continue;
+    }
     if (!inside || !existsSync(resolved)) broken.push(`${relFile} -> ${rawTarget}`);
   }
   return broken;
@@ -297,7 +310,7 @@ describe('governance: public docs', () => {
   test('ADR index and ADR records are consistent', { skip: publicReady ? false : 'docs/public is not initialized' }, () => {
     const adrDir = join(docsPublic, 'adr');
     const files = readdirSync(adrDir).filter((f) => /^ADR-\d{4}-.+\.md$/.test(f)).sort();
-    assert.equal(files.length, 8, `expected 8 ADR records, found ${files.length}`);
+    assert.ok(files.length >= 11, `expected at least 11 ADR records, found ${files.length}`);
     const index = readAbs(join(adrDir, 'README.md'));
     const indexTargets = findLinks(index);
     for (const file of files) {
@@ -309,7 +322,7 @@ describe('governance: public docs', () => {
       assert.match(text, /^## Status\n\n(?:proposed|accepted|superseded by \d{4}|deprecated)\b/m, `${file} has invalid status`);
       assert.match(text, /^# ADR-\d{4} — /m, `${file} missing title`);
     }
-    for (const n of ['0001', '0005', '0008']) {
+    for (const n of ['0001', '0005', '0008', '0009', '0010', '0011']) {
       assert.ok(files.some((f) => f.startsWith(`ADR-${n}-`)), `missing ADR-${n}`);
     }
     const publicReadme = readAbs(join(docsPublic, 'README.md'));
@@ -341,9 +354,12 @@ describe('governance: public docs', () => {
     for (const pillar of ['monitorear', 'medir', 'trazar', 'observar', 'testear']) {
       assert.ok(obs.includes(pillar), `OBSERVABILITY missing pillar ${pillar}`);
     }
-    assert.ok(obs.includes('planned') && obs.includes('0.1.0'));
+    assert.ok(obs.includes('implemented'));
+    assert.ok(obs.includes(version));
     const release = readAbs(join(docsPublic, 'RELEASE.md')).toLowerCase();
-    assert.ok(release.includes('not released yet') || release.includes('not released'));
+    assert.ok(release.includes('0.2.0'));
+    assert.match(release, /no npm package has been published/);
+    assert.ok(release.includes('not yet performed') || release.includes('pending'));
   });
 });
 
@@ -373,8 +389,12 @@ describe('governance: internal docs', () => {
       assert.match(section, /\*\*Aceptación:\*\*/, `${id} missing acceptance`);
       assert.ok(section.includes(`https://github.com/enerBydev/blood-Super-Skills/issues/${issueNumber}`), `${id} missing GitHub issue URL`);
     }
-    assert.match(catalog, /ISS-001 \| #3 \|.*\*\*Cerrado\*\*/);
-    assert.match(catalog, /ISS-002 \| #4 \|.*\*\*En curso\*\*/);
+    for (let i = 1; i <= 9; i++) {
+      const id = `ISS-${String(i).padStart(3, '0')}`;
+      const n = i + 2;
+      assert.match(catalog, new RegExp(`${id} \\| #${n} \\|.*\\*\\*Cerrado\\*\\*`), `${id} should be Cerrado in summary table`);
+    }
+    assert.match(catalog, /ISS-010 \| #12 \|.*\*\*Preparado\*\*/);
   });
 
   test('quality gates define states without invented thresholds', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
@@ -383,12 +403,12 @@ describe('governance: internal docs', () => {
       assert.ok(gates.includes(`\`${state}\``) || gates.includes(state), `QUALITY-GATES missing state ${state}`);
     }
     assert.match(gates, /no se inventa/i);
-    assert.match(gates, /64 tests/);
-    assert.match(gates, /44\/44/);
+    assert.match(gates, /367 tests/);
+    assert.match(gates, /184\/184/);
     assert.match(gates, /cobertura/i);
     assert.match(gates, /benchmark/i);
     assert.match(gates, /evals/i);
-    assert.match(gates, /2523 secciones/);
+    assert.match(gates, /2530 secciones/);
   });
 
   test('risk register includes ISS-001 residuals and model fallback', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {

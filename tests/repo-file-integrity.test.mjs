@@ -173,6 +173,7 @@ describe('repo file integrity: root files backed by real checks', () => {
     assert.ok(existsSync(join(root, 'mcp/server.mjs')));
 
     const claude = JSON.parse(read('adapters/claude-mcp.json'));
+    assert.equal(claude.mcpServers.bloodlang.type, 'stdio');
     assert.ok(claude.mcpServers.bloodlang.args.includes('__BLOOD_SKILL_ROOT__/mcp/server.mjs'));
     const opencode = JSON.parse(read('adapters/opencode-mcp.json'));
     assert.equal(opencode.mcp.servers.bloodlang.type, 'local');

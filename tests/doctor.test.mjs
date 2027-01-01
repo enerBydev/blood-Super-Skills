@@ -1,12 +1,13 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { P } from '../tools/lib.mjs';
 
 const root = P.root;
+const expectVersion = readFileSync(join(root, 'VERSION'), 'utf8').trim();
 const cli = join(root, 'tools', 'cli.mjs');
 
 function writeRel(base, rel, content) {
@@ -60,7 +61,7 @@ describe('bloodlang doctor --json', () => {
     assert.match(report.node.version, /^\d+\.\d+\.\d+/);
     assert.ok(report.node.major >= 20);
     assert.equal(report.bundle.ok, true);
-    assert.equal(report.bundle.version, '0.1.0');
+    assert.equal(report.bundle.version, expectVersion);
     assert.match(report.bundle.bloodLatest, /^v0\.0\.\d+$/);
     assert.equal(report.bundle.skills, 6);
     assert.ok(report.bundle.sources >= 14);

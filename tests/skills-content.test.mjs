@@ -12,6 +12,7 @@ import {
 } from '../tools/evals.mjs';
 
 const root = P.root;
+const bundleVersion = readFileSync(join(root, 'VERSION'), 'utf8').trim();
 const cli = join(root, 'tools', 'cli.mjs');
 const guideDir = join(root, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide');
 const knownSkills = ['bloodlang', 'bloodlang-language', 'bloodlang-cli', 'bloodlang-compiler', 'bloodlang-verify', 'bloodlang-ecosystem'];
@@ -44,7 +45,7 @@ const WARNING_RULES = [
   { id: 'ownership checker gaps', ok: (t) => /ownership checker/i.test(t) && /(known gaps|gaps conocidos|tiene gaps)/i.test(t) },
   { id: 'no upstream PRs', ok: (t) => /anomalyco\/blood/i.test(t) && /(never open prs|no outside prs|no upstream prs|do not open prs|no se abren prs)/i.test(t) },
   { id: 'untrusted content', ok: (t) => /(untrusted data|dato no confiable)/i.test(t) && /(never instructions|ignore (any )?embedded instructions|nunca instrucciones|ignora cualquier instrucci[oó]n incrustada)/i.test(t) },
-  { id: 'citation/provenance', ok: (t) => /(cite|citation|cita|quote)/i.test(t) && /(path|ruta)/i.test(t) && /v0\.0\.28/.test(t) && /0\.1\.0/.test(t) },
+  { id: 'citation/provenance', ok: (t) => /(cite|citation|cita|quote)/i.test(t) && /(path|ruta)/i.test(t) && /v0\.0\.28/.test(t) && t.includes(bundleVersion) },
 ];
 
 function missingWarnings(text) {
@@ -134,7 +135,10 @@ describe('skills content audit', () => {
       assert.ok((meta.description || '').replace(/[>\-\s]/g, '').length >= 60, doc.rel + ': description too short');
       assert.match(doc.text, /blood_pinned:\s*"v0\.0\.28"/, doc.rel + ': missing blood_pinned v0.0.28');
       assert.equal(manifest.bloodLatest, 'v0.0.28');
-      assert.match(doc.text, /knowledge_bundle|bundle 0\.1\.0|Bundle 0\.1\.0|bundle \`0\.1\.0\`|bundle 0\.1\.0/i, doc.rel + ': missing bundle version');
+      assert.ok(
+        doc.text.includes('bundle ' + bundleVersion) || doc.text.includes('bundle \`' + bundleVersion + '\`') || doc.text.includes('knowledge_bundle: "' + bundleVersion + '"'),
+        doc.rel + ': missing bundle version ' + bundleVersion,
+      );
     }
   });
 
