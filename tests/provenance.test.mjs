@@ -338,6 +338,193 @@ describe('provenance: tamper detection', () => {
   });
 });
 
+describe('provenance: top-level, source-id and metadata hardening', () => {
+  test('rejects stray top-level files, unknown source dirs and top-level symlinks', (t) => {
+    const strayFx = makeFixture(t);
+    writeRel(strayFx.dir, 'knowledge/upstream/stray.txt', 'stray\n');
+    const stray = verifyProvenance({ root: strayFx.dir });
+    assert.equal(stray.ok, false);
+    assert.equal(stray.summary.extra, 1);
+    assert.match(stray.errors.join('\n'), /extra top-level file: stray\.txt/);
+
+    const rogueFx = makeFixture(t);
+    writeRel(rogueFx.dir, 'knowledge/upstream/rogue/README.md', '# rogue\n');
+    const rogue = verifyProvenance({ root: rogueFx.dir });
+    assert.equal(rogue.ok, false);
+    assert.equal(rogue.summary.extra, 1);
+    assert.match(rogue.errors.join('\n'), /extra top-level directory \(unknown source\): rogue/);
+    const cliRes = runCli(['verify', '--root', rogueFx.dir, '--json'], t);
+    assert.equal(cliRes.status, 1);
+    assert.match(JSON.parse(cliRes.stdout).errors.join('\n'), /extra top-level directory \(unknown source\): rogue/);
+
+    const linkFx = makeFixture(t);
+    const outside = join(tmpdir(), `bloodlang-prov-link-${process.pid}-${Date.now()}`);
+    writeFileSync(outside, 'outside\n');
+    t.after(() => rmSync(outside, { force: true }));
+    symlinkSync(outside, join(linkFx.dir, 'knowledge/upstream/sneaky'));
+    const link = verifyProvenance({ root: linkFx.dir });
+    assert.equal(link.ok, false);
+    assert.equal(link.summary.extra, 1);
+    assert.match(link.errors.join('\n'), /extra top-level symlink: sneaky/);
+
+    const knownLinkFx = makeFixture(t);
+    const relocated = mkdtempSync(join(tmpdir(), 'bloodlang-prov-dir-'));
+    t.after(() => rmSync(relocated, { recursive: true, force: true }));
+    cpSync(join(knownLinkFx.dir, 'knowledge/upstream'), join(relocated, 'real'), { recursive: true });
+    rmSync(join(knownLinkFx.dir, 'knowledge/upstream/demo'), { recursive: true, force: true });
+    symlinkSync(join(relocated, 'real', 'demo'), join(knownLinkFx.dir, 'knowledge/upstream/demo'), 'dir');
+    const knownLink = verifyProvenance({ root: knownLinkFx.dir });
+    assert.equal(knownLink.ok, false);
+    assert.match(knownLink.errors.join('\n'), /knowledge\/upstream\/demo: source entry is a symlink/);
+    assert.match(knownLink.errors.join('\n'), /snapshot dir is a symlink: demo/);
+
+    const clean = makeFixture(t);
+    assert.equal(verifyProvenance({ root: clean.dir, source: 'demo' }).ok, true);
+  });
+
+  test('rejects unsafe source ids in lock, sources.json and manifest with no path traversal', (t) => {
+    const fx = makeFixture(t);
+    const reset = () => {
+      writeJson(fx.dir, 'shared/source-lock.json', fx.lock);
+      writeJson(fx.dir, 'shared/sources.json', fx.sources);
+      writeJson(fx.dir, 'knowledge/manifest.json', fx.manifest);
+    };
+    const badIds = ['../outside-web', '../../outside', 'a/b', '/absolute', 'a\\b', 'a\0b', '.', '..', '', 'Bad_ID', 'bad.id', '-leading', 'x'.repeat(65)];
+    for (const badId of badIds) {
+      const lock = JSON.parse(JSON.stringify(fx.lock));
+      const entry = { ...lock.sources.demo, id: badId };
+      lock.sources = { [badId]: entry };
+      writeJson(fx.dir, 'shared/source-lock.json', lock);
+      const report = verifyProvenance({ root: fx.dir });
+      assert.equal(report.ok, false, `bad lock id accepted: ${JSON.stringify(badId)}`);
+      assert.match(report.errors.join('\n'), /invalid source id/, `missing invalid id error for ${JSON.stringify(badId)}`);
+      reset();
+    }
+
+    mutateJson(fx.dir, 'shared/source-lock.json', (l) => { l.sources.demo.id = '../outside-web'; });
+    const entryBad = verifyProvenance({ root: fx.dir });
+    assert.equal(entryBad.ok, false);
+    assert.match(entryBad.errors.join('\n'), /invalid id/);
+    reset();
+
+    mutateJson(fx.dir, 'shared/sources.json', (s) => { s.sources[0].id = '../outside-web'; });
+    const sourcesBad = verifyProvenance({ root: fx.dir });
+    assert.equal(sourcesBad.ok, false);
+    assert.match(sourcesBad.errors.join('\n'), /shared\/sources\.json: invalid source id/);
+    reset();
+
+    mutateJson(fx.dir, 'knowledge/manifest.json', (m) => { m.sources[0].id = '../outside-web'; });
+    const manifestBad = verifyProvenance({ root: fx.dir });
+    assert.equal(manifestBad.ok, false);
+    assert.match(manifestBad.errors.join('\n'), /knowledge\/manifest\.json: invalid source id/);
+    reset();
+
+    // Even if a traversing source directory exists, verification must never resolve it.
+    const outsideName = `bloodlang-prov-outside-${process.pid}-${Date.now()}`;
+    const outsideDir = join(tmpdir(), outsideName);
+    mkdirSync(join(outsideDir, 'demo'), { recursive: true });
+    writeRel(outsideDir, 'demo/a.md', 'alpha\n');
+    writeRel(outsideDir, 'demo/b.md', 'beta\n');
+    t.after(() => rmSync(outsideDir, { recursive: true, force: true }));
+    const relId = `../../../${outsideName}`;
+    writeJson(fx.dir, 'shared/source-lock.json', {
+      ...fx.lock,
+      sources: { [relId]: { ...fx.lock.sources.demo, id: relId } },
+    });
+    writeJson(fx.dir, 'shared/sources.json', {
+      ...fx.sources,
+      sources: [{ ...fx.sources.sources[0], id: relId }, fx.sources.sources[1]],
+    });
+    writeJson(fx.dir, 'knowledge/manifest.json', {
+      ...fx.manifest,
+      sources: [{ ...fx.manifest.sources[0], id: relId }],
+    });
+    const traversal = verifyProvenance({ root: fx.dir });
+    assert.equal(traversal.ok, false);
+    assert.match(traversal.errors.join('\n'), /invalid source id/);
+    assert.doesNotMatch(traversal.errors.join('\n'), /sha mismatch|verified/);
+    reset();
+  });
+
+  test('requires valid _meta releases/advisories arrays and exact manifest counts', (t) => {
+    const fx = makeFixture(t);
+    const releasesReset = () => writeJson(fx.dir, 'knowledge/_meta/releases.json', [{ tag_name: 'v1.2.3' }]);
+    const advisoriesReset = () => writeJson(fx.dir, 'knowledge/_meta/advisories.json', [{ ghsa_id: 'GHSA-test' }]);
+    const releasesPath = join(fx.dir, 'knowledge/_meta/releases.json');
+    const advisoriesPath = join(fx.dir, 'knowledge/_meta/advisories.json');
+
+    rmSync(releasesPath);
+    let r = verifyProvenance({ root: fx.dir });
+    assert.equal(r.ok, false);
+    assert.match(r.errors.join('\n'), /releases\.json: missing/);
+    releasesReset();
+
+    rmSync(advisoriesPath);
+    r = verifyProvenance({ root: fx.dir, source: 'demo' });
+    assert.equal(r.ok, false);
+    assert.match(r.errors.join('\n'), /advisories\.json: missing/);
+    advisoriesReset();
+
+    for (const raw of ['{}', 'null', '"text"', '42']) {
+      writeRel(fx.dir, 'knowledge/_meta/releases.json', raw);
+      r = verifyProvenance({ root: fx.dir });
+      assert.equal(r.ok, false);
+      assert.match(r.errors.join('\n'), /releases\.json: expected a JSON array/);
+      writeRel(fx.dir, 'knowledge/_meta/advisories.json', raw);
+      releasesReset();
+      r = verifyProvenance({ root: fx.dir });
+      assert.equal(r.ok, false);
+      assert.match(r.errors.join('\n'), /advisories\.json: expected a JSON array/);
+      advisoriesReset();
+    }
+
+    writeRel(fx.dir, 'knowledge/_meta/releases.json', '{ broken');
+    assert.match(verifyProvenance({ root: fx.dir }).errors.join('\n'), /releases\.json: invalid JSON/);
+    releasesReset();
+
+    for (const [raw, pattern] of [
+      ['[]', /must contain at least one release/],
+      ['[null]', /releases\[0\] must be an object/],
+      ['[{"tag_name":""}]', /releases\[0\] missing tag_name/],
+      ['[{}]', /releases\[0\] missing tag_name/],
+      ['[{"tag_name":"v1.2.3","name":7}]', /releases\[0\] name must be a string/],
+      ['[{"tag_name":"v9.9.9"}]', /latest tag v9\.9\.9 != lock bloodLatest v1\.2\.3/],
+    ]) {
+      writeRel(fx.dir, 'knowledge/_meta/releases.json', raw);
+      const res = verifyProvenance({ root: fx.dir });
+      assert.equal(res.ok, false, `releases accepted: ${raw}`);
+      assert.match(res.errors.join('\n'), pattern, raw);
+      releasesReset();
+    }
+
+    writeRel(fx.dir, 'knowledge/_meta/advisories.json', '[null]');
+    r = verifyProvenance({ root: fx.dir });
+    assert.equal(r.ok, false);
+    assert.match(r.errors.join('\n'), /advisories\[0\] must be an object/);
+    advisoriesReset();
+
+    const manifestChecks = [
+      [(m) => { delete m.counts.releases; }, /counts\.releases must be a non-negative integer/],
+      [(m) => { m.counts.releases = -1; }, /counts\.releases must be a non-negative integer/],
+      [(m) => { m.counts.releases = '1'; }, /counts\.releases must be a non-negative integer/],
+      [(m) => { m.counts.releases = 2; }, /counts\.releases=2 != releases\.json length=1/],
+      [(m) => { delete m.counts.advisories; }, /counts\.advisories must be a non-negative integer/],
+      [(m) => { m.counts.advisories = '1'; }, /counts\.advisories must be a non-negative integer/],
+      [(m) => { m.counts.advisories = 5; }, /counts\.advisories=5 != advisories\.json length=1/],
+    ];
+    for (const [mutate, pattern] of manifestChecks) {
+      const manifest = JSON.parse(JSON.stringify(fx.manifest));
+      mutate(manifest);
+      writeJson(fx.dir, 'knowledge/manifest.json', manifest);
+      const res = verifyProvenance({ root: fx.dir });
+      assert.equal(res.ok, false);
+      assert.match(res.errors.join('\n'), pattern);
+      writeJson(fx.dir, 'knowledge/manifest.json', fx.manifest);
+    }
+    assert.equal(verifyProvenance({ root: fx.dir }).ok, true);
+  });
+});
+
 describe('provenance: validate integration', () => {
   test('validateBundle fails when a real-copy upstream file is tampered', (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'bloodlang-prov-copy-'));
@@ -347,6 +534,13 @@ describe('provenance: validate integration', () => {
     }
     const clean = validateBundle({ root: dir });
     assert.equal(clean.ok, true, JSON.stringify(clean.errors));
+    const rogueDir = join(dir, 'knowledge', 'upstream', 'rogue');
+    mkdirSync(rogueDir, { recursive: true });
+    writeFileSync(join(rogueDir, 'README.md'), '# rogue\n');
+    const rogue = validateBundle({ root: dir });
+    assert.equal(rogue.ok, false);
+    assert.match(rogue.errors.join('\n'), /extra top-level directory \(unknown source\): rogue/);
+    rmSync(rogueDir, { recursive: true, force: true });
     const target = join(dir, 'knowledge', 'upstream', 'blood-core', 'README.md');
     const original = readFileSync(target, 'utf8');
     writeFileSync(target, original.replace('Blood', 'BLOOD'));

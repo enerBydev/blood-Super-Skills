@@ -4,8 +4,9 @@
 // row with a specific purpose and a runnable verification command.
 import { existsSync, lstatSync, readFileSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isValidSourceId } from '../tools/provenance.mjs';
 
 export const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const MANIFEST_FILE = 'FILE-MANIFEST.md';
@@ -20,7 +21,12 @@ const GENERIC_PURPOSES = new Set([
   'module', 'module file', 'data', 'data file', 'json file', 'markdown file',
   'helper', 'helper file', 'misc', 'other', 'various', 'tbd', 'todo', 'n/a',
 ]);
-const VERIFICATION_RE = /^(?:node|npm|git|bash|sh)\s/;
+export const VERIFICATION_PREFIXES = ['node', 'npm', 'git', 'bash', 'sh'];
+const VERIFICATION_PREFIX_RE = /^(?:node|npm|git|bash|sh)\s/;
+const TRIVIAL_VERIFY_RE = /^(?:node|npm)\s+(?:--version|-v|--help|-h)\b|^(?:true|echo|printf|:)\b/i;
+const TRIVIAL_FLAG_RE = /(?:^|\s)(?:--version|-v|--help|-h)(?=\s|$)/;
+const PATH_TOKEN_RE = /(?:^|[\s"'=`])((?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_.-]+)/g;
+const EXACT_ALLOWED_VERIFICATIONS = new Set(['npm test']);
 
 function isExcluded(path) {
   return EXCLUDED_PREFIXES.some((prefix) => path.startsWith(prefix));
@@ -109,6 +115,109 @@ export function lsTracked(root) {
   return { files, modes };
 }
 
+export function extractPathTokens(command) {
+  const tokens = [];
+  const re = new RegExp(PATH_TOKEN_RE.source, 'g');
+  let m;
+  while ((m = re.exec(command))) tokens.push(m[1]);
+  return tokens;
+}
+
+/** Validate the verification column: real command prefix + existing repo paths, no trivial probes. */
+export function validateVerification(command, base, errors, targetPath) {
+  const cmd = command.trim();
+  if (!cmd) {
+    errors.push(`missing or non-runnable verification for ${targetPath}`);
+    return;
+  }
+  if (EXACT_ALLOWED_VERIFICATIONS.has(cmd)) return;
+  if (!VERIFICATION_PREFIX_RE.test(cmd)) {
+    errors.push(`missing or non-runnable verification for ${targetPath} (must start with ${VERIFICATION_PREFIXES.join('|')})`);
+    return;
+  }
+  if (TRIVIAL_VERIFY_RE.test(cmd) || TRIVIAL_FLAG_RE.test(cmd)) {
+    errors.push(`trivial or bogus verification command for ${targetPath}: ${cmd}`);
+    return;
+  }
+  const tokens = extractPathTokens(cmd);
+  if (tokens.length === 0) {
+    errors.push(`verification must reference an existing repository path for ${targetPath}: ${cmd}`);
+    return;
+  }
+  const baseAbs = resolve(base);
+  for (const token of tokens) {
+    if (token.includes('..') || token.startsWith('/') || token.split('/').some((part) => part === '' || part === '.' || part === '..')) {
+      errors.push(`verification references invalid path ${token} for ${targetPath}`);
+      continue;
+    }
+    const abs = resolve(baseAbs, token);
+    if (abs !== baseAbs && !abs.startsWith(baseAbs + sep)) {
+      errors.push(`verification path escapes repository: ${token} for ${targetPath}`);
+      continue;
+    }
+    let exists = false;
+    try { lstatSync(abs); exists = true; } catch { exists = false; }
+    if (!exists) {
+      errors.push(`verification references missing path: ${token} (for ${targetPath})`);
+      continue;
+    }
+    if (/^node\s+--test\b/.test(cmd) && !token.endsWith('.test.mjs')) {
+      errors.push(`node --test verification must reference .test.mjs files for ${targetPath}: ${token}`);
+    }
+  }
+  if (/^node\s+--check\b/.test(cmd) && tokens.length !== 1) {
+    errors.push(`node --check verification must reference exactly one file for ${targetPath}`);
+  }
+}
+
+function validateUpstreamLock(root, trackedUpstream, errors) {
+  const lockAbs = join(root, 'shared', 'source-lock.json');
+  if (!existsSync(lockAbs)) {
+    errors.push('shared/source-lock.json: missing (required to audit knowledge/upstream/**)');
+    return null;
+  }
+  let lock;
+  try { lock = JSON.parse(readFileSync(lockAbs, 'utf8')); }
+  catch { errors.push('shared/source-lock.json: invalid JSON'); return null; }
+  if (!lock || typeof lock !== 'object' || Array.isArray(lock) || !lock.sources || typeof lock.sources !== 'object' || Array.isArray(lock.sources)) {
+    errors.push('shared/source-lock.json: missing sources object');
+    return null;
+  }
+  const expected = new Set();
+  for (const [id, entry] of Object.entries(lock.sources)) {
+    if (!isValidSourceId(id)) {
+      errors.push(`shared/source-lock.json: invalid source id ${JSON.stringify(id)}`);
+      continue;
+    }
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry) || !Array.isArray(entry.files)) {
+      errors.push(`shared/source-lock.json: source ${id} files must be an array`);
+      continue;
+    }
+    if (Number.isInteger(entry.fileCount) && entry.fileCount !== entry.files.length) {
+      errors.push(`shared/source-lock.json: source ${id} fileCount=${entry.fileCount} != files.length=${entry.files.length}`);
+    }
+    for (const f of entry.files) {
+      const p = f && typeof f === 'object' ? f.path : undefined;
+      if (typeof p !== 'string' || !p || p.startsWith('/') || p.includes('\\') || p.includes('\0') || p.split('/').some((part) => part === '' || part === '.' || part === '..')) {
+        errors.push(`shared/source-lock.json: source ${id} has invalid file path`);
+        continue;
+      }
+      expected.add(`knowledge/upstream/${id}/${p}`);
+    }
+  }
+  const trackedSet = new Set(trackedUpstream);
+  for (const p of [...expected].sort()) {
+    if (!trackedSet.has(p)) errors.push(`locked upstream file missing from git index: ${p}`);
+  }
+  for (const p of [...trackedSet].sort()) {
+    if (!expected.has(p)) errors.push(`tracked upstream file not in source-lock.json: ${p}`);
+  }
+  if (trackedUpstream.length !== expected.size) {
+    errors.push(`tracked upstream file count ${trackedUpstream.length} != source-lock file count ${expected.size}`);
+  }
+  return expected.size;
+}
+
 export function auditFiles({ root = DEFAULT_ROOT } = {}) {
   const base = resolve(root);
   const errors = [];
@@ -122,6 +231,7 @@ export function auditFiles({ root = DEFAULT_ROOT } = {}) {
     excluded: 0,
     expected: 0,
     entries: 0,
+    lockedUpstream: null,
     errors,
   };
   const manifestPath = join(base, MANIFEST_FILE);
@@ -151,12 +261,14 @@ export function auditFiles({ root = DEFAULT_ROOT } = {}) {
   result.tracked = tracked.length;
   result.excluded = excluded.length;
   result.expected = expected.length;
+  result.lockedUpstream = validateUpstreamLock(base, excluded, errors);
 
-  // Explicit documented exclusion (not silent).
-  if (!text.includes('knowledge/upstream/**')) {
+  // Explicit documented exclusion (not silent, and not inferred from a table row path).
+  const proseLines = text.split(/\r?\n/).filter((line) => !line.trim().startsWith('|'));
+  if (!proseLines.some((line) => line.includes('knowledge/upstream/**'))) {
     errors.push('FILE-MANIFEST.md: must explicitly document the knowledge/upstream/** exclusion');
   }
-  if (!text.includes('shared/source-lock.json')) {
+  if (!proseLines.some((line) => line.includes('knowledge/upstream/**') && line.includes('shared/source-lock.json'))) {
     errors.push('FILE-MANIFEST.md: must document that knowledge/upstream/** is inventoried by shared/source-lock.json');
   }
 
@@ -182,34 +294,45 @@ export function auditFiles({ root = DEFAULT_ROOT } = {}) {
     }
     if (!trackedSet.has(p)) {
       errors.push(`ghost manifest entry (not tracked): ${p}`);
-    } else if (modes.get(p) !== '160000' && !existsSync(join(base, p))) {
-      errors.push(`manifest entry missing on disk: ${p}`);
     }
     const purpose = row.purpose.trim();
-    const verification = row.verification.trim();
     if (purpose.length < MIN_PURPOSE_LENGTH || GENERIC_PURPOSES.has(purpose.toLowerCase())) {
       errors.push(`generic or empty purpose for ${p}`);
     }
-    if (PLACEHOLDER_RE.test(purpose) || PLACEHOLDER_RE.test(verification)) {
+    if (PLACEHOLDER_RE.test(purpose) || PLACEHOLDER_RE.test(row.verification)) {
       errors.push(`placeholder marker in manifest row for ${p}`);
     }
-    if (!verification || !VERIFICATION_RE.test(verification)) {
-      errors.push(`missing or non-runnable verification for ${p}`);
-    }
+    validateVerification(row.verification, base, errors, p);
   }
 
   for (const p of expected) {
     if (!entryMap.has(p)) errors.push(`missing manifest entry: ${p}`);
   }
-  // Tracked entries deleted from the working tree (even if still in the index).
-  // Gitlinks (mode 160000) may legitimately have no initialized directory.
+
+  // Every tracked non-upstream path must be a regular file on disk; gitlinks
+  // (mode 160000) may be uninitialized directories but never symlinks/files.
   for (const p of expected) {
-    if (entryMap.has(p) && modes.get(p) !== '160000') {
-      let ok = false;
-      try { lstatSync(join(base, p)); ok = true; } catch { ok = false; }
-      if (!ok && !errors.includes(`manifest entry missing on disk: ${p}`)) {
-        errors.push(`manifest entry missing on disk: ${p}`);
-      }
+    const abs = join(base, p);
+    const mode = modes.get(p);
+    if (mode === '160000') {
+      try {
+        const st = lstatSync(abs);
+        if (st.isSymbolicLink()) errors.push(`gitlink entry is a symlink: ${p}`);
+        else if (!st.isDirectory()) errors.push(`gitlink entry is not a directory: ${p}`);
+      } catch { /* uninitialized submodule directory is allowed */ }
+      continue;
+    }
+    let st = null;
+    try { st = lstatSync(abs); }
+    catch (e) {
+      if (entryMap.has(p)) errors.push(`manifest entry missing on disk: ${p}`);
+      else errors.push(`tracked file missing on disk: ${p}`);
+      continue;
+    }
+    if (st.isSymbolicLink()) {
+      errors.push(`manifest entry is a symlink: ${p}`);
+    } else if (!st.isFile()) {
+      errors.push(`manifest entry is not a regular file (${st.isDirectory() ? 'directory' : 'special'}): ${p}`);
     }
   }
   result.ok = errors.length === 0;
@@ -220,8 +343,17 @@ export const USAGE = `Usage: node scripts/audit-files.mjs [options]
 
 Validates FILE-MANIFEST.md against git ls-files for the root repository:
   - every tracked file except knowledge/upstream/** has exactly one row
-  - the knowledge/upstream/** exclusion is explicitly documented (inventoried by source-lock.json)
-  - no ghost, duplicate or placeholder/generic rows; verification commands are real
+  - knowledge/upstream/** is explicitly documented and its tracked paths match
+    shared/source-lock.json exactly (no stray or missing upstream files)
+  - no ghost, duplicate, placeholder or generic-purpose rows
+  - purpose is specific (>= 12 chars, not a generic label)
+  - verification starts with node|npm|git|bash|sh (or exact "npm test"), is
+    not a trivial version/help/true/echo probe, references at least one
+    existing repository path, and node --test only references existing
+    .test.mjs files; node --check references exactly one existing file
+  - every tracked non-upstream path is a regular file on disk (gitlinks
+    docs/public and docs/internal may be uninitialized directories; symlinks
+    and directories replacing tracked files are rejected)
 
 Options:
   --json        Print the report as JSON

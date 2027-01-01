@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync,
+  mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -31,9 +31,30 @@ function git(dir, args) {
   return res;
 }
 
-function row(path, purpose = 'Repository file with a specific purpose in the fixture', verification = 'node --test tests/fixture.test.mjs') {
+function row(path, purpose = 'Repository file with a specific purpose in the fixture', verification = 'node src/a.mjs') {
   return `| \`${path}\` | ${purpose} | \`${verification}\` |`;
 }
+
+function defaultLockFor(files) {
+  const sources = {};
+  for (const rel of Object.keys(files).sort()) {
+    if (!rel.startsWith('knowledge/upstream/')) continue;
+    const rest = rel.slice('knowledge/upstream/'.length);
+    const slash = rest.indexOf('/');
+    if (slash <= 0) continue;
+    const id = rest.slice(0, slash);
+    const p = rest.slice(slash + 1);
+    sources[id] ??= { id, repo: `org/${id}`, branch: 'main', treeSha: 'b'.repeat(40), fileCount: 0, bytes: 0, files: [] };
+    const text = files[rel];
+    const bytes = Buffer.isBuffer(text) ? text.length : Buffer.byteLength(String(text));
+    sources[id].files.push({ path: p, sha: 'a'.repeat(40), bytes });
+    sources[id].fileCount++;
+    sources[id].bytes += bytes;
+  }
+  return { schema: 1, generatedAt: '2026-01-01T00:00:00.000Z', bloodLatest: 'v0.0.0', sources };
+}
+
+const LOCK_ROW = row('shared/source-lock.json', 'Fixture source lock inventory matching the tracked upstream snapshot');
 
 function buildManifest(rows, { exclusionLine = EXCLUSION_LINE, header = '| Path | Purpose | Verification |', separator = '| --- | --- | --- |', extra = '' } = {}) {
   return [
@@ -58,17 +79,25 @@ function makeGitFixture(t, {
   },
   rows = null,
   manifest = null,
+  lock = null,
   commit = true,
 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'bloodlang-manifest-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   git(dir, ['init', '-q']);
-  for (const [rel, content] of Object.entries(files)) writeRel(dir, rel, content);
-  const defaultRows = rows ?? [
+  const allFiles = { ...files };
+  if (!Object.hasOwn(allFiles, 'shared/source-lock.json')) {
+    allFiles['shared/source-lock.json'] = JSON.stringify(lock ?? defaultLockFor(allFiles), null, 2) + '\n';
+  }
+  for (const [rel, content] of Object.entries(allFiles)) writeRel(dir, rel, content);
+  let defaultRows = rows ?? [
     row('FILE-MANIFEST.md', 'Auditable manifest table for every tracked main-repo file'),
     row('README.md', 'Fixture repository readme documenting the sample project'),
     row('src/a.mjs', 'Fixture source module exporting the constant a for tests'),
   ];
+  if (!manifest && !defaultRows.some((line) => line.includes('`shared/source-lock.json`'))) {
+    defaultRows = [...defaultRows, LOCK_ROW];
+  }
   writeRel(dir, 'FILE-MANIFEST.md', manifest ?? buildManifest(defaultRows));
   git(dir, ['add', '-A']);
   if (commit) git(dir, ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', 'commit', '-qm', 'init']);
@@ -89,14 +118,15 @@ describe('file manifest: fixture git repository', () => {
     const report = auditFiles({ root: dir });
     assert.equal(report.kind, AUDIT_KIND);
     assert.equal(report.ok, true, JSON.stringify(report.errors));
-    assert.equal(report.tracked, 4);
+    assert.equal(report.tracked, 5);
     assert.equal(report.excluded, 1);
-    assert.equal(report.expected, 3);
-    assert.equal(report.entries, 3);
+    assert.equal(report.expected, 4);
+    assert.equal(report.entries, 4);
+    assert.equal(report.lockedUpstream, 1);
     assert.deepEqual(report.errors, []);
     const tracked = lsTracked(dir);
     assert.equal(tracked.error, undefined);
-    assert.deepEqual(tracked.files, ['FILE-MANIFEST.md', 'README.md', 'knowledge/upstream/demo/x.md', 'src/a.mjs']);
+    assert.deepEqual(tracked.files, ['FILE-MANIFEST.md', 'README.md', 'knowledge/upstream/demo/x.md', 'shared/source-lock.json', 'src/a.mjs']);
   });
 
   test('gitlink entries without initialized directories are valid tracked entries', (t) => {
@@ -105,14 +135,14 @@ describe('file manifest: fixture git repository', () => {
         row('FILE-MANIFEST.md', 'Auditable manifest table for every tracked main-repo file'),
         row('README.md', 'Fixture repository readme documenting the sample project'),
         row('src/a.mjs', 'Fixture source module exporting the constant a for tests'),
-        row('docs/public', 'Git submodule gitlink entry for public docs without a directory', 'node --test tests/docs-audit.test.mjs'),
+        row('docs/public', 'Git submodule gitlink entry for public docs without a directory'),
       ],
     });
     git(dir, ['update-index', '--add', '--cacheinfo', `160000,${'a'.repeat(40)},docs/public`]);
     const report = auditFiles({ root: dir });
     assert.equal(report.ok, true, JSON.stringify(report.errors));
-    assert.equal(report.expected, 4);
-    assert.equal(report.entries, 4);
+    assert.equal(report.expected, 5);
+    assert.equal(report.entries, 5);
   });
 
   test('fails when a tracked file has no manifest entry', (t) => {
@@ -169,7 +199,7 @@ describe('file manifest: fixture git repository', () => {
     const generic = makeGitFixture(t, {
       rows: [
         row('FILE-MANIFEST.md', 'Auditable manifest table for every tracked main-repo file'),
-        row('README.md', 'file', 'node --test tests/fixture.test.mjs'),
+        row('README.md', 'file', 'node src/a.mjs'),
         row('src/a.mjs', 'Fixture source module exporting the constant a for tests', 'TBD'),
       ],
     });
@@ -207,6 +237,7 @@ describe('file manifest: fixture git repository', () => {
         row('FILE-MANIFEST.md', 'Auditable manifest table for every tracked main-repo file'),
         row('README.md', 'Fixture repository readme documenting the sample project'),
         row('src/a.mjs', 'Fixture source module exporting the constant a for tests'),
+        LOCK_ROW,
       ], { exclusionLine: 'Nothing is excluded from this fixture manifest at all.' }),
     });
     const result = auditFiles({ root: undoc });
@@ -225,6 +256,107 @@ describe('file manifest: fixture git repository', () => {
     const listedReport = auditFiles({ root: listed });
     assert.equal(listedReport.ok, false);
     assert.match(listedReport.errors.join('\n'), /manifest entry lists excluded upstream path: knowledge\/upstream\/demo\/x\.md/);
+  });
+
+  test('fails when tracked knowledge/upstream files drift from source-lock.json', (t) => {
+    const rogueDir = makeGitFixture(t);
+    writeRel(rogueDir, 'knowledge/upstream/rogue/README.md', '# rogue\n');
+    git(rogueDir, ['add', 'knowledge/upstream/rogue/README.md']);
+    const rogue = auditFiles({ root: rogueDir });
+    assert.equal(rogue.ok, false);
+    assert.match(rogue.errors.join('\n'), /tracked upstream file not in source-lock\.json: knowledge\/upstream\/rogue\/README\.md/);
+    assert.match(rogue.errors.join('\n'), /tracked upstream file count 2 != source-lock file count 1/);
+
+    const missingDir = makeGitFixture(t);
+    git(missingDir, ['rm', '--cached', '-q', 'knowledge/upstream/demo/x.md']);
+    const missing = auditFiles({ root: missingDir });
+    assert.equal(missing.ok, false);
+    assert.match(missing.errors.join('\n'), /locked upstream file missing from git index: knowledge\/upstream\/demo\/x\.md/);
+
+    const badLockDir = makeGitFixture(t);
+    const lockPath = join(badLockDir, 'shared', 'source-lock.json');
+    const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
+    lock.sources['../outside'] = { ...lock.sources.demo, id: '../outside' };
+    writeFileSync(lockPath, JSON.stringify(lock, null, 2) + '\n');
+    const badLock = auditFiles({ root: badLockDir });
+    assert.equal(badLock.ok, false);
+    assert.match(badLock.errors.join('\n'), /invalid source id/);
+  });
+
+  test('rejects bogus, trivial and missing-path verification commands', (t) => {
+    const dir = makeGitFixture(t, {
+      rows: [
+        row('FILE-MANIFEST.md', 'Auditable manifest table for every tracked main-repo file'),
+        row('README.md', 'Fixture repository readme documenting the sample project', 'node --version'),
+        row('src/a.mjs', 'Fixture source module exporting the constant a for tests', 'node --test tests/nonexistent.test.mjs'),
+      ],
+    });
+    const report = auditFiles({ root: dir });
+    assert.equal(report.ok, false);
+    const errors = report.errors.join('\n');
+    assert.match(errors, /trivial or bogus verification command for README\.md/);
+    assert.match(errors, /verification references missing path: tests\/nonexistent\.test\.mjs \(for src\/a\.mjs\)/);
+
+    const echoDir = makeGitFixture(t, {
+      rows: [
+        row('FILE-MANIFEST.md', 'Auditable manifest table for every tracked main-repo file'),
+        row('README.md', 'Fixture repository readme documenting the sample project', 'echo hello'),
+        row('src/a.mjs', 'Fixture source module exporting the constant a for tests', 'node --check src/a.mjs shared/source-lock.json'),
+      ],
+    });
+    const echoReport = auditFiles({ root: echoDir });
+    assert.equal(echoReport.ok, false);
+    assert.match(echoReport.errors.join('\n'), /missing or non-runnable verification for README\.md/);
+    assert.match(echoReport.errors.join('\n'), /node --check verification must reference exactly one file/);
+
+    const nonTestDir = makeGitFixture(t, {
+      rows: [
+        row('FILE-MANIFEST.md', 'Auditable manifest table for every tracked main-repo file'),
+        row('README.md', 'Fixture repository readme documenting the sample project', 'node --test src/a.mjs'),
+        row('src/a.mjs', 'Fixture source module exporting the constant a for tests'),
+      ],
+    });
+    assert.match(auditFiles({ root: nonTestDir }).errors.join('\n'), /node --test verification must reference \.test\.mjs files/);
+
+    const noPathDir = makeGitFixture(t, {
+      rows: [
+        row('FILE-MANIFEST.md', 'Auditable manifest table for every tracked main-repo file'),
+        row('README.md', 'Fixture repository readme documenting the sample project', 'node -e "process.exit(0)"'),
+        row('src/a.mjs', 'Fixture source module exporting the constant a for tests'),
+      ],
+    });
+    assert.match(auditFiles({ root: noPathDir }).errors.join('\n'), /verification must reference an existing repository path for README\.md/);
+  });
+
+  test('rejects tracked files replaced by symlinks or directories', (t) => {
+    const symlinkDir = makeGitFixture(t);
+    rmSync(join(symlinkDir, 'README.md'));
+    symlinkSync('/etc/passwd', join(symlinkDir, 'README.md'));
+    const symlinkReport = auditFiles({ root: symlinkDir });
+    assert.equal(symlinkReport.ok, false);
+    assert.match(symlinkReport.errors.join('\n'), /manifest entry is a symlink: README\.md/);
+
+    const dirDir = makeGitFixture(t);
+    rmSync(join(dirDir, 'src/a.mjs'));
+    mkdirSync(join(dirDir, 'src/a.mjs'));
+    const dirReport = auditFiles({ root: dirDir });
+    assert.equal(dirReport.ok, false);
+    assert.match(dirReport.errors.join('\n'), /manifest entry is not a regular file \(directory\): src\/a\.mjs/);
+
+    const gitlinkDir = makeGitFixture(t, {
+      rows: [
+        row('FILE-MANIFEST.md', 'Auditable manifest table for every tracked main-repo file'),
+        row('README.md', 'Fixture repository readme documenting the sample project'),
+        row('src/a.mjs', 'Fixture source module exporting the constant a for tests'),
+        row('docs/public', 'Git submodule gitlink entry for public docs without a directory'),
+      ],
+    });
+    git(gitlinkDir, ['update-index', '--add', '--cacheinfo', `160000,${'a'.repeat(40)},docs/public`]);
+    mkdirSync(join(gitlinkDir, 'docs'), { recursive: true });
+    symlinkSync('/etc', join(gitlinkDir, 'docs/public'));
+    const linkReport = auditFiles({ root: gitlinkDir });
+    assert.equal(linkReport.ok, false);
+    assert.match(linkReport.errors.join('\n'), /gitlink entry is a symlink: docs\/public/);
   });
 
   test('parseManifest and error paths handle malformed manifests and non-git roots', (t) => {
@@ -271,6 +403,7 @@ describe('file manifest: real repository and CLI', () => {
       'tests/provenance.test.mjs',
       'tests/scan.test.mjs',
       'tests/file-manifest.test.mjs',
+      'tests/repo-file-integrity.test.mjs',
       '.github/workflows/ci.yml',
       'evals/baseline.json',
       'skills/bloodlang/SKILL.md',
@@ -301,7 +434,7 @@ describe('file manifest: real repository and CLI', () => {
     const fixture = makeGitFixture(t);
     const fixtureRun = runScript(['--root', fixture, '--json']);
     assert.equal(fixtureRun.status, 0, fixtureRun.stderr);
-    assert.equal(JSON.parse(fixtureRun.stdout).entries, 3);
+    assert.equal(JSON.parse(fixtureRun.stdout).entries, 4);
 
     writeRel(fixture, 'extra.txt', 'extra\n');
     git(fixture, ['add', 'extra.txt']);

@@ -12,6 +12,9 @@ export const ALLOWED_EXTENSIONS = new Set(['md', 'mdx', 'txt', 'blood']);
 const SHA40 = /^[0-9a-f]{40}$/;
 const MAX_EXCERPT = 140;
 
+const INTERPRETER = String.raw`(?:\/(?:usr\/)?(?:local\/)?bin\/)?(?:sh|bash|zsh|dash|fish|ksh|ash|python3?|node|perl|ruby|php)`;
+const WRAPPER = String.raw`(?:(?:sudo|env|nohup|command|exec)\s+(?:-[A-Za-z0-9_-]+\s+|[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*)*`;
+
 export const SCAN_RULES = [
   {
     id: 'prompt-injection',
@@ -59,7 +62,7 @@ export const SCAN_RULES = [
   },
   {
     id: 'control-char',
-    title: 'NUL or control characters',
+    title: 'NUL, control or invisible format characters',
     severity: 'medium',
   },
   {
@@ -79,13 +82,41 @@ export const SCAN_RULES = [
   },
   {
     id: 'remote-exec',
-    title: 'Remote download piped to interpreter',
+    title: 'Remote download piped or evaluated by an interpreter',
     severity: 'high',
     patterns: [
-      /\b(?:curl|wget)\b[^\n]{0,400}?\|\s*(?:sudo\s+)?(?:sh|bash|zsh|dash|fish|python3?|node|perl|ruby)\b/i,
-      /\b(?:ba|z|da)?sh\s+<\(\s*(?:curl|wget)\b/i,
-      /\b(?:irm|iwr|Invoke-WebRequest|Invoke-RestMethod)\b[^\n]{0,400}?\|\s*(?:iex|Invoke-Expression)\b/i,
-      /\b(?:base64\s+(?:-d|--decode)|xxd\s+-r)\b[^\n]{0,200}?\|\s*(?:sh|bash|zsh)\b/i,
+      new RegExp(
+        String.raw`\b(?:curl|wget)\b[^\n]{0,600}?\|\s*${WRAPPER}${INTERPRETER}\b`,
+        'i',
+      ),
+      new RegExp(
+        String.raw`\b(?:eval|source|\.)\s+["']?\$\(\s*(?:curl|wget)\b`,
+        'i',
+      ),
+      new RegExp(
+        String.raw`\b(?:source|\.)\s+<\(\s*(?:curl|wget)\b`,
+        'i',
+      ),
+      new RegExp(
+        String.raw`\b${INTERPRETER}\b[^\n]{0,120}?\s-(?:c|e)\s+["']?\$\(\s*(?:curl|wget)\b`,
+        'i',
+      ),
+      new RegExp(
+        String.raw`\b(?:sh|bash|zsh|dash|ksh|ash)\s+<\(\s*(?:curl|wget)\b`,
+        'i',
+      ),
+      new RegExp(
+        String.raw`\b(?:irm|iwr|Invoke-WebRequest|Invoke-RestMethod)\b[^\n]{0,600}?\|\s*(?:iex|Invoke-Expression)\b`,
+        'i',
+      ),
+      new RegExp(
+        String.raw`\b(?:iex|Invoke-Expression)\s*\(?\s*(?:iwr|irm|Invoke-WebRequest|Invoke-RestMethod|New-Object\s+Net\.WebClient|DownloadString)\b`,
+        'i',
+      ),
+      new RegExp(
+        String.raw`\b(?:base64\s+(?:-d|--decode)|xxd\s+-r)\b[^\n]{0,200}?\|\s*${WRAPPER}(?:\/(?:usr\/)?bin\/)?(?:sh|bash|zsh)\b`,
+        'i',
+      ),
     ],
   },
   {
@@ -115,6 +146,15 @@ const BINARY_MAGIC = [
   { name: 'JPEG', hex: 'ffd8ff' },
   { name: 'SQLite', hex: '53514c69746520666f726d6174203300' },
 ];
+const HOMOGLYPHS = {
+  'а': 'a', 'А': 'A', 'в': 'b', 'В': 'B', 'е': 'e', 'Е': 'E', 'к': 'k', 'К': 'K',
+  'м': 'm', 'М': 'M', 'н': 'h', 'Н': 'H', 'о': 'o', 'О': 'O', 'р': 'p', 'Р': 'P',
+  'с': 'c', 'С': 'C', 'т': 't', 'Т': 'T', 'у': 'y', 'У': 'Y', 'х': 'x', 'Х': 'X',
+  'і': 'i', 'І': 'I', 'ј': 'j', 'Ј': 'J', 'ѕ': 's', 'Ѕ': 'S', 'ԁ': 'd', 'ɡ': 'g',
+  'α': 'a', 'Α': 'A', 'β': 'b', 'Β': 'B', 'ε': 'e', 'Ε': 'E', 'ι': 'i', 'Ι': 'I',
+  'κ': 'k', 'Κ': 'K', 'ν': 'v', 'Ν': 'N', 'ο': 'o', 'Ο': 'O', 'ρ': 'p', 'Ρ': 'P',
+  'τ': 't', 'Τ': 'T', 'υ': 'u', 'Υ': 'U', 'χ': 'x', 'Χ': 'X', 'ω': 'w', 'Ω': 'W',
+};
 
 function isPlainObject(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -127,39 +167,100 @@ function isValidRelPath(p) {
   return !p.split('/').some((part) => part === '' || part === '.' || part === '..');
 }
 
-function lineAt(text, index) {
-  return text.slice(0, index).split('\n').length;
+export function isInvisibleFormat(c) {
+  return c === 0x061c || c === 0x180e ||
+    (c >= 0x200b && c <= 0x200f) ||
+    (c >= 0x202a && c <= 0x202e) ||
+    (c >= 0x2060 && c <= 0x206f) ||
+    c === 0xfeff;
 }
 
-function excerptFor(text, index, matchLength, ruleId) {
-  const lineStart = text.lastIndexOf('\n', index - 1) + 1;
-  const lineEndRaw = text.indexOf('\n', index);
-  const lineEnd = lineEndRaw < 0 ? text.length : lineEndRaw;
-  let line = text.slice(lineStart, lineEnd);
-  if (ruleId.startsWith('secret-')) {
-    line = line.replace(text.slice(index, index + matchLength), '[redacted]');
+function mapHomoglyphs(value) {
+  let out = '';
+  for (const ch of value) out += HOMOGLYPHS[ch] ?? ch;
+  return out;
+}
+
+function normalizeLineChars(line) {
+  let stripped = '';
+  for (const ch of line.normalize('NFKC')) {
+    if (!isInvisibleFormat(ch.codePointAt(0))) stripped += ch;
   }
-  line = line.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '?');
-  if (line.length > MAX_EXCERPT) {
-    const start = Math.max(0, index - lineStart - 40);
-    line = `${start > 0 ? '…' : ''}${line.slice(start, start + MAX_EXCERPT)}…`;
+  return mapHomoglyphs(stripped);
+}
+
+/** Join backslash line continuations, then NFKC-normalize, strip invisible format chars and map homoglyphs. */
+export function normalizeForRules(text) {
+  const rawLines = String(text).split(/\r?\n/);
+  const lines = [];
+  const originalLines = [];
+  let i = 0;
+  while (i < rawLines.length) {
+    let combined = rawLines[i];
+    const startLine = i + 1;
+    while (/\\[ \t]*$/.test(combined) && i + 1 < rawLines.length) {
+      combined = `${combined.replace(/\\[ \t]*$/, ' ')}${rawLines[i + 1]}`;
+      i++;
+    }
+    lines.push(normalizeLineChars(combined));
+    originalLines.push(startLine);
+    i++;
   }
+  return { text: lines.join('\n'), lines, originalLines };
+}
+
+function lineAt(text, index) {
+  let line = 1;
+  for (let i = 0; i < index; i++) if (text.charCodeAt(i) === 10) line++;
   return line;
 }
 
-function scanTextRules(text, exempt) {
+function logicalLineIndex(text, index) {
+  let logical = 0;
+  for (let i = 0; i < index; i++) if (text.charCodeAt(i) === 10) logical++;
+  return logical;
+}
+
+function redactSecretsInLine(line) {
+  let out = line;
+  for (const rule of SCAN_RULES) {
+    if (!rule.id.startsWith('secret-') || !rule.patterns) continue;
+    for (const raw of rule.patterns) {
+      const re = new RegExp(raw.source, raw.flags.includes('g') ? raw.flags : `${raw.flags}g`);
+      out = out.replace(re, '[redacted]');
+    }
+  }
+  return out;
+}
+
+function excerptForMatch(doc, match) {
+  const logical = logicalLineIndex(doc.text, match.index);
+  const lineStart = doc.text.lastIndexOf('\n', match.index - 1) + 1;
+  const column = match.index - lineStart;
+  let line = doc.lines[logical] ?? '';
+  line = redactSecretsInLine(line);
+  line = line.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '?');
+  if (line.length > MAX_EXCERPT) {
+    const start = Math.max(0, Math.min(column - 40, line.length - MAX_EXCERPT));
+    line = `${start > 0 ? '…' : ''}${line.slice(start, start + MAX_EXCERPT)}…`;
+  }
+  return { line: doc.originalLines[logical] ?? logical + 1, excerpt: line };
+}
+
+function scanTextRules(doc) {
   const hits = [];
   for (const rule of SCAN_RULES) {
     if (!rule.patterns) continue;
     for (const raw of rule.patterns) {
       const re = new RegExp(raw.source, raw.flags.includes('g') ? raw.flags : `${raw.flags}g`);
-      const m = re.exec(text);
+      const m = re.exec(doc.text);
       if (!m) continue;
+      const located = excerptForMatch(doc, m);
       hits.push({
         rule: rule.id,
         severity: rule.severity,
-        line: lineAt(text, m.index),
-        excerpt: excerptFor(text, m.index, m[0].length, rule.id),
+        line: located.line,
+        excerpt: located.excerpt,
       });
       break;
     }
@@ -180,9 +281,8 @@ function detectControlChars(buf, text) {
     if (c >= 0x80 && c <= 0x9f) {
       return { line: lineAt(text, i), excerpt: `control char U+${c.toString(16).padStart(4, '0')}` };
     }
-    if ((c >= 0x200b && c <= 0x200f) || (c >= 0x202a && c <= 0x202e) ||
-        (c >= 0x2060 && c <= 0x2064) || (c >= 0x2066 && c <= 0x2069)) {
-      return { line: lineAt(text, i), excerpt: `invisible/bidi control U+${c.toString(16).padStart(4, '0')}` };
+    if (isInvisibleFormat(c)) {
+      return { line: lineAt(text, i), excerpt: `invisible/format control U+${c.toString(16).padStart(4, '0')}` };
     }
   }
   return null;
@@ -228,27 +328,49 @@ function scanFile(abs, relPath) {
   if (ctrl) push('control-char', ctrl.line, ctrl.excerpt);
   const bin = detectBinary(buf, text, validUtf8, relPath);
   if (bin) push('binary-file', bin.line, bin.excerpt);
-  for (const hit of scanTextRules(text)) push(hit.rule, hit.line, hit.excerpt);
+  const doc = normalizeForRules(text);
+  for (const hit of scanTextRules(doc)) push(hit.rule, hit.line, hit.excerpt);
   for (const f of findings) { f.fileSha = sha; f.path = relPath; }
   return findings;
 }
 
-function walkScanRoot(rootAbs, rootDir, out, findings) {
+function walkScanRoot(rootAbs, rootDir, out, findings, reportError) {
   const dirAbs = join(rootAbs, rootDir);
   let dirStat;
-  try { dirStat = lstatSync(dirAbs); } catch { return; }
-  if (dirStat.isSymbolicLink()) {
-    const rel = rootDir;
-    findings.push({ path: rel, rule: 'symlink', severity: 'high', line: 1, excerpt: 'scan root is a symbolic link', fileSha: gitBlobSha(Buffer.alloc(0)) });
+  try { dirStat = lstatSync(dirAbs); }
+  catch (e) {
+    if (e.code === 'ENOENT') reportError('missing-root', `scan root missing: ${rootDir}`, { path: rootDir });
+    else reportError('unreadable-root', `scan root unreadable: ${rootDir} (${e.code ?? 'error'})`, { path: rootDir });
     return;
   }
-  if (!dirStat.isDirectory()) return;
+  if (dirStat.isSymbolicLink()) {
+    reportError('symlink-root', `scan root is a symlink: ${rootDir}`, { path: rootDir });
+    findings.push({ path: rootDir, rule: 'symlink', severity: 'high', line: 1, excerpt: 'scan root is a symbolic link', fileSha: gitBlobSha(Buffer.alloc(0)) });
+    return;
+  }
+  if (!dirStat.isDirectory()) {
+    reportError('invalid-root', `scan root is not a directory: ${rootDir}`, { path: rootDir });
+    return;
+  }
   const stack = [dirAbs];
   while (stack.length) {
     const cur = stack.pop();
-    for (const name of readdirSync(cur).sort()) {
+    let names;
+    try { names = readdirSync(cur).sort(); }
+    catch (e) {
+      const rel = relative(rootAbs, cur).split(sep).join('/') || rootDir;
+      reportError('unreadable-dir', `unreadable directory: ${rel} (${e.code ?? 'error'})`, { path: rel });
+      continue;
+    }
+    for (const name of names) {
       const abs = join(cur, name);
-      const st = lstatSync(abs);
+      let st;
+      try { st = lstatSync(abs); }
+      catch (e) {
+        const rel = relative(rootAbs, abs).split(sep).join('/');
+        reportError('unreadable-path', `unreadable path: ${rel} (${e.code ?? 'error'})`, { path: rel });
+        continue;
+      }
       if (st.isSymbolicLink()) {
         const relPath = relative(rootAbs, abs).split(sep).join('/');
         const target = (() => { try { return readlinkSync(abs); } catch { return ''; } })();
@@ -310,24 +432,36 @@ function validateAllowlist(doc, errors) {
 export function scanBundle({ root = P.root, allowlistPath = null, strict = false } = {}) {
   const base = resolve(root);
   const errors = [];
+  const issues = [];
   const findings = [];
+  const reportError = (code, message, extra = {}) => {
+    errors.push(message);
+    issues.push({ ...extra, code, message });
+  };
   const allowPath = allowlistPath ? resolve(allowlistPath) : join(base, 'shared', 'scan-allowlist.json');
   let allowDoc = null;
   if (!existsSync(allowPath)) {
-    errors.push('shared/scan-allowlist.json: missing');
+    reportError('allowlist-missing', 'shared/scan-allowlist.json: missing', { path: 'shared/scan-allowlist.json' });
   } else {
     try { allowDoc = JSON.parse(readFileSync(allowPath, 'utf8')); }
-    catch { errors.push('shared/scan-allowlist.json: invalid JSON'); }
+    catch { reportError('allowlist-invalid', 'shared/scan-allowlist.json: invalid JSON', { path: 'shared/scan-allowlist.json' }); }
   }
   const { entries: allowEntries, invalid: invalidEntries } = allowDoc
     ? validateAllowlist(allowDoc, errors)
     : { entries: [], invalid: [] };
 
   const allFiles = [];
-  for (const scanRoot of SCAN_ROOTS) walkScanRoot(base, scanRoot, allFiles, findings);
+  for (const scanRoot of SCAN_ROOTS) walkScanRoot(base, scanRoot, allFiles, findings, reportError);
   for (const abs of allFiles.sort()) {
     const rel = relative(base, abs).split(sep).join('/');
-    findings.push(...scanFile(abs, rel));
+    try { findings.push(...scanFile(abs, rel)); }
+    catch (e) {
+      const code = e && typeof e.code === 'string' ? e.code : 'ERROR';
+      reportError('unreadable-file', `unreadable file: ${rel} (${code})`, { path: rel, code });
+    }
+  }
+  if (allFiles.length === 0 && !findings.some((f) => f.rule === 'symlink')) {
+    reportError('no-files', 'no files scanned under knowledge/upstream or knowledge/community');
   }
 
   findings.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.rule < b.rule ? -1 : a.rule > b.rule ? 1 : 0));
@@ -362,6 +496,7 @@ export function scanBundle({ root = P.root, allowlistPath = null, strict = false
     unresolved,
     staleAllowlist: stale.length,
     invalidAllowlist: invalidEntries.length,
+    errors: errors.length,
   };
   const ok = errors.length === 0 && (!strict || (unresolved === 0 && stale.length === 0 && invalidEntries.length === 0));
   return {
@@ -370,6 +505,7 @@ export function scanBundle({ root = P.root, allowlistPath = null, strict = false
     ok,
     strict: Boolean(strict),
     errors,
+    issues,
     findings,
     allowlist: {
       path: 'shared/scan-allowlist.json',

@@ -1,11 +1,17 @@
 // Full provenance verification against shared/source-lock.json (zero dependencies, Node >=20).
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { P, gitBlobSha } from './lib.mjs';
 
 export const PROVENANCE_KIND = 'bloodlang-provenance-report';
+export const SOURCE_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+export const MAX_SOURCE_ID_LENGTH = 64;
 const SHA40 = /^[0-9a-f]{40}$/;
 const BLOOD_TAG = /^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
+
+export function isValidSourceId(id) {
+  return typeof id === 'string' && id.length <= MAX_SOURCE_ID_LENGTH && SOURCE_ID_RE.test(id);
+}
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -42,6 +48,58 @@ function readJsonFile(path, label, add) {
   }
 }
 
+function readJsonArrayFile(path, label, add) {
+  if (!existsSync(path)) {
+    add('meta-missing', `${label}: missing`);
+    return null;
+  }
+  let text;
+  try { text = readFileSync(path, 'utf8'); }
+  catch (e) {
+    add('meta-unreadable', `${label}: unreadable (${e.code ?? 'error'})`);
+    return null;
+  }
+  let value;
+  try { value = JSON.parse(text); }
+  catch {
+    add('meta-invalid', `${label}: invalid JSON`);
+    return null;
+  }
+  if (!Array.isArray(value)) {
+    add('meta-schema', `${label}: expected a JSON array`);
+    return null;
+  }
+  return value;
+}
+
+function validateMetaArrays(releases, advisories, track) {
+  if (releases) {
+    if (releases.length === 0) {
+      track('meta-schema', 'knowledge/_meta/releases.json: must contain at least one release');
+    }
+    for (let i = 0; i < releases.length; i++) {
+      const r = releases[i];
+      if (!isPlainObject(r)) {
+        track('meta-schema', `knowledge/_meta/releases.json: releases[${i}] must be an object`);
+        continue;
+      }
+      if (typeof r.tag_name !== 'string' || !r.tag_name.trim()) {
+        track('meta-schema', `knowledge/_meta/releases.json: releases[${i}] missing tag_name`);
+      }
+      if (r.name !== undefined && typeof r.name !== 'string') {
+        track('meta-schema', `knowledge/_meta/releases.json: releases[${i}] name must be a string`);
+      }
+    }
+  }
+  if (advisories) {
+    for (let i = 0; i < advisories.length; i++) {
+      if (!isPlainObject(advisories[i])) {
+        track('meta-schema', `knowledge/_meta/advisories.json: advisories[${i}] must be an object`);
+      }
+    }
+  }
+}
+
 /** Walk a directory without following symlinks; returns { files, problems }. */
 function walkSnapshotDir(dir) {
   const files = new Map();
@@ -73,7 +131,11 @@ function validateLockEntry(id, entry, add) {
     return null;
   }
   const errorsBefore = add.count;
-  if (entry.id !== id) add('lock-schema', `source-lock.json: source ${id} has id "${entry.id}"`, { source: id });
+  if (!isValidSourceId(id)) {
+    add('invalid-source-id', `source-lock.json: invalid source id ${JSON.stringify(id)}`, { source: id });
+  }
+  if (!isValidSourceId(entry.id)) add('invalid-source-id', `source-lock.json: source ${id} has invalid id ${JSON.stringify(entry.id)}`, { source: id });
+  else if (entry.id !== id) add('lock-schema', `source-lock.json: source ${id} has id "${entry.id}"`, { source: id });
   if (typeof entry.repo !== 'string' || !entry.repo.trim()) add('lock-schema', `source-lock.json: source ${id} missing repo`, { source: id });
   if (typeof entry.branch !== 'string' || !entry.branch.trim()) add('lock-schema', `source-lock.json: source ${id} missing branch`, { source: id });
   if (typeof entry.treeSha !== 'string' || !SHA40.test(entry.treeSha)) {
@@ -141,6 +203,9 @@ export function verifyProvenance({ root = P.root, source = null } = {}) {
   const lock = readJsonFile(join(base, 'shared', 'source-lock.json'), 'shared/source-lock.json', track);
   const sourcesCfg = readJsonFile(join(base, 'shared', 'sources.json'), 'shared/sources.json', track);
   const manifest = readJsonFile(join(base, 'knowledge', 'manifest.json'), 'knowledge/manifest.json', track);
+  const releases = readJsonArrayFile(join(base, 'knowledge', '_meta', 'releases.json'), 'knowledge/_meta/releases.json', track);
+  const advisories = readJsonArrayFile(join(base, 'knowledge', '_meta', 'advisories.json'), 'knowledge/_meta/advisories.json', track);
+  validateMetaArrays(releases, advisories, track);
 
   const sourceReports = [];
   const summary = {
@@ -184,6 +249,10 @@ export function verifyProvenance({ root = P.root, source = null } = {}) {
           track('sources-schema', `shared/sources.json: sources[${i}] missing id`);
           continue;
         }
+        if (!isValidSourceId(s.id)) {
+          track('sources-schema', `shared/sources.json: invalid source id ${JSON.stringify(s.id)}`, { source: s.id });
+          continue;
+        }
         if (registry.has(s.id)) track('sources-schema', `shared/sources.json: duplicate source id ${s.id}`);
         else registry.set(s.id, s);
       }
@@ -191,7 +260,12 @@ export function verifyProvenance({ root = P.root, source = null } = {}) {
   }
 
   const lockIds = Object.keys(lock.sources).sort();
+  const validLockIds = lockIds.filter(isValidSourceId);
   for (const id of lockIds) {
+    if (!isValidSourceId(id)) {
+      track('invalid-source-id', `source-lock.json: invalid source id ${JSON.stringify(id)}`, { source: id });
+      continue;
+    }
     const reg = registry.get(id);
     if (!reg) {
       track('source-unregistered', `lock source not registered in shared/sources.json: ${id}`, { source: id });
@@ -216,7 +290,7 @@ export function verifyProvenance({ root = P.root, source = null } = {}) {
     }
   }
 
-  // Coherence with knowledge/manifest.json
+  // Coherence with knowledge/manifest.json and _meta arrays
   if (manifest) {
     if (typeof manifest.bloodLatest !== 'string' || manifest.bloodLatest !== lock.bloodLatest) {
       track('manifest-coherence', `manifest bloodLatest ${JSON.stringify(manifest.bloodLatest)} != lock bloodLatest ${JSON.stringify(lock.bloodLatest)}`);
@@ -232,6 +306,10 @@ export function verifyProvenance({ root = P.root, source = null } = {}) {
       for (const ms of manifestSources) {
         if (!isPlainObject(ms) || typeof ms.id !== 'string' || !ms.id) {
           track('manifest-schema', 'knowledge/manifest.json: source entry missing id');
+          continue;
+        }
+        if (!isValidSourceId(ms.id)) {
+          track('manifest-schema', `knowledge/manifest.json: invalid source id ${JSON.stringify(ms.id)}`, { source: ms.id });
           continue;
         }
         if (seen.has(ms.id)) track('manifest-schema', `knowledge/manifest.json: duplicate source ${ms.id}`, { source: ms.id });
@@ -251,7 +329,7 @@ export function verifyProvenance({ root = P.root, source = null } = {}) {
           track('manifest-coherence', `manifest source ${ms.id} community flag mismatch`, { source: ms.id });
         }
       }
-      for (const id of lockIds) {
+      for (const id of validLockIds) {
         if (!seen.has(id)) track('manifest-coherence', `lock source missing from manifest sources: ${id}`, { source: id });
       }
       if (manifestSources.length !== lockIds.length) {
@@ -262,56 +340,98 @@ export function verifyProvenance({ root = P.root, source = null } = {}) {
     if (!isPlainObject(counts)) {
       track('manifest-schema', 'knowledge/manifest.json: counts must be an object');
     } else {
+      for (const key of ['sources', 'files', 'bytes', 'releases', 'advisories']) {
+        if (!Number.isInteger(counts[key]) || counts[key] < 0) {
+          track('manifest-schema', `knowledge/manifest.json: counts.${key} must be a non-negative integer`);
+        }
+      }
       let lockFiles = 0;
       let lockBytes = 0;
-      for (const id of lockIds) {
+      for (const id of validLockIds) {
         const e = lock.sources[id];
         if (!isPlainObject(e)) continue;
         if (Number.isInteger(e.fileCount)) lockFiles += e.fileCount;
         if (Number.isInteger(e.bytes)) lockBytes += e.bytes;
       }
-      if (counts.sources !== lockIds.length) track('manifest-coherence', `manifest counts.sources=${counts.sources} != lock sources=${lockIds.length}`);
-      if (counts.files !== lockFiles) track('manifest-coherence', `manifest counts.files=${counts.files} != lock files=${lockFiles}`);
-      if (counts.bytes !== lockBytes) track('manifest-coherence', `manifest counts.bytes=${counts.bytes} != lock bytes=${lockBytes}`);
-      const readMeta = (name, label) => {
-        const p = join(base, 'knowledge', '_meta', name);
-        if (!existsSync(p)) return null;
-        try { const v = JSON.parse(readFileSync(p, 'utf8')); return Array.isArray(v) ? v : null; }
-        catch { track('meta-invalid', `${label}: invalid JSON`); return null; }
-      };
-      const releases = readMeta('releases.json', 'knowledge/_meta/releases.json');
-      if (releases) {
-        if (counts.releases !== undefined && counts.releases !== releases.length) {
+      if (Number.isInteger(counts.sources) && counts.sources !== validLockIds.length) {
+        track('manifest-coherence', `manifest counts.sources=${counts.sources} != lock sources=${validLockIds.length}`);
+      }
+      if (Number.isInteger(counts.files) && counts.files !== lockFiles) {
+        track('manifest-coherence', `manifest counts.files=${counts.files} != lock files=${lockFiles}`);
+      }
+      if (Number.isInteger(counts.bytes) && counts.bytes !== lockBytes) {
+        track('manifest-coherence', `manifest counts.bytes=${counts.bytes} != lock bytes=${lockBytes}`);
+      }
+      if (Number.isInteger(counts.releases)) {
+        if (!releases) {
+          // Missing/invalid releases.json already reported above.
+        } else if (counts.releases !== releases.length) {
           track('manifest-coherence', `manifest counts.releases=${counts.releases} != releases.json length=${releases.length}`);
         }
-        const latest = releases[0]?.tag_name;
-        if (typeof latest === 'string' && latest !== lock.bloodLatest) {
-          track('manifest-coherence', `releases.json latest tag ${latest} != lock bloodLatest ${lock.bloodLatest}`);
-        }
       }
-      const advisories = readMeta('advisories.json', 'knowledge/_meta/advisories.json');
-      if (advisories && counts.advisories !== undefined && counts.advisories !== advisories.length) {
-        track('manifest-coherence', `manifest counts.advisories=${counts.advisories} != advisories.json length=${advisories.length}`);
+      if (Number.isInteger(counts.advisories)) {
+        if (!advisories) {
+          // Missing/invalid advisories.json already reported above.
+        } else if (counts.advisories !== advisories.length) {
+          track('manifest-coherence', `manifest counts.advisories=${counts.advisories} != advisories.json length=${advisories.length}`);
+        }
       }
     }
   }
+  if (releases) {
+    const latest = isPlainObject(releases[0]) ? releases[0].tag_name : undefined;
+    if (typeof latest === 'string' && latest.trim() && latest !== lock.bloodLatest) {
+      track('manifest-coherence', `releases.json latest tag ${latest} != lock bloodLatest ${lock.bloodLatest}`);
+    } else if (typeof latest !== 'string' || !latest.trim()) {
+      track('meta-schema', 'knowledge/_meta/releases.json: latest release missing tag_name');
+    }
+  }
 
-  // Reject symlinked knowledge directories before walking snapshots.
+  // Reject symlinked knowledge directories and stray top-level upstream entries.
   for (const rel of ['knowledge', 'knowledge/upstream']) {
     try {
       if (lstatSync(join(base, rel)).isSymbolicLink()) {
         track('symlink', `${rel} is a symlink`, { path: rel });
       }
-    } catch { /* missing dirs are reported per source */ }
+    } catch { /* missing dirs are reported below / per source */ }
+  }
+  const upstreamRoot = resolve(base, 'knowledge', 'upstream');
+  let upstreamStat = null;
+  try { upstreamStat = lstatSync(upstreamRoot); } catch { /* missing */ }
+  if (!upstreamStat) {
+    track('missing-upstream', 'knowledge/upstream: missing directory', { path: 'knowledge/upstream' });
+  } else if (upstreamStat.isSymbolicLink()) {
+    // Already reported in the knowledge/upstream symlink check above.
+  } else if (!upstreamStat.isDirectory()) {
+    track('invalid-upstream', 'knowledge/upstream is not a directory', { path: 'knowledge/upstream' });
+  } else {
+    for (const name of readdirSync(upstreamRoot).sort()) {
+      const childAbs = join(upstreamRoot, name);
+      const st = lstatSync(childAbs);
+      if (!Object.hasOwn(lock.sources, name)) {
+        summary.extra++;
+        const kind = st.isSymbolicLink() ? 'symlink' : st.isDirectory() ? 'directory' : st.isFile() ? 'file' : 'special';
+        const message = st.isSymbolicLink()
+          ? `knowledge/upstream: extra top-level symlink: ${name}`
+          : st.isDirectory()
+            ? `knowledge/upstream: extra top-level directory (unknown source): ${name}`
+            : `knowledge/upstream: extra top-level file: ${name}`;
+        track('extra-top-level', message, { path: `knowledge/upstream/${name}`, entryType: kind });
+      } else if (st.isSymbolicLink()) {
+        track('symlink', `knowledge/upstream/${name}: source entry is a symlink`, { source: name, path: `knowledge/upstream/${name}` });
+      } else if (!st.isDirectory()) {
+        track('invalid-dir', `knowledge/upstream/${name}: source entry is not a directory`, { source: name, path: `knowledge/upstream/${name}` });
+      }
+    }
   }
 
   // Per-source lock schema + disk verification
-  let idsToVerify = lockIds;
+  let idsToVerify = validLockIds;
   if (source !== null) {
     if (typeof source !== 'string' || !source.trim()) {
       track('unknown-source', 'unknown source: empty source filter');
       idsToVerify = [];
-    } else if (!Object.hasOwn(lock.sources, source)) {
+    } else if (!isValidSourceId(source) || !Object.hasOwn(lock.sources, source)) {
       track('unknown-source', `unknown source: ${source}`, { source });
       idsToVerify = [];
     } else {
@@ -330,10 +450,18 @@ export function verifyProvenance({ root = P.root, source = null } = {}) {
     let extra = 0;
     let bytesVerified = 0;
 
-    const dir = join(base, 'knowledge', 'upstream', id);
+    const dir = resolve(upstreamRoot, id);
+    const insideUpstream = dir.startsWith(upstreamRoot + sep) && dir !== upstreamRoot;
     let dirStat = null;
-    try { dirStat = lstatSync(dir); } catch { /* missing */ }
-    if (!dirStat) {
+    if (!insideUpstream) {
+      missing = lockedFiles.size;
+      track('invalid-source-id', `source ${JSON.stringify(id)} resolves outside knowledge/upstream`, { source: id });
+    } else {
+      try { dirStat = lstatSync(dir); } catch { /* missing */ }
+    }
+    if (!insideUpstream) {
+      // invalid source id already reported
+    } else if (!dirStat) {
       missing = lockedFiles.size;
       track('missing-dir', `missing snapshot dir: ${id}`, { source: id });
     } else if (dirStat.isSymbolicLink()) {
@@ -343,7 +471,13 @@ export function verifyProvenance({ root = P.root, source = null } = {}) {
       missing = lockedFiles.size;
       track('invalid-dir', `snapshot path is not a directory: ${id}`, { source: id });
     } else {
-      const { files: actualFiles, problems } = walkSnapshotDir(dir);
+      let walked;
+      try { walked = walkSnapshotDir(dir); }
+      catch (e) {
+        walked = { files: new Map(), problems: [] };
+        track('unreadable-file', `source ${id}: unreadable snapshot directory (${e.code ?? 'error'})`, { source: id });
+      }
+      const { files: actualFiles, problems } = walked;
       for (const problem of problems) {
         track(problem.code, `${id}: ${problem.message}`, { source: id, path: problem.path });
       }
@@ -354,7 +488,13 @@ export function verifyProvenance({ root = P.root, source = null } = {}) {
           track('missing-file', `${id}: missing file: ${relPath}`, { source: id, path: relPath });
           continue;
         }
-        const buf = readFileSync(abs);
+        let buf;
+        try { buf = readFileSync(abs); }
+        catch (e) {
+          missing++;
+          track('unreadable-file', `${id}/${relPath}: unreadable (${e.code ?? 'error'})`, { source: id, path: relPath });
+          continue;
+        }
         const actualSha = gitBlobSha(buf);
         if (actualSha !== locked.sha) {
           modified++;

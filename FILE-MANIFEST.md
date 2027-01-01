@@ -2,46 +2,46 @@
 
 Scope: every file tracked in the main repository (rooted at this repo) must have exactly one row below, verified against `git ls-files` by `node scripts/audit-files.mjs` (npm script `audit:files`).
 
-Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream snapshot files across 16 sources). They are not hand-maintained here; they are inventoried per source and per git blob SHA-1 in `shared/source-lock.json` and verified by `node tools/cli.mjs verify` (`npm run verify`). No other tracked path is excluded; `docs/public` and `docs/internal` appear below as gitlink entries.
+Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream snapshot files across 16 sources). They are not hand-maintained here; they are inventoried per source and per git blob SHA-1 in `shared/source-lock.json` and verified by `node tools/cli.mjs verify` (`npm run verify`). No other tracked path is excluded; `docs/public` and `docs/internal` appear below as gitlink entries. Verification commands must start with `node`, `npm`, `git`, `bash` or `sh` (or exact `npm test`), must not be trivial version/help/true/echo probes, and must reference at least one existing repository path (`node --test` only existing `.test.mjs`; `node --check` exactly one existing file); `npm run audit:files` also rejects tracked files replaced by directories/symlinks (except uninitialized gitlink directories) and checks that tracked `knowledge/upstream/**` paths match `shared/source-lock.json` exactly.
 
 | Path | Purpose | Verification |
 | --- | --- | --- |
-| `.claude-plugin/marketplace.json` | Claude plugin marketplace catalog entry for the blood-super-skills plugin. | `node -e "JSON.parse(require('fs').readFileSync('.claude-plugin/marketplace.json','utf8'))"` |
+| `.claude-plugin/marketplace.json` | Claude plugin marketplace catalog entry for the blood-super-skills plugin. | `node --test tests/repo-file-integrity.test.mjs` |
 | `.claude-plugin/plugin.json` | Claude plugin manifest with name, version 0.1.0, keywords and MCP metadata. | `node --test tests/governance.test.mjs` |
 | `.editorconfig` | EditorConfig rules for UTF-8, LF newlines, spacing and indentation. | `node --test tests/governance.test.mjs` |
 | `.gitattributes` | Git attributes marking text line endings and binary file extensions. | `node --test tests/governance.test.mjs` |
 | `.github/ISSUE_TEMPLATE/issue.md` | Issue template with Contexto, Alcance, Entregables, Aceptación and Evidencia sections. | `node --test tests/governance.test.mjs` |
 | `.github/pull_request_template.md` | Pull request template with summary, linked issue, docs and checklist sections. | `node --test tests/governance.test.mjs` |
-| `.github/workflows/blood-sync.yml` | Scheduled GitHub Actions workflow syncing upstream knowledge and opening a review PR. | `node --test tests/governance.test.mjs` |
-| `.github/workflows/ci.yml` | CI workflow running node tests, validation, evals and index freshness checks. | `node --test tests/governance.test.mjs` |
-| `.gitignore` | Git ignore rules for node_modules, coverage, reports, .bloodlang and logs. | `node --test tests/governance.test.mjs` |
-| `.gitmodules` | Submodule definitions for docs/public (HTTPS) and docs/internal (SSH). | `node --test tests/docs-audit.test.mjs` |
-| `.mcp.json` | Claude plugin MCP server configuration launching mcp/server.mjs via CLAUDE_PLUGIN_ROOT. | `node -e "JSON.parse(require('fs').readFileSync('.mcp.json','utf8'))"` |
+| `.github/workflows/blood-sync.yml` | Scheduled GitHub Actions workflow syncing upstream knowledge and opening a review PR. | `node --test tests/repo-file-integrity.test.mjs` |
+| `.github/workflows/ci.yml` | CI workflow running node tests, validation, evals and index freshness checks. | `node --test tests/repo-file-integrity.test.mjs` |
+| `.gitignore` | Git ignore rules for node_modules, coverage, reports, .bloodlang and logs. | `node --test tests/repo-file-integrity.test.mjs` |
+| `.gitmodules` | Submodule definitions for docs/public (HTTPS) and docs/internal (SSH). | `node --test tests/repo-file-integrity.test.mjs` |
+| `.mcp.json` | Claude plugin MCP server configuration launching mcp/server.mjs via CLAUDE_PLUGIN_ROOT. | `node --test tests/repo-file-integrity.test.mjs` |
 | `AGENTS.md` | Contributor and agent working rules, architecture invariants, commands and governance workflow. | `node --test tests/governance.test.mjs` |
 | `CHANGELOG.md` | Keep a Changelog history with Unreleased and 0.1.0 sections. | `node --test tests/governance.test.mjs` |
 | `CODEOWNERS` | Default and path-specific repository ownership rules for maintainers. | `node --test tests/governance.test.mjs` |
 | `CONTRIBUTING.md` | Contribution guide with branch model, commits, verification gates and required warnings. | `node --test tests/governance.test.mjs` |
 | `FILE-MANIFEST.md` | Auditable manifest of every tracked main-repo file outside knowledge/upstream with purpose and verification. | `node scripts/audit-files.mjs` |
-| `LICENSE` | MIT license text for the skill and tooling in this repository. | `node --test tests/governance.test.mjs` |
+| `LICENSE` | MIT license text for the skill and tooling in this repository. | `node --test tests/repo-file-integrity.test.mjs` |
 | `README.md` | User-facing Spanish overview, quick start, knowledge pipeline, commands, layout and security warnings. | `node --test tests/governance.test.mjs` |
 | `SECURITY.md` | Vulnerability disclosure policy, supported versions, scope and critical security caveats. | `node --test tests/governance.test.mjs` |
 | `SUPPORT.md` | Support channels for bugs, usage questions and private vulnerability reports. | `node --test tests/governance.test.mjs` |
 | `VERSION` | Single-line semantic version carrier synchronized with package.json and plugin.json. | `node --test tests/determinism.test.mjs` |
-| `adapters/AGENTS.md` | Universal agent instruction block for OpenCode, Codex and compatible harnesses. | `node tools/cli.mjs validate` |
-| `adapters/CLAUDE.md` | Claude Code instruction block pointing to the bloodlang skills and offline CLI. | `node tools/cli.mjs validate` |
-| `adapters/claude-mcp.json` | Claude MCP server configuration template with __BLOOD_SKILL_ROOT__ install-time token. | `node -e "JSON.parse(require('fs').readFileSync('adapters/claude-mcp.json','utf8'))"` |
-| `adapters/codex-config.toml.snippet` | Codex MCP server configuration TOML snippet using __BLOOD_SKILL_ROOT__ install-time token. | `node tools/cli.mjs validate` |
-| `adapters/commands/blood-sync.md` | Reusable blood-sync slash command instructions for updating the knowledge bundle. | `node tools/cli.mjs validate` |
-| `adapters/cursor/bloodlang.mdc` | Cursor rule file routing Blood file edits to the bloodlang skill and CLI. | `node tools/cli.mjs validate` |
-| `adapters/opencode-mcp.json` | OpenCode local MCP server configuration template for the bloodlang server. | `node -e "JSON.parse(require('fs').readFileSync('adapters/opencode-mcp.json','utf8'))"` |
-| `docs/README.md` | Documentation federation guide describing public and internal submodules and pinning. | `node --test tests/governance.test.mjs` |
+| `adapters/AGENTS.md` | Universal agent instruction block for OpenCode, Codex and compatible harnesses. | `node --test tests/repo-file-integrity.test.mjs` |
+| `adapters/CLAUDE.md` | Claude Code instruction block pointing to the bloodlang skills and offline CLI. | `node --test tests/repo-file-integrity.test.mjs` |
+| `adapters/claude-mcp.json` | Claude MCP server configuration template with __BLOOD_SKILL_ROOT__ install-time token. | `node --test tests/repo-file-integrity.test.mjs` |
+| `adapters/codex-config.toml.snippet` | Codex MCP server configuration TOML snippet using __BLOOD_SKILL_ROOT__ install-time token. | `node --test tests/repo-file-integrity.test.mjs` |
+| `adapters/commands/blood-sync.md` | Reusable blood-sync slash command instructions for updating the knowledge bundle. | `node --test tests/repo-file-integrity.test.mjs` |
+| `adapters/cursor/bloodlang.mdc` | Cursor rule file routing Blood file edits to the bloodlang skill and CLI. | `node --test tests/repo-file-integrity.test.mjs` |
+| `adapters/opencode-mcp.json` | OpenCode local MCP server configuration template for the bloodlang server. | `node --test tests/repo-file-integrity.test.mjs` |
+| `docs/README.md` | Documentation federation guide describing public and internal submodules and pinning. | `node --test tests/repo-file-integrity.test.mjs` |
 | `docs/internal` | Git submodule gitlink pinning the private internal program documentation repository. | `node --test tests/docs-audit.test.mjs` |
 | `docs/public` | Git submodule gitlink pinning the public product documentation repository. | `node --test tests/docs-audit.test.mjs` |
 | `evals/baseline.json` | Schema 2 golden eval baseline with per-case recall@k and reciprocal rank metrics. | `node tools/cli.mjs eval --check` |
 | `evals/golden-qa.json` | Golden BM25 QA questions with scopes, required terms and top-k expectations. | `node tools/cli.mjs eval --check` |
 | `evals/routing.json` | Deterministic router evaluation cases mapping tasks to expected skills. | `node tools/cli.mjs eval --check` |
 | `install.sh` | Universal installer and uninstaller managing skill symlinks, CLI link and MCP config output. | `node --test tests/install-uninstall.test.mjs` |
-| `knowledge/PROVENANCE.md` | Human-readable provenance report of ingested sources, tree SHAs, counts and live sources. | `node tools/cli.mjs verify` |
+| `knowledge/PROVENANCE.md` | Human-readable provenance report of ingested sources, tree SHAs, counts and live sources. | `node --test tests/repo-file-integrity.test.mjs` |
 | `knowledge/_meta/advisories.json` | Captured GitHub security advisories for anomalyco/blood used by the bundle. | `node tools/cli.mjs verify` |
 | `knowledge/_meta/releases.json` | Captured GitHub release metadata and notes including the pinned Blood v0.0.28 release. | `node tools/cli.mjs verify` |
 | `knowledge/community/2026-12-30-ecosystem-sources-dossier.md` | Dated human research dossier mapping Blood ecosystem sources, advisories and projects. | `node tools/cli.mjs scan --strict` |
@@ -52,7 +52,7 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `mcp/server.mjs` | Zero-dependency newline JSON-RPC stdio MCP server exposing five read-only tools. | `node --test tests/contract-mcp.test.mjs` |
 | `package.json` | Node package metadata, bin entries, scripts, engines >=20 and zero dependencies. | `node --test tests/coverage-gate.test.mjs` |
 | `scripts/audit-docs.mjs` | Documentation federation auditor validating submodules, manifests, relative links and unfinished-marker prose. | `node --test tests/docs-audit.test.mjs` |
-| `scripts/audit-files.mjs` | Root file manifest auditor validating 100 percent git coverage, exclusions and row quality. | `node --test tests/file-manifest.test.mjs` |
+| `scripts/audit-files.mjs` | Root file manifest auditor validating git coverage, upstream lock coherence, regular-file lstat, exclusions and runnable verification commands. | `node --test tests/file-manifest.test.mjs` |
 | `scripts/run-coverage.mjs` | Node built-in coverage gate runner enforcing baseline thresholds and instrumentation drift checks. | `node --test tests/coverage-gate.test.mjs` |
 | `shared/bench-baseline.json` | Anti-regression latency budget baseline for search, route, index load and MCP message benches. | `node --test tests/observability.test.mjs` |
 | `shared/guide-topics.json` | Canonical mapping of blood guide topic slugs to titles used by CLI, MCP and validation. | `node --test tests/contract-cli.test.mjs` |
@@ -82,13 +82,14 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `tests/observability.test.mjs` | Tests for tracing, metrics, redaction, monitor, bench, report, trace and CLI integration. | `node --test tests/observability.test.mjs` |
 | `tests/pipeline.test.mjs` | Tests for fail-fast pipeline steps, registry, tracing linkage and CLI pipeline behavior. | `node --test tests/pipeline.test.mjs` |
 | `tests/provenance.test.mjs` | Tests for provenance SHA verification, tamper/missing/extra/symlink detection and coherence. | `node --test tests/provenance.test.mjs` |
+| `tests/repo-file-integrity.test.mjs` | Tests for LICENSE, .gitignore, workflow YAML/triggers/scripts, .gitmodules, adapters, PROVENANCE and entrypoint integrity. | `node --test tests/repo-file-integrity.test.mjs` |
 | `tests/router-edge.test.mjs` | Edge tests for deterministic keyword router boundaries and defaults. | `node --test tests/router-edge.test.mjs` |
 | `tests/scan.test.mjs` | Tests for every scan rule, SHA-pinned allowlist freshness, strict mode and scan CLI. | `node --test tests/scan.test.mjs` |
 | `tests/search-edge.test.mjs` | Edge tests for tokenizer, index validation and scoped BM25 search behavior. | `node --test tests/search-edge.test.mjs` |
 | `tests/skill.test.mjs` | Tests for bundle provenance, canonical docs, skill frontmatter, routing evals and MCP. | `node --test tests/skill.test.mjs` |
 | `tools/cli.mjs` | Zero-dependency bloodlang CLI dispatching status, search, verify, scan, eval and observability commands. | `node --test tests/contract-cli.test.mjs tests/provenance.test.mjs tests/scan.test.mjs` |
 | `tools/evals.mjs` | Deterministic eval harness computing routing/golden metrics and validating baselines. | `node --test tests/eval-harness.test.mjs` |
-| `tools/ingest.mjs` | Upstream sync that downloads sources, verifies blob SHAs and regenerates lock, manifest and provenance. | `node --test tests/skill.test.mjs` |
+| `tools/ingest.mjs` | Upstream sync that downloads sources, verifies blob SHAs and regenerates lock, manifest and provenance. | `node --test tests/repo-file-integrity.test.mjs` |
 | `tools/lib.mjs` | Shared zero-dependency utilities for paths, frontmatter, tokenization, git blob SHA and fetching. | `node --test tests/search-edge.test.mjs tests/contract-cli.test.mjs` |
 | `tools/lib/observability.mjs` | Observability core for runs, spans, JSONL traces, metrics, redaction and sanitization. | `node --test tests/observability.test.mjs` |
 | `tools/observability/bench.mjs` | Latency benchmark harness with p50/p95 metrics and anti-regression baseline checks. | `node --test tests/observability.test.mjs` |
@@ -97,7 +98,7 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `tools/observability/pipeline.mjs` | Ordered fail-fast pipeline with step registry, tracing and child run lineage. | `node --test tests/pipeline.test.mjs tests/observability.test.mjs` |
 | `tools/observability/report.mjs` | Deterministic health report writer producing health.json and health.md under a report directory. | `node --test tests/observability.test.mjs` |
 | `tools/observability/trace.mjs` | Trace reader listing runs and validating JSONL span records and malformed lines. | `node --test tests/observability.test.mjs` |
-| `tools/provenance.mjs` | Full provenance verifier recomputing per-file git blob SHA-1 and checking lock/source/manifest coherence. | `node --test tests/provenance.test.mjs` |
-| `tools/register-mcp.mjs` | Standalone idempotent MCP registration helper for OpenCode, Codex and Claude local configs. | `node tools/cli.mjs validate` |
-| `tools/scan.mjs` | Untrusted-content scanner with injection, secret, control, binary, exec and allowlist rules. | `node --test tests/scan.test.mjs` |
+| `tools/provenance.mjs` | Full provenance verifier for per-file git blob SHA-1, top-level upstream entries, safe source ids, metadata arrays and lock/source/manifest coherence. | `node --test tests/provenance.test.mjs` |
+| `tools/register-mcp.mjs` | Standalone idempotent MCP registration helper for OpenCode, Codex and Claude local configs. | `node --check tools/register-mcp.mjs` |
+| `tools/scan.mjs` | Untrusted-content scanner with normalized injection/homoglyph matching, global secret redaction, remote-exec/continuation rules, fail-closed roots and SHA allowlist. | `node --test tests/scan.test.mjs` |
 | `tools/smoke-mcp.mjs` | Real stdio smoke test spawning mcp/server.mjs and completing a JSON-RPC handshake. | `node tools/smoke-mcp.mjs` |
