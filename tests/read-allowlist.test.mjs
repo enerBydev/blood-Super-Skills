@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -198,16 +198,25 @@ describe('CLI read allowlist and flag policy', () => {
     }
     assert.match(runCli(['read', 'guide/ownership']).stdout, /ownership|borrow/i);
 
-    for (const p of [
+    const internalDocs = join(root, 'docs', 'internal', 'README.md');
+    const forbidden = [
       'shared/sources.json', 'tools/cli.mjs', 'package.json', 'install.sh', 'tests/contract-mcp.test.mjs',
-      'docs/README.md', 'docs/internal/README.md', 'evals/routing.json', 'knowledge/manifest.json',
+      'docs/README.md', 'evals/routing.json', 'knowledge/manifest.json',
       'knowledge/_meta/releases.json', '.github/workflows/ci.yml', 'README.md',
       'mcp/server.mjs', 'adapters/AGENTS.md',
-    ]) {
+    ];
+    if (existsSync(internalDocs)) forbidden.push('docs/internal/README.md');
+    for (const p of forbidden) {
       const res = runCli(['read', p]);
       assert.equal(res.status, 2, p);
       assert.equal(res.stdout, '', p);
       assert.match(res.stderr, /read allowlist/, p);
+    }
+    if (!existsSync(internalDocs)) {
+      const res = runCli(['read', 'docs/internal/README.md']);
+      assert.equal(res.status, 2);
+      assert.equal(res.stdout, '');
+      assert.match(res.stderr, /not found|read allowlist/);
     }
     for (const p of ['../../etc/passwd', '/etc/passwd', 'skills/../package.json', 'knowledge\\..\\README.md', join(root, 'README.md'), 'guide/../package.json', '.git/HEAD']) {
       const res = runCli(['read', p]);

@@ -1,0 +1,39 @@
+name: pr-policy
+
+# Validates PR title (Conventional Commits), issue reference and branch
+# topology. Runs on pull_request (not pull_request_target) with read-only
+# permissions, so fork PRs are safe and need no secrets.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-policy:
+    name: pr-policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Run the policy script pinned to the base commit so a PR cannot bypass
+      # the checks by editing scripts/check-pr-policy.mjs in its own branch.
+      - name: Checkout base commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          submodules: false
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Evaluate PR title, issue link and branch topology
+        run: node scripts/check-pr-policy.mjs
