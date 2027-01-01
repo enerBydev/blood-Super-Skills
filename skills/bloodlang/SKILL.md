@@ -100,9 +100,10 @@ code under `compiler/` → `bloodlang-compiler`; a test/security gate →
 ## 2. Universal agent rules (all harnesses)
 
 - **Inner loop:** edit → `blood test -k …`; finish gate → `blood check` +
-  `blood lint` (+ `blood build` for binaries). `check`/`test`/`build` never edit
-  files. After edits, run the smallest relevant test; do not claim success without
-  command output.
+  `blood lint` (+ `blood build` for binaries). `check`/`test` (without
+  `--update`)/`build` never edit files; `blood test --update` may update snapshots
+  in sources. After edits, run the smallest relevant test; do not claim success
+  without command output.
 - **No outside PRs** to `anomalyco/blood`: upstream closes external PRs. For
   upstream bugs, produce a minimal issue report (version, OS/arch, reproducer,
   expected vs actual) per `CONTRIBUTING.md`; never paste patches into issues.

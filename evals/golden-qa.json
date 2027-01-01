@@ -1,5 +1,5 @@
 {
-  "note": "Golden QA set: natural EN/ES queries over guide, compiler, security, pkg, ecosystem, community and skill scopes. Every case requires a path expectation plus at least one mustInclude term that is not an echo of the query, so retrieval must surface real content.",
+  "note": "Golden QA set: 55 expanded natural EN/ES queries plus the 20 legacy queries from base 6f4a543 preserved verbatim and upgraded with path expectations, explicit topK and non-echo mustInclude terms. Every case requires a path expectation and at least one mustInclude term that is not an echo of the query, so retrieval must surface real content.",
   "questions": [
     {
       "q": "how do I make an HTTP client request with retries and a bearer token",
@@ -561,6 +561,206 @@
       "mustInclude": [
         "Tutorials and exercises",
         "Awesome Blood"
+      ]
+    },
+    {
+      "q": "ownership view clone to_owned",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/ownership.md",
+      "mustInclude": [
+        "ownership",
+        "to_vec"
+      ]
+    },
+    {
+      "q": "typed effects needs fails provide",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/effects.md",
+      "mustInclude": [
+        "effects",
+        "return first"
+      ]
+    },
+    {
+      "q": "concurrency tasks race channels",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/concurrency.md",
+      "mustInclude": [
+        "concurrency",
+        "FIFO"
+      ]
+    },
+    {
+      "q": "ffi c abi export wasm",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/ffi.md",
+      "mustInclude": [
+        "ffi",
+        "@c_fn"
+      ]
+    },
+    {
+      "q": "blood test property seeds shrink",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/testing.md",
+      "mustInclude": [
+        "test",
+        "trials:"
+      ]
+    },
+    {
+      "q": "package manifest caps grants",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/packages.md",
+      "mustInclude": [
+        "package",
+        "Dep {"
+      ]
+    },
+    {
+      "q": "native ui tui terminal",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/ui.md",
+      "mustInclude": [
+        "ui",
+        "TestApp"
+      ]
+    },
+    {
+      "q": "performance profile simd budget",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/perf.md",
+      "mustInclude": [
+        "perf",
+        "step_budget_exceeded"
+      ]
+    },
+    {
+      "q": "common traps diagnostics",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/traps.md",
+      "mustInclude": [
+        "traps",
+        "diagnostic codes"
+      ]
+    },
+    {
+      "q": "upgrading rewrite toolchain",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/upgrading.md",
+      "mustInclude": [
+        "upgrading",
+        "--apply"
+      ]
+    },
+    {
+      "q": "bloodshot first film setup",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "bloodshot/",
+      "mustInclude": [
+        "bloodshot",
+        "Copper Relay"
+      ]
+    },
+    {
+      "q": "switchblade mcp extensions docs",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "switchblade/",
+      "mustInclude": [
+        "switchblade",
+        "WebAssembly plugins"
+      ]
+    },
+    {
+      "q": "thorn registry recipes",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "thorn/",
+      "mustInclude": [
+        "thorn",
+        "default registry"
+      ]
+    },
+    {
+      "q": "bpack dockerfile OCI",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "bpack/",
+      "mustInclude": [
+        "bpack",
+        "BuildKit"
+      ]
+    },
+    {
+      "q": "blood web islands ssr",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "blood-web/",
+      "mustInclude": [
+        "blood-web",
+        "web.View<Msg>"
+      ]
+    },
+    {
+      "q": "blood watch census repositories csv",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "blood-watch/",
+      "mustInclude": [
+        "blood-watch",
+        "deduplicating"
+      ]
+    },
+    {
+      "q": "TLS audit onboarding wycheproof",
+      "scope": "security",
+      "topK": 6,
+      "expectPath": "pkg/tls/tls-audit-onboarding.md",
+      "mustInclude": [
+        "tls",
+        "tls-audit-dump"
+      ]
+    },
+    {
+      "q": "compiler invariants canonical owner",
+      "scope": "compiler",
+      "topK": 6,
+      "expectPath": "docs/invariants.md",
+      "mustInclude": [
+        "invariant",
+        "zero back-compat"
+      ]
+    },
+    {
+      "q": "homebrew formula install",
+      "scope": "all",
+      "topK": 6,
+      "expectPath": "blood-core/docs/releasing.md",
+      "mustInclude": [
+        "brew",
+        "anomalyco/homebrew-tap"
+      ]
+    },
+    {
+      "q": "bloodlings exercises",
+      "scope": "community",
+      "topK": 6,
+      "expectPath": "knowledge/community/",
+      "mustInclude": [
+        "bloodlings",
+        "Tutorials and exercises"
       ]
     }
   ]

@@ -33,10 +33,10 @@ package management, migrations and editor/LSP setup.
 - Full CLI table + install scripts: `knowledge/upstream/blood-core/skills/blood/SKILL.md` ("The CLI", "Install").
 - Guide cards: `language ownership effects bytes packages concurrency testing ui perf ffi style naming traps upgrading http resilience telemetry` (same text as `blood guide <topic>`).
 - Packages/manifests/caps: `knowledge/upstream/blood-core/docs/guide/packages.md`.
-- Upgrading/migrations: `knowledge/upstream/blood-core/docs/guide/upgrading.md` and `knowledge/upstream/blood-core/releases/migrations/to-*.blood`.
+- Upgrading/migrations: `knowledge/upstream/blood-core/docs/guide/upgrading.md`; upstream-only release assets/migration files (`releases/migrations/to-*.blood`, `UPGRADE.md`, `api-diff.txt`) are not in this snapshot.
 - Targets/cross-compilation: `knowledge/upstream/blood-core/docs/targets.md`.
 - Windows bootstrap: `knowledge/upstream/blood-core/docs/windows-bootstrap.md`.
-- Editors: `knowledge/upstream/blood-core/editors/README.md` plus `editors/{nvim,sublime,textmate,zed}/README.md`.
+- Editors: `knowledge/upstream/blood-core/editors/README.md`, `knowledge/upstream/blood-core/editors/nvim/README.md`, `knowledge/upstream/blood-core/editors/sublime/README.md` and `knowledge/upstream/blood-core/editors/textmate/README.md`; the Zed extension lives upstream-only (`editors/zed/`, not snapshotted).
 - Release/distribution process (maintainer view): `knowledge/upstream/blood-core/docs/releasing.md`.
 - Live release metadata: `knowledge/_meta/releases.json`; update feeds `https://anoma.ly/release/blood/cli/stable.json`.
 

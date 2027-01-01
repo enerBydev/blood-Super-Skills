@@ -1,7 +1,7 @@
 ---
 name: bloodlang-language
 description: >-
-  Write, review and explain Blood/BloodLang code: syntax, types, structs/enums, traits, generics, pattern matching, closures, ownership/borrows/views/linear types, typed effects (needs/fails/provide), error handling, bytes/strings, concurrency/Tasks/channels, tests/property/model checking, UI/TUI, FFI/WASM, performance/SIMD, style/naming and traps. Use for .blood files and language questions. Para dudas del lenguaje Blood en español o inglés.
+  Write, review and explain Blood/BloodLang code: syntax, types, structs/enums, traits, generics, pattern matching, closures, ownership/borrows/views/linear types, typed effects (needs/fails/provide), error handling, bytes/strings, concurrency/Tasks/channels, HTTP client/server/APIs, resilience (retries/backoff/ratelimit/pools/timeouts), telemetry (std.Log/logging/metrics/tracing/otel), tests/property/model checking, UI/TUI, FFI/WASM, performance/SIMD, style/naming and traps. Use for .blood files and language questions. Para dudas del lenguaje Blood en español o inglés.
 metadata:
   stack: bloodlang
   domain: language
@@ -74,8 +74,9 @@ bundled `references/errors.md` and `references/traps.md` (pre-alpha changes ofte
   are provided in tests with `provide { … }` (e.g. `std.sys.MemFs`,
   `std.tasks.Tasks.Deterministic`).
 - **Strings/bytes:** `str` is UTF-8; a slice `s[a..b]` traps (`utf8_boundary`)
-  if it cuts a character in two; use `std.bytes.Bytes`, `.as_bytes()`/
-  `std.bytes.of_str`, `.to_str()?`. Interpolation is `"hi $name"` and `"${expr}"`.
+  if it cuts a character in two; `str` auto-borrows to `[u8]` parameters, use
+  `std.bytes.Bytes`/`std.bytes.of_str` to convert, and `.to_str()?` to validate
+  back. Interpolation is `"hi $name"` and `"${expr}"`.
 - **Collections:** `Vec`, `Map`, `Set`, `OrderedMap` in prelude; `v[i]` traps — use
   `.get(i)?` or `.get_view(i)`/`.get_cloned(i)`. `Map`/`Set` are unseeded
   (HashDoS-predictable): use `std.SecureMap` for untrusted keys.

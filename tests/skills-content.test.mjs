@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { P, readJson, walk, parseFrontmatter } from '../tools/lib.mjs';
+import { P, readJson, walk, parseFrontmatter, tokenize } from '../tools/lib.mjs';
 import { loadIndex } from '../mcp/search.mjs';
 import { handleMessage, routeTask, TOOLS } from '../mcp/server.mjs';
 import {
@@ -75,6 +75,32 @@ function guideTopicErrors(topics, slugs) {
 }
 
 function norm(s) { return String(s).toLowerCase().replace(/\s+/g, ' ').trim(); }
+
+function tokenSet(text) { return new Set(tokenize(text)); }
+function jaccard(a, b) {
+  const A = tokenSet(a);
+  const B = tokenSet(b);
+  if (!A.size || !B.size) return 0;
+  let inter = 0;
+  for (const x of A) if (B.has(x)) inter++;
+  return inter / (A.size + B.size - inter);
+}
+
+function missingKnowledgeRefs(text) {
+  const errors = [];
+  const matches = [...text.matchAll(/knowledge\/[A-Za-z0-9_.\/<>{}*,:-]+/g)].map((m) => m[0].replace(/[.,;:]+$/, ''));
+  for (const ref of [...new Set(matches)]) {
+    const placeholder = ref.search(/[<>{}*]/);
+    if (placeholder >= 0) {
+      const prefix = ref.slice(0, placeholder);
+      const target = prefix.endsWith('/') ? join(root, prefix) : join(root, prefix, '..');
+      if (!existsSync(target)) errors.push(ref);
+    } else if (!existsSync(join(root, ref))) {
+      errors.push(ref);
+    }
+  }
+  return errors;
+}
 
 function runCli(args) {
   const obs = mkdtempSync(join(tmpdir(), 'bloodlang-skills-content-'));
@@ -151,11 +177,10 @@ describe('skills content audit', () => {
       assert.ok(router.includes(tool.name), 'router missing MCP tool ' + tool.name);
       assert.ok(es.includes('bloodlang_*') || es.includes(tool.name), 'ES router missing MCP tools');
     }
-    for (const text of [router, es]) {
-      for (const m of text.matchAll(/bloodlang\s+(?:--?[a-z-]+\s+)*([a-z][a-z-]+)/g)) {
+    for (const doc of docs) {
+      for (const m of doc.text.matchAll(/\bbloodlang[ \t]+([a-z][a-z-]*)/g)) {
         const cmd = m[1];
-        if (['search', 'read', 'guide', 'route', 'status', 'validate', 'eval', 'monitor', 'report', 'bench', 'trace', 'pipeline', 'sync', 'index', 'mcp', 'help'].includes(cmd)) continue;
-        if (['verify', 'scan'].includes(cmd)) assert.fail('skill references unmerged command bloodlang ' + cmd);
+        assert.ok(KNOWN_CLI_COMMANDS.has(cmd), doc.rel + ' mentions unknown or unmerged bloodlang command: ' + cmd);
       }
     }
     assert.ok(!/bloodlang\s+(verify|scan)\b/.test(router + '\n' + es), 'skills must not reference unmerged verify/scan commands');
@@ -241,29 +266,46 @@ describe('skills content audit', () => {
     for (const topic of ['http', 'resilience', 'telemetry']) assert.ok(topics.some((t) => t.id === topic));
   });
 
-  test('routing.json targets exist, keywords are unique and cover new domains', () => {
+  test('routing.json targets exist, keywords are globally unique and hardened for new domains', () => {
     const skills = new Set(knownSkills);
     assert.ok(skills.has(routing.default));
     assert.ok(Array.isArray(routing.rules) && routing.rules.length === 5);
-    const allKeywords = new Set();
+    const globalKeywords = new Map();
     for (const rule of routing.rules) {
       assert.ok(skills.has(rule.skill), 'unknown route target: ' + rule.skill);
       assert.ok(Array.isArray(rule.keywords) && rule.keywords.length > 0);
       const seen = new Set();
       for (const kw of rule.keywords) {
         assert.ok(typeof kw === 'string' && kw.trim() === kw && kw.length > 0, 'bad keyword in ' + rule.skill);
-        assert.ok(!seen.has(kw), 'duplicate keyword ' + kw + ' in ' + rule.skill);
-        seen.add(kw);
-        allKeywords.add(kw);
+        const lower = kw.toLowerCase();
+        assert.ok(!seen.has(lower), 'duplicate keyword ' + kw + ' in ' + rule.skill);
+        assert.ok(!globalKeywords.has(lower), 'keyword "' + kw + '" is shared by ' + globalKeywords.get(lower) + ' and ' + rule.skill);
+        seen.add(lower);
+        globalKeywords.set(lower, rule.skill);
       }
     }
-    for (const kw of ['http', 'resilience', 'telemetry', 'retry', 'backoff', 'metrics', 'tracing', 'ratelimit', 'singleflight', 'toolchain', 'package.blood']) {
-      assert.ok(allKeywords.has(kw), 'routing keywords missing domain term: ' + kw);
+    for (const kw of ['http client', 'http server', 'blood http', 'blood telemetry', 'blood metrics', 'blood logging', 'blood resilience', 'retry backoff', 'std.log', 'pkg/schedule', 'rate limit', 'singleflight', 'toolchain', 'package.blood', 'tls audit', 'fuzz testing']) {
+      assert.ok(globalKeywords.has(kw), 'routing keywords missing domain term: ' + kw);
     }
     assert.equal(routeTask('retry with exponential backoff and jitter').skill, 'bloodlang-language');
-    assert.equal(routeTask('structured logging metrics tracing telemetry').skill, 'bloodlang-language');
-    assert.equal(routeTask('http client with rate limit and pool').skill, 'bloodlang-language');
+    assert.equal(routeTask('structured logging with std.Log and metrics').skill, 'bloodlang-language');
+    assert.equal(routeTask('http server with rate limit and resource pool').skill, 'bloodlang-language');
     assert.equal(routeTask('blood pkg add and toolchain pin').skill, 'bloodlang-cli');
+    for (const prompt of ['write unit tests in Blood', 'add tests for my code', 'test my code with property tests', 'setup testing for a blood project']) {
+      assert.equal(routeTask(prompt).skill, 'bloodlang-verify', 'generic testing prompt: ' + prompt);
+    }
+    for (const prompt of ['add a package', 'how do I add a package', 'npm package install', 'create a package', 'manage package dependencies in workspace.blood']) {
+      assert.equal(routeTask(prompt).skill, 'bloodlang-cli', 'generic package prompt: ' + prompt);
+    }
+    assert.equal(routeTask('package ownership and visibility in a module').skill, 'bloodlang-language');
+    for (const prompt of ['fuzz testing', 'run fuzz tests', 'tls audit']) {
+      assert.equal(routeTask(prompt).skill, 'bloodlang-verify', 'verify prompt: ' + prompt);
+    }
+    for (const prompt of ['schedule a dentist appointment', 'tell me about a swimming pool', 'fix my python timeout', 'add logging to my javascript app', 'add metrics to my website', 'resilience in marriage', 'telemetry in cars', 'view the weather forecast']) {
+      const res = routeTask(prompt);
+      assert.equal(res.skill, routing.default, 'off-topic prompt should fall back: ' + prompt);
+      assert.deepEqual(res.matched, [], 'off-topic prompt should match nothing: ' + prompt);
+    }
   });
 
   test('routing eval dataset has >=40 unique EN+ES cases, boundaries/fallback and passes routeTask', () => {
@@ -294,9 +336,20 @@ describe('skills content audit', () => {
     assert.equal(routeTask('bloodshot ownership').skill, 'bloodlang-ecosystem');
   });
 
-  test('golden QA dataset has >=30 unique meaningful cases covering every guide card and expected paths exist', () => {
+  test('golden QA dataset has >=75 unique meaningful cases (55 new + 20 legacy) covering every guide card', () => {
     const questions = readJson(join(root, 'evals', 'golden-qa.json')).questions;
-    assert.ok(questions.length >= 30, 'expected >=30 golden questions, got ' + questions.length);
+    assert.ok(questions.length >= 75, 'expected >=75 golden questions, got ' + questions.length);
+    const legacyQuestions = [
+      'ownership view clone to_owned', 'typed effects needs fails provide', 'concurrency tasks race channels',
+      'ffi c abi export wasm', 'blood test property seeds shrink', 'package manifest caps grants',
+      'native ui tui terminal', 'performance profile simd budget', 'common traps diagnostics',
+      'upgrading rewrite toolchain', 'bloodshot first film setup', 'switchblade mcp extensions docs',
+      'thorn registry recipes', 'bpack dockerfile OCI', 'blood web islands ssr',
+      'blood watch census repositories csv', 'TLS audit onboarding wycheproof',
+      'compiler invariants canonical owner', 'homebrew formula install', 'bloodlings exercises',
+    ];
+    const questionTexts = new Set(questions.map((q) => q.q));
+    for (const legacy of legacyQuestions) assert.ok(questionTexts.has(legacy), 'legacy golden question missing: ' + legacy);
     const index = loadIndex();
     const seenQ = new Set();
     const seenKey = new Set();
@@ -334,14 +387,18 @@ describe('skills content audit', () => {
     const sets = loadEvalSets({ root, holdout: true });
     assert.equal(sets.holdout.present, true);
     assert.notEqual(sets.holdout.skipped, true);
-    assert.ok(sets.holdout.routing.length + sets.holdout.golden.length >= 8, 'holdout needs >=8 cases');
-    assert.ok(sets.holdout.routing.length >= 1 && sets.holdout.golden.length >= 1);
+    assert.ok(sets.holdout.routing.length >= 8, 'holdout needs >=8 routing cases');
+    assert.ok(sets.holdout.golden.length >= 8, 'holdout needs >=8 QA questions');
+    assert.ok(sets.holdout.routing.length + sets.holdout.golden.length >= 16, 'holdout needs >=16 cases');
     const goldenTasks = new Set(sets.routing.map((c) => norm(c.task)));
     const holdoutTasks = new Set(sets.holdout.routing.map((c) => norm(c.task)));
-    for (const task of holdoutTasks) {
+    for (const c of sets.holdout.routing) {
+      const task = norm(c.task);
       assert.ok(!goldenTasks.has(task), 'holdout routing duplicates golden: ' + task);
-      for (const g of goldenTasks) {
-        assert.ok(!g.includes(task) && !task.includes(g), 'holdout routing overlaps golden: ' + task + ' / ' + g);
+      for (const g of sets.routing) {
+        assert.ok(!norm(g.task).includes(task) && !task.includes(norm(g.task)), 'holdout routing overlaps golden: ' + task + ' / ' + g.task);
+        const j = jaccard(c.task, g.task);
+        assert.ok(j < 0.35, 'holdout routing near-duplicate golden (Jaccard=' + j.toFixed(3) + '): ' + c.task + ' / ' + g.task);
       }
     }
     assert.equal(holdoutTasks.size, sets.holdout.routing.length, 'duplicate normalized holdout routing task');
@@ -349,10 +406,14 @@ describe('skills content audit', () => {
     const holdoutQList = sets.holdout.golden.map((q) => norm(q.q));
     const holdoutQs = new Set(holdoutQList);
     assert.equal(holdoutQs.size, holdoutQList.length, 'duplicate normalized holdout question');
-    for (const q of holdoutQs) {
-      assert.ok(!goldenQs.has(q), 'holdout question duplicates golden: ' + q);
-      for (const g of goldenQs) {
-        assert.ok(!g.includes(q) && !q.includes(g), 'holdout question overlaps golden: ' + q + ' / ' + g);
+    for (const q of sets.holdout.golden) {
+      const qn = norm(q.q);
+      assert.ok(!goldenQs.has(qn), 'holdout question duplicates golden: ' + qn);
+      for (const g of sets.golden) {
+        assert.ok(!norm(g.q).includes(qn) && !qn.includes(norm(g.q)), 'holdout question overlaps golden: ' + qn + ' / ' + g.q);
+        const j = jaccard(q.q, g.q);
+        assert.ok(j < 0.35, 'holdout question near-duplicate golden (Jaccard=' + j.toFixed(3) + '): ' + q.q + ' / ' + g.q);
+        assert.ok(j < 0.30, 'holdout QA should stay well below golden (Jaccard <0.30, got ' + j.toFixed(3) + '): ' + q.q + ' / ' + g.q);
       }
     }
     const report = evaluateCases({ root, holdout: true });
@@ -411,8 +472,9 @@ describe('skills content audit', () => {
   test('skills reference existing guide cards and stay free of stale fmt command', () => {
     const docs = skillDocs();
     const slugs = actualGuideSlugs();
-    const allowed = new Set([...slugs, 'std', 'list']);
+    const allowed = new Set([...slugs, 'list']);
     for (const doc of docs) {
+      assert.ok(!doc.text.includes('.as_bytes()'), doc.rel + ' must not document undocumented .as_bytes()');
       for (const m of doc.text.matchAll(/docs\/guide\/([a-z0-9-]+)\.md/g)) {
         assert.ok(existsSync(join(guideDir, m[1] + '.md')), doc.rel + ' references missing guide ' + m[1]);
       }
@@ -434,5 +496,34 @@ describe('skills content audit', () => {
     }
     assert.ok(!languageSkill.includes('|x| expr'), 'language skill must not teach pipe closure literal syntax');
     assert.ok(!languageSkill.includes('loop (i = 0)'), 'loop syntax needs typed bindings');
+    assert.ok(!languageSkill.includes('.as_bytes()'), 'language skill must not document undocumented .as_bytes()');
+    const description = parseFrontmatter(languageSkill).description || '';
+    for (const term of ['HTTP', 'resilience', 'telemetry']) assert.ok(description.includes(term), 'language description missing trigger term: ' + term);
+    const routerSkill = readFileSync(join(root, 'skills', 'bloodlang', 'SKILL.md'), 'utf8');
+    assert.ok(routerSkill.includes('blood test --update'), 'router must align test --update exception with CLI/testing docs');
+    assert.ok(!routerSkill.includes('`check`/`test`/`build` never edit'), 'router still claims test never edits without --update exception');
+
+    // F5: stale bundle references corrected
+    const ecosystemSkill = readFileSync(join(root, 'skills', 'bloodlang-ecosystem', 'SKILL.md'), 'utf8');
+    assert.ok(!ecosystemSkill.includes('17 references'), 'ecosystem should reflect 19 bundled Bloodshot reference cards');
+    assert.ok(ecosystemSkill.includes('19 reference cards'));
+    assert.ok(!ecosystemSkill.includes('.blood-version'), 'benchmarks pin lives in workspace.blood');
+    assert.ok(ecosystemSkill.includes('workspace.blood'));
+    assert.ok(!ecosystemSkill.includes('site/README.md'), 'core site/README.md is not bundled');
+    assert.ok(ecosystemSkill.includes('knowledge/upstream/blood-core/site/llms.txt'));
+    assert.ok(!cliSkill.includes('knowledge/upstream/blood-core/releases/migrations'), 'unbundled migrations path must be marked upstream-only');
+    assert.ok(!cliSkill.includes('editors/{nvim,sublime,textmate,zed}/README.md'), 'Zed README is not bundled');
+    assert.ok(cliSkill.includes('upstream-only'));
+    for (const rel of ['editors/nvim/README.md', 'editors/sublime/README.md', 'editors/textmate/README.md']) {
+      assert.ok(cliSkill.includes('knowledge/upstream/blood-core/' + rel), 'CLI skill missing editor doc: ' + rel);
+    }
+  });
+
+  test('explicit knowledge/ paths in skills exist in the bundle (placeholder prefixes must resolve)', () => {
+    for (const doc of docs) {
+      assert.deepEqual(missingKnowledgeRefs(doc.text), [], doc.rel + ' references missing bundled knowledge path(s)');
+    }
+    assert.ok(missingKnowledgeRefs('see `knowledge/upstream/blood-core/releases/migrations/to-*.blood`').length > 0, 'missing path detector must be sensitive');
+    assert.ok(missingKnowledgeRefs('see `knowledge/upstream/blood-core/docs/guide/ghost-guide.md`').length > 0);
   });
 });

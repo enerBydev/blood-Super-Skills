@@ -1,36 +1,36 @@
 {
-  "note": "Reserved holdout cases: distinct tasks/questions not present in the golden sets; used only for generalization checks via eval --holdout.",
+  "note": "Reserved holdout cases: 8 routing tasks + 8 QA questions disjoint from the golden sets (normalized token/stem Jaccard <0.30/0.35 enforced in tests); used only for generalization checks via eval --holdout.",
   "routing": [
     {
-      "task": "write a scheduled cron job with retry_with_budget in Blood",
+      "task": "parse binary frames with a bytes Reader skipping padding",
       "expect": "bloodlang-language"
     },
     {
-      "task": "build an OCI image with thorn and bpack",
-      "expect": "bloodlang-ecosystem"
-    },
-    {
-      "task": "check my Blood project with blood check and blood lint",
+      "task": "run blood lint --fix on a workspace member",
       "expect": "bloodlang-cli"
     },
     {
-      "task": "review compiler bootstrap stage2 source",
+      "task": "refactor compiler parser diagnostics",
       "expect": "bloodlang-compiler"
     },
     {
-      "task": "constant-time TLS audit of crypto package",
+      "task": "prove a mutex protocol with liveness and linearizability",
       "expect": "bloodlang-verify"
     },
     {
-      "task": "escribe una escena de película con Bloodshot",
+      "task": "publish a Casket release checklist for Windows",
       "expect": "bloodlang-ecosystem"
     },
     {
-      "task": "how do I install Blood via the POSIX script on Linux",
+      "task": "prune blood cache to limit disk usage",
       "expect": "bloodlang-cli"
     },
     {
       "task": "compilerx tools for gardening",
+      "expect": "bloodlang"
+    },
+    {
+      "task": "my sourdough starter smells funny",
       "expect": "bloodlang"
     }
   ],

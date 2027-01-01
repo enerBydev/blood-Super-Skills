@@ -2,7 +2,7 @@
   "schema": 2,
   "kind": "bloodlang-eval-baseline",
   "set": "holdout",
-  "note": "Issue #9: audit skills (warnings/untrusted/citations/new guides), sync guide registry/routing, expand routing=75 golden=55 holdout=16",
+  "note": "Round 2 #9: harden routing (109 cases, testing/packages EN+ES, off-topic fallbacks), restore 20 legacy golden Q (75 total), refresh reserved holdout (8+8, Jaccard-separated), skill ref/path fixes",
   "metrics": {
     "routing": {
       "total": 8,
@@ -30,42 +30,42 @@
   "cases": {
     "routing": [
       {
-        "key": "write a scheduled cron job with retry_with_budget in Blood",
+        "key": "parse binary frames with a bytes Reader skipping padding",
         "expect": "bloodlang-language",
         "ok": true
       },
       {
-        "key": "build an OCI image with thorn and bpack",
-        "expect": "bloodlang-ecosystem",
-        "ok": true
-      },
-      {
-        "key": "check my Blood project with blood check and blood lint",
+        "key": "run blood lint --fix on a workspace member",
         "expect": "bloodlang-cli",
         "ok": true
       },
       {
-        "key": "review compiler bootstrap stage2 source",
+        "key": "refactor compiler parser diagnostics",
         "expect": "bloodlang-compiler",
         "ok": true
       },
       {
-        "key": "constant-time TLS audit of crypto package",
+        "key": "prove a mutex protocol with liveness and linearizability",
         "expect": "bloodlang-verify",
         "ok": true
       },
       {
-        "key": "escribe una escena de película con Bloodshot",
+        "key": "publish a Casket release checklist for Windows",
         "expect": "bloodlang-ecosystem",
         "ok": true
       },
       {
-        "key": "how do I install Blood via the POSIX script on Linux",
+        "key": "prune blood cache to limit disk usage",
         "expect": "bloodlang-cli",
         "ok": true
       },
       {
         "key": "compilerx tools for gardening",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "my sourdough starter smells funny",
         "expect": "bloodlang",
         "ok": true
       }
