@@ -24,6 +24,7 @@
       "mcp/search.mjs",
       "mcp/server.mjs",
       "scripts/audit-docs.mjs",
+      "scripts/audit-files.mjs",
       "tools/cli.mjs",
       "tools/evals.mjs",
       "tools/ingest.mjs",
@@ -34,28 +35,30 @@
       "tools/observability/monitor.mjs",
       "tools/observability/pipeline.mjs",
       "tools/observability/report.mjs",
-      "tools/observability/trace.mjs"
+      "tools/observability/trace.mjs",
+      "tools/provenance.mjs",
+      "tools/scan.mjs"
     ],
     "measured": {
       "lines": {
-        "percent": 91.74,
-        "covered": 4367,
-        "total": 4760
+        "percent": 92.75,
+        "covered": 5447,
+        "total": 5873
       },
       "branches": {
-        "percent": 81.31,
-        "covered": 1601,
-        "total": 1969
+        "percent": 83.1,
+        "covered": 1987,
+        "total": 2391
       },
       "functions": {
-        "percent": 94.15,
-        "covered": 354,
-        "total": 376
+        "percent": 95.07,
+        "covered": 405,
+        "total": 426
       }
     },
     "thresholds": {
       "lines": 90,
-      "branches": 78,
+      "branches": 79,
       "functions": 92
     }
   }

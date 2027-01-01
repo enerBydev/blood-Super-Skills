@@ -16,12 +16,14 @@ import { runBench, DEFAULT_BENCH_OPTIONS } from './observability/bench.mjs';
 import { listTraceRuns, lastTraceRun, readTraceRun, isValidRunId } from './observability/trace.mjs';
 import { runReport } from './observability/report.mjs';
 import { runPipeline, DEFAULT_PIPELINE_STEPS, listSteps } from './observability/pipeline.mjs';
+import { verifyProvenance } from './provenance.mjs';
+import { scanBundle } from './scan.mjs';
 
 const args = process.argv.slice(2);
 const cmd = args[0] ?? 'help';
 const rest = args.slice(1);
 const KNOWN_COMMANDS = new Set([
-  'status', 'search', 'guide', 'read', 'route', 'index', 'sync', 'validate', 'eval',
+  'status', 'search', 'guide', 'read', 'route', 'index', 'sync', 'validate', 'verify', 'scan', 'eval',
   'monitor', 'bench', 'trace', 'report', 'pipeline', 'mcp', 'help', '--help', '-h',
 ]);
 const traceCmd = KNOWN_COMMANDS.has(cmd) ? cmd : 'unknown';
@@ -111,7 +113,9 @@ Usage:
   bloodlang route <task description...>    Deterministic skill router
   bloodlang index [--check]                Build BM25 index (or verify it is fresh)
   bloodlang sync                           Fetch + verify upstream, rebuild index (CI)
-  bloodlang validate                       Check bundle, skills, routing and index freshness
+  bloodlang validate                       Check bundle, skills, routing, provenance and index freshness
+  bloodlang verify [--json] [--source id]  Verify every locked upstream file SHA-1 and lock coherence
+  bloodlang scan [--json] [--strict]       Scan untrusted knowledge for injection/secrets/exec (strict fails unresolved/stale allowlist)
   bloodlang eval [--json] [--check] [--accept --note "..."] [--override --reason "..."] [--holdout]
                                            Run routing + golden-QA evals; --check fails on baseline regression
   bloodlang monitor [--json] [--fail-on-stale] [--max-age-days N]
@@ -132,7 +136,7 @@ evals/baseline.json; refuses failing cases; add --holdout to also write evals/ba
 --override --reason "..." (documented exception for --check), --holdout (include evals/holdout.json
 when present; skipped with a note when absent).
 Option parsing: -- ends flag parsing (remaining tokens are positional); unknown -x/--x flags exit 2.
-Test option: monitor, bench, report, pipeline and eval accept --root <dir> to inspect a fixture bundle.`);
+Test option: monitor, bench, report, pipeline, eval, verify and scan accept --root <dir> to inspect a fixture bundle.`);
 }
 
 function cmdStatus() {
@@ -253,6 +257,46 @@ function validate() {
     process.exit(1);
   }
   console.log('VALIDATION OK');
+}
+
+function cmdVerify() {
+  const o = parseOptions({ booleans: ['json'], values: ['source', 'root'] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length) usageError(`unexpected argument: ${o.pos[0]}`);
+  const root = rootFromOptions(o.vals);
+  const report = verifyProvenance({ root, source: o.vals.source ?? null });
+  if (o.flags.json) {
+    console.log(JSON.stringify(report, null, 2));
+  } else if (report.ok) {
+    console.log(`verified ${report.summary.sources} sources, ${report.summary.filesVerified}/${report.summary.filesLocked} files, ${report.summary.bytesVerified} bytes`);
+  } else {
+    console.error(`verify failed (${report.errors.length} error${report.errors.length === 1 ? '' : 's'}):`);
+    for (const error of report.errors) console.error(`- ${error}`);
+  }
+  process.exit(report.ok ? 0 : 1);
+}
+
+function cmdScan() {
+  const o = parseOptions({ booleans: ['json', 'strict'], values: ['root'] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length) usageError(`unexpected argument: ${o.pos[0]}`);
+  const root = rootFromOptions(o.vals);
+  const report = scanBundle({ root, strict: Boolean(o.flags.strict) });
+  if (o.flags.json) {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    for (const finding of report.findings) {
+      const state = finding.allowed ? 'allowed' : 'unresolved';
+      console.log(`[${state}] ${finding.path}:${finding.line} ${finding.rule} — ${finding.excerpt}`);
+    }
+    for (const stale of report.allowlist.stale) {
+      console.log(`[stale-allowlist] ${stale.path} ${stale.rule} (${stale.staleReason})`);
+    }
+    for (const error of report.errors) console.error(`scan error: ${error}`);
+    const s = report.summary;
+    console.log(`scan: ${s.files} files, ${s.findings} findings (${s.allowed} allowed, ${s.unresolved} unresolved), ${s.staleAllowlist} stale allowlist, ${s.invalidAllowlist} invalid -> ${report.ok ? 'OK' : 'FAILED'}`);
+  }
+  process.exit(report.ok ? 0 : 1);
 }
 
 function printEvalHuman(out, report) {
@@ -553,6 +597,8 @@ async function main() {
     case 'index': cmdIndex(); break;
     case 'sync': await runIngest(); buildIndex(); break;
     case 'validate': validate(); break;
+    case 'verify': cmdVerify(); break;
+    case 'scan': cmdScan(); break;
     case 'eval': cmdEval(); break;
     case 'monitor': cmdMonitor(); break;
     case 'bench': await cmdBench(); break;

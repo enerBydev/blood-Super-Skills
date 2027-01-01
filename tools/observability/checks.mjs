@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { P, readJson, walk, relPosix, parseFrontmatter } from '../lib.mjs';
+import { verifyProvenance } from '../provenance.mjs';
 import { loadIndex } from '../../mcp/search.mjs';
 import { buildIndex } from '../../mcp/build-index.mjs';
 import { evaluateCases } from '../evals.mjs';
@@ -15,16 +16,12 @@ export function indexPathFor(root = P.root) {
 export function validateBundle({ root = P.root } = {}) {
   const errors = [];
   const manifest = readJson(join(root, 'knowledge', 'manifest.json'));
-  const lock = readJson(join(root, 'shared', 'source-lock.json'));
   const upstream = join(root, 'knowledge', 'upstream');
 
-  // 1) every locked source snapshot exists with the recorded file count
-  for (const [id, e] of Object.entries(lock.sources ?? {})) {
-    const dir = join(upstream, id);
-    if (!existsSync(dir)) { errors.push(`missing snapshot dir: ${id}`); continue; }
-    const mdOrAll = walk(dir).filter((f) => !f.includes('/.git/'));
-    if (mdOrAll.length !== e.fileCount) errors.push(`${id}: lock says ${e.fileCount} files, disk has ${mdOrAll.length}`);
-  }
+  // 1) full provenance verification (lock schema, sources/manifest coherence,
+  //    per-file git blob SHA-1, missing/extra files and symlink rejection)
+  const provenance = verifyProvenance({ root });
+  if (!provenance.ok) errors.push(...provenance.errors);
 
   // 2) skills frontmatter
   const skillDirs = walk(join(root, 'skills')).filter((f) => f.endsWith('SKILL.md'));
@@ -64,7 +61,7 @@ export function validateBundle({ root = P.root } = {}) {
     ok: errors.length === 0,
     errors,
     skillCount: skillDirs.length,
-    sourceCount: Object.keys(lock.sources ?? {}).length,
+    sourceCount: provenance.summary.sources,
     fileCount: manifest.counts?.files ?? 0,
   };
 }
