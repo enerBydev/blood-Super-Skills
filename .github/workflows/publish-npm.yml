@@ -5,7 +5,8 @@ name: publish-npm
 # - repository secret NPM_TOKEN with npm publish rights (not configured yet);
 # - GitHub OIDC (id-token: write) for --provenance;
 # - npm bundled with Node 24 (>= 11.5.1).
-# With dry_run=true (default) no token is read and only npm pack validation runs.
+# With dry_run=true (default) no token is read, no OIDC permission is granted
+# and only npm pack validation runs.
 on:
   workflow_dispatch:
     inputs:
@@ -22,16 +23,44 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: publish-npm
   cancel-in-progress: false
 
 jobs:
-  publish:
+  mode:
+    name: resolve publish mode
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      dry_run: ${{ steps.mode.outputs.dry_run }}
+    steps:
+      - name: Resolve publish mode (fail closed to dry run)
+        id: mode
+        env:
+          DRY_RUN_INPUT: ${{ github.event.inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          case "${DRY_RUN_INPUT:-true}" in
+            true) echo "dry_run=true" >> "$GITHUB_OUTPUT" ;;
+            false) echo "dry_run=false" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "::error::Unexpected dry_run input: ${DRY_RUN_INPUT:-<empty>} (expected true or false)"
+              exit 1
+              ;;
+          esac
+
+  dry-run:
+    name: validate (dry run)
+    needs: mode
+    if: needs.mode.outputs.dry_run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,23 +83,7 @@ jobs:
       - name: Check version coherence
         run: node scripts/check-version.mjs --json
 
-      - name: Resolve publish mode (fail closed to dry run)
-        id: mode
-        env:
-          DRY_RUN_INPUT: ${{ github.event.inputs.dry_run }}
-        run: |
-          set -euo pipefail
-          case "${DRY_RUN_INPUT:-true}" in
-            true) echo "dry_run=true" >> "$GITHUB_OUTPUT" ;;
-            false) echo "dry_run=false" >> "$GITHUB_OUTPUT" ;;
-            *)
-              echo "::error::Unexpected dry_run input: ${DRY_RUN_INPUT:-<empty>} (expected true or false)"
-              exit 1
-              ;;
-          esac
-
       - name: Validate package with npm pack --dry-run
-        if: steps.mode.outputs.dry_run == 'true'
         run: |
           set -euo pipefail
           npm pack --dry-run
@@ -103,8 +116,38 @@ jobs:
           console.log('dry-run OK: ' + files.length + ' files for blood-super-skills@' + info.version);
           NODE
 
+  publish:
+    name: publish
+    needs: mode
+    if: needs.mode.outputs.dry_run == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.ref || github.ref }}
+          fetch-depth: 0
+          submodules: false
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      # docs/public is public HTTPS content and is part of package.json#files;
+      # the private internal docs repo is never initialized.
+      - name: Initialize public docs submodule
+        run: git submodule update --init docs/public
+
+      - name: Check version coherence
+        run: node scripts/check-version.mjs --json
+
       - name: Refuse real publish without NPM_TOKEN
-        if: steps.mode.outputs.dry_run == 'false'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
@@ -116,7 +159,6 @@ jobs:
           echo "NPM_TOKEN is configured; continuing with publish."
 
       - name: Publish to npm
-        if: steps.mode.outputs.dry_run == 'false'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |

@@ -247,18 +247,26 @@ describe('MCP contract: tool validation', () => {
     await expectToolError('bloodlang_read', { path: '../../etc/passwd' }, /traversal/);
     await expectToolError('bloodlang_read', { path: '/etc/passwd' }, /absolute paths/);
     await expectToolError('bloodlang_read', { path: 'knowledge/upstream/blood-core/docs/guide/missing-card.md' }, /cannot read/);
-    await expectToolError('bloodlang_read', { path: 'knowledge' }, /cannot read/);
+    await expectToolError('bloodlang_read', { path: 'knowledge' }, /read allowlist/);
+    await expectToolError('bloodlang_read', { path: 'skills/bloodlang' }, /not a file|cannot read/);
 
     const outside = mkdtempSync(join(tmpdir(), 'bloodlang-mcp-outside-'));
     t.after(() => rmSync(outside, { recursive: true, force: true }));
     const secret = join(outside, 'secret.txt');
     writeFileSync(secret, 'MCP_SYMLINK_SECRET_TOKEN\n', 'utf8');
     const linkName = '.tmp-mcp-symlink-' + process.pid + '-' + Date.now();
-    const linkPath = join(root, linkName);
+    const linkPath = join(root, 'skills', linkName);
     symlinkSync(secret, linkPath);
     t.after(() => rmSync(linkPath, { force: true }));
-    const err = await expectToolError('bloodlang_read', { path: linkName }, /escapes the knowledge root/);
+    const err = await expectToolError('bloodlang_read', { path: 'skills/' + linkName }, /escapes the knowledge root/);
     assert.ok(!JSON.stringify(err).includes('MCP_SYMLINK_SECRET_TOKEN'));
+
+    const rootLinkName = '.tmp-mcp-root-symlink-' + process.pid + '-' + Date.now();
+    const rootLinkPath = join(root, rootLinkName);
+    symlinkSync(secret, rootLinkPath);
+    t.after(() => rmSync(rootLinkPath, { force: true }));
+    const denied = await expectToolError('bloodlang_read', { path: rootLinkName }, /read allowlist/);
+    assert.ok(!JSON.stringify(denied).includes('MCP_SYMLINK_SECRET_TOKEN'));
   });
 
   test('route validates task type, emptiness and length', async () => {

@@ -26,17 +26,21 @@ export class BundlePathError extends Error {
   constructor(kind, message) { super(message); this.name = 'BundlePathError'; this.kind = kind; }
 }
 
+function validatePathSyntax(relPath, maxChars) {
+  if (typeof relPath !== 'string' || relPath.length === 0) throw new BundlePathError('invalid', 'path must be a non-empty string');
+  if (relPath.length > maxChars) throw new BundlePathError('invalid', `path too long (max ${maxChars} chars)`);
+  if (relPath.includes('\0')) throw new BundlePathError('invalid', 'path contains NUL byte');
+  if (relPath.includes('\\')) throw new BundlePathError('invalid', 'path must use forward slashes');
+  if (isAbsolute(relPath) || /^[A-Za-z]:/.test(relPath)) throw new BundlePathError('invalid', 'absolute paths are not allowed');
+  if (relPath.split('/').some((part) => part === '..')) throw new BundlePathError('invalid', 'path traversal is not allowed');
+}
+
 /**
  * Resolve a root-relative bundle path with a lexical + realpath jail.
  * Rejects absolute paths, backslashes, NUL bytes, '..' segments, symlink escapes and non-files.
  */
 export function resolveBundlePath(root, relPath) {
-  if (typeof relPath !== 'string' || relPath.length === 0) throw new BundlePathError('invalid', 'path must be a non-empty string');
-  if (relPath.length > 512) throw new BundlePathError('invalid', 'path too long (max 512 chars)');
-  if (relPath.includes('\0')) throw new BundlePathError('invalid', 'path contains NUL byte');
-  if (relPath.includes('\\')) throw new BundlePathError('invalid', 'path must use forward slashes');
-  if (isAbsolute(relPath) || /^[A-Za-z]:/.test(relPath)) throw new BundlePathError('invalid', 'absolute paths are not allowed');
-  if (relPath.split('/').some((part) => part === '..')) throw new BundlePathError('invalid', 'path traversal is not allowed');
+  validatePathSyntax(relPath, 512);
   const rootAbs = resolve(root);
   const abs = resolve(rootAbs, relPath);
   if (abs !== rootAbs && !abs.startsWith(rootAbs + sep)) throw new BundlePathError('escape', 'path escapes the knowledge root');
@@ -73,17 +77,23 @@ export function isAllowedReadPath(relPath) {
  * and its realpath must stay inside the allowlist, so symlinks cannot escape it.
  */
 export function resolveReadPath(root, relPath) {
-  if (typeof relPath !== 'string' || relPath.length === 0) throw new BundlePathError('invalid', 'path must be a non-empty string');
-  if (relPath.length > READ_PATH_MAX) throw new BundlePathError('invalid', `path too long (max ${READ_PATH_MAX} chars)`);
+  validatePathSyntax(relPath, READ_PATH_MAX);
   let p = relPath;
   const alias = /^guide\/([A-Za-z0-9][A-Za-z0-9-]{0,63})(?:\.md)?$/.exec(relPath);
   if (alias) p = `knowledge/upstream/blood-core/docs/guide/${alias[1].toLowerCase()}.md`;
-  const real = resolveBundlePath(root, p);
   const rootAbs = resolve(root);
-  const rootReal = realpathSync(rootAbs);
   const lexicalRel = relative(rootAbs, resolve(rootAbs, p)).split(sep).join('/');
+  // Reject disallowed roots before touching the filesystem: docs/**, shared/**,
+  // tools/**, etc. always return the same allowlist error whether or not the
+  // path (or a docs submodule) exists, so reads never leak existence.
+  if (!isAllowedReadPath(lexicalRel)) {
+    throw new BundlePathError('forbidden', `path is not in the read allowlist: ${relPath}`);
+  }
+  const real = resolveBundlePath(root, p);
+  const rootReal = realpathSync(rootAbs);
   const realRel = relative(rootReal, real).split(sep).join('/');
-  if (!isAllowedReadPath(lexicalRel) || !isAllowedReadPath(realRel)) {
+  // Symlinks inside an allowed root must still resolve inside the allowlist.
+  if (!isAllowedReadPath(realRel)) {
     throw new BundlePathError('forbidden', `path is not in the read allowlist: ${relPath}`);
   }
   return real;

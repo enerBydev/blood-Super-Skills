@@ -1,7 +1,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,7 +47,7 @@ const EXPECTED_TOP_PERMISSIONS = {
   'scorecard.yml': { contents: 'read' },
   'dependency-review.yml': { contents: 'read' },
   'release.yml': { contents: 'write' },
-  'publish-npm.yml': { contents: 'read', 'id-token': 'write' },
+  'publish-npm.yml': { contents: 'read' },
 };
 
 const hasPyYaml = spawnSync('python3', ['-c', 'import yaml'], { encoding: 'utf8' }).status === 0;
@@ -93,6 +94,32 @@ function stepSection(text, title) {
 function triggerBlock(text) {
   const m = text.match(/^on:\n((?:[ \t]+.*\n|\n)*)/m);
   return m ? m[1] : '';
+}
+
+function stepRunScript(text, title) {
+  const section = stepSection(text, title);
+  const lines = section.split(/\r?\n/);
+  const runIdx = lines.findIndex((line) => /^\s+run:\s*\|/.test(line));
+  assert.ok(runIdx >= 0, 'missing run block in step: ' + title);
+  const runIndent = lines[runIdx].match(/^(\s*)/)[1].length;
+  const body = [];
+  for (let i = runIdx + 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim() === '') { body.push(''); continue; }
+    const indent = line.match(/^(\s*)/)[1].length;
+    if (indent <= runIndent) break;
+    body.push(line.slice(Math.min(indent, runIndent + 2)));
+  }
+  return body.join('\n');
+}
+
+function jobSection(text, name) {
+  const marker = '\n  ' + name + ':\n';
+  const start = text.indexOf(marker);
+  assert.ok(start >= 0, 'missing workflow job: ' + name);
+  const rest = text.slice(start + marker.length);
+  const next = rest.search(/\n  [a-z0-9-]+:\n/);
+  return text.slice(start, next >= 0 ? start + marker.length + next : text.length);
 }
 
 function writeRel(dir, rel, content) {
@@ -209,6 +236,17 @@ describe('automation policy: workflow YAML and global guardrails', () => {
     }
   });
 
+  test('workflows never use unquoted heredocs (backticks/variables stay literal or via printf args)', () => {
+    for (const name of OWNED_WORKFLOWS) {
+      const text = readWorkflow(name);
+      for (const line of text.split(/\r?\n/)) {
+        if (!line.includes('<<')) continue;
+        assert.match(line, /<<'[A-Za-z0-9_]+'/, name + ': heredoc must be quoted: ' + line.trim());
+        assert.ok(!/<<-?\s*[A-Za-z_]+/.test(line), name + ': unquoted heredoc is forbidden: ' + line.trim());
+      }
+    }
+  });
+
   test('workflows and dependabot config parse as YAML when PyYAML is available', { skip: hasPyYaml ? false : 'python3 PyYAML not available' }, () => {
     for (const name of workflowFiles()) parseYamlWithPython(readWorkflow(name));
     parseYamlWithPython(read('.github/dependabot.yml'));
@@ -260,6 +298,36 @@ describe('automation policy: blood-sync.yml', () => {
     assert.ok(prStep.includes('gh workflow run ci.yml --ref "$BRANCH"'), 'best-effort CI dispatch missing');
     assert.match(prStep, /if ! gh workflow run ci\.yml --ref "\$BRANCH"; then/);
     assert.ok(prStep.includes('::warning::'), 'failed dispatch must warn instead of failing');
+  });
+
+  test('generated PR body keeps backticks and branch literal without command substitution', (t) => {
+    const text = readWorkflow('blood-sync.yml');
+    const prStep = stepSection(text, 'Open update PR against develop');
+    assert.ok(!/<<-?\s*EOF/.test(prStep), 'unquoted heredoc in PR body generation executes backticks');
+    assert.ok(prStep.includes("printf -- '- Branch: `%s`\\n' \"${BRANCH}\""), 'branch line must use printf with a literal template');
+    const script = stepRunScript(text, 'Open update PR against develop');
+    const blockMatch = script.match(/(\{\n[\s\S]*?\n\} > "\$RUNNER_TEMP\/pr-body\.md")/);
+    assert.ok(blockMatch, 'PR body printf block not found');
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-sync-body-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const shell = [
+      'set -euo pipefail',
+      'RUNNER_TEMP=' + JSON.stringify(dir),
+      'TAG="v0.0.28"',
+      'FILES="491"',
+      'BRANCH="blood-sync/v0.0.28-20260101-000000-123"',
+      'RUN_URL="https://example.invalid/actions/runs/123"',
+      blockMatch[1],
+    ].join('\n');
+    const res = spawnSync('bash', ['-c', shell], { encoding: 'utf8', timeout: 15000 });
+    assert.equal(res.status, 0, res.stderr || res.stdout);
+    assert.equal(res.stderr, '', 'body generation stderr must be empty: ' + res.stderr);
+    const body = readFileSync(join(dir, 'pr-body.md'), 'utf8');
+    assert.ok(body.includes('Branch: `blood-sync/v0.0.28-20260101-000000-123`'), body);
+    assert.ok(body.includes('**v0.0.28**'), body);
+    assert.ok(body.includes('**491**'), body);
+    assert.ok(body.includes('Workflow run: https://example.invalid/actions/runs/123'), body);
+    assert.ok(!body.includes('Branch: ``'), body);
   });
 
   test('failure handling opens or updates a single sync-failure issue with run URL', () => {
@@ -482,9 +550,134 @@ describe('automation policy: release.yml and publish-npm.yml', () => {
     assert.ok(publishStep.includes('"dist/${SBOM}"'));
     assert.ok(publishStep.includes('gh release view "$TAG"'));
     assert.ok(publishStep.includes('is missing asset'));
+    assert.ok(publishStep.includes('gh release download "$TAG"'));
+    assert.ok(publishStep.includes('sha256sum "$local_path"'));
+    assert.ok(publishStep.includes('sha256sum "${VERIFY_DIR}/${asset_name}"'));
+    assert.ok(publishStep.includes('differs from freshly generated artifact'));
+    assert.ok(publishStep.includes('sha256sum -c SHA256SUMS'));
     assert.ok(publishStep.includes('GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}'));
     assert.ok(!text.includes('npm publish'), 'release.yml must not publish to npm');
     assert.ok(!/git tag\b/.test(text), 'release.yml must not create tags');
+  });
+
+  test('release verification downloads assets, compares sha256 and fails on missing or tampered assets', (t) => {
+    const text = readWorkflow('release.yml');
+    const script = stepRunScript(text, 'Create GitHub Release and verify assets');
+    const TAG = 'v0.1.0';
+    const TARBALL = 'blood-super-skills-0.1.0.tgz';
+    const SBOM = 'blood-super-skills-0.1.0.sbom.json';
+    const sha = (buf) => createHash('sha256').update(buf).digest('hex');
+
+    const fakeBin = mkdtempSync(join(tmpdir(), 'bloodlang-fake-gh-'));
+    t.after(() => rmSync(fakeBin, { recursive: true, force: true }));
+    const fakeGh = join(fakeBin, 'gh');
+    writeFileSync(fakeGh, [
+      '#!/usr/bin/env bash',
+      'set -euo pipefail',
+      'echo "$*" >> "${FAKE_GH_LOG}"',
+      '[ "${1:-}" = "release" ] || exit 2',
+      'sub="${2:-}"',
+      'case "$sub" in',
+      '  view)',
+      '    if [ "${FAKE_RELEASE_EXISTS:-1}" = "0" ] && [ ! -f "${FAKE_REMOTE_DIR}/.created" ]; then exit 1; fi',
+      '    case "$*" in',
+      '      *"--json assets"*)',
+      '        if [ -d "${FAKE_REMOTE_DIR}" ]; then (cd "${FAKE_REMOTE_DIR}" && for f in *; do [ -e "$f" ] && printf "%s\\n" "$f"; done); fi',
+      '        exit 0 ;;',
+      '      *"--json tagName,url,assets"*)',
+      '        printf \'{"tag":"%s","url":"https://example.invalid/release"}\\n\' "${3:-}"',
+      '        exit 0 ;;',
+      '      *) exit 0 ;;',
+      '    esac ;;',
+      '  create)',
+      '    mkdir -p "${FAKE_REMOTE_DIR}"',
+      '    cp "${FAKE_LOCAL_DIST}"/* "${FAKE_REMOTE_DIR}"/',
+      '    touch "${FAKE_REMOTE_DIR}/.created"',
+      '    exit 0 ;;',
+      '  download)',
+      '    dir="."',
+      '    patterns=()',
+      '    shift 2',
+      '    while [ $# -gt 0 ]; do',
+      '      case "$1" in',
+      '        --repo) shift 2 ;;',
+      '        --dir) dir="$2"; shift 2 ;;',
+      '        -p|--pattern) patterns+=("$2"); shift 2 ;;',
+      '        *) shift ;;',
+      '      esac',
+      '    done',
+      '    mkdir -p "$dir"',
+      '    for pat in "${patterns[@]}"; do',
+      '      if [ -f "${FAKE_REMOTE_DIR}/$pat" ]; then cp "${FAKE_REMOTE_DIR}/$pat" "$dir/$pat"; else exit 1; fi',
+      '    done',
+      '    exit 0 ;;',
+      'esac',
+      'exit 2',
+    ].join('\n') + '\n', 'utf8');
+    chmodSync(fakeGh, 0o755);
+
+    const makeScenario = (name, { exists, tamper, omit }) => {
+      const work = mkdtempSync(join(tmpdir(), 'bloodlang-release-' + name + '-'));
+      t.after(() => rmSync(work, { recursive: true, force: true }));
+      const remote = join(work, 'remote');
+      const runnerTemp = join(work, 'runner');
+      const log = join(work, 'gh.log');
+      mkdirSync(remote, { recursive: true });
+      mkdirSync(runnerTemp, { recursive: true });
+      const tarball = 'tarball-bytes\n';
+      const sbom = '{"schema":1}\n';
+      writeRel(work, 'dist/' + TARBALL, tarball);
+      writeRel(work, 'dist/' + SBOM, sbom);
+      const lines = [
+        sha(tarball) + '  ' + TARBALL,
+        sha(sbom) + '  ' + SBOM,
+      ].sort((a, b) => a.split('  ')[1].localeCompare(b.split('  ')[1]));
+      writeRel(work, 'dist/SHA256SUMS', lines.join('\n') + '\n');
+      if (exists) {
+        writeFileSync(join(remote, TARBALL), tamper === 'tarball' ? 'tampered\n' : tarball);
+        writeFileSync(join(remote, SBOM), tamper === 'sbom' ? '{"tampered":true}\n' : sbom);
+        if (omit !== SBOM) writeFileSync(join(remote, 'SHA256SUMS'), lines.join('\n') + '\n');
+      }
+      const res = spawnSync('bash', ['-c', script], {
+        cwd: work,
+        encoding: 'utf8',
+        timeout: 20000,
+        env: {
+          ...process.env,
+          PATH: fakeBin + ':' + process.env.PATH,
+          RUNNER_TEMP: runnerTemp,
+          TAG,
+          TARBALL,
+          SBOM,
+          REPO: 'enerBydev/blood-Super-Skills',
+          GH_TOKEN: 'fake-token',
+          FAKE_GH_LOG: log,
+          FAKE_REMOTE_DIR: remote,
+          FAKE_LOCAL_DIST: join(work, 'dist'),
+          FAKE_RELEASE_EXISTS: exists ? '1' : '0',
+        },
+      });
+      return { res, log: existsSync(log) ? readFileSync(log, 'utf8') : '', remote };
+    };
+
+    const okExisting = makeScenario('existing-ok', { exists: true });
+    assert.equal(okExisting.res.status, 0, okExisting.res.stderr || okExisting.res.stdout);
+    assert.match(okExisting.res.stdout, /verified/);
+    assert.ok(okExisting.log.includes('release download'), okExisting.log);
+
+    const tampered = makeScenario('tampered', { exists: true, tamper: 'tarball' });
+    assert.equal(tampered.res.status, 1, tampered.res.stdout);
+    assert.match(tampered.res.stdout + tampered.res.stderr, /differs from freshly generated artifact/);
+
+    const missing = makeScenario('missing', { exists: true, omit: SBOM });
+    assert.equal(missing.res.status, 1, missing.res.stdout);
+    assert.match(missing.res.stdout + missing.res.stderr, /is missing asset/);
+
+    const created = makeScenario('created', { exists: false });
+    assert.equal(created.res.status, 0, created.res.stderr || created.res.stdout);
+    assert.ok(created.log.includes('release create'), created.log);
+    assert.ok(created.log.includes('release download'), created.log);
+    assert.ok(existsSync(join(created.remote, TARBALL)));
   });
 
   test('publish-npm is manual, dry-run by default and guards real publish behind NPM_TOKEN', () => {
@@ -500,11 +693,23 @@ describe('automation policy: release.yml and publish-npm.yml', () => {
     assert.ok(text.includes('node scripts/check-version.mjs --json'));
     assert.ok(text.includes('git submodule update --init docs/public'));
 
+    const modeJob = jobSection(text, 'mode');
+    const dryJob = jobSection(text, 'dry-run');
+    const publishJob = jobSection(text, 'publish');
+    assert.match(modeJob, /outputs:\s*\n\s+dry_run:/);
+    assert.match(dryJob, /if:\s*needs\.mode\.outputs\.dry_run == 'true'/);
+    assert.match(publishJob, /if:\s*needs\.mode\.outputs\.dry_run == 'false'/);
+    assert.ok(modeJob.includes('runs-on:'), 'mode job missing runs-on');
+    assert.ok(!dryJob.includes('id-token'), 'dry-run job must not receive OIDC id-token permission');
+    assert.ok(!modeJob.includes('id-token'), 'mode job must not receive OIDC id-token permission');
+    assert.ok(!dryJob.includes('secrets.'), 'dry-run job must not reference secrets');
+    assert.match(publishJob, /permissions:\s*\n\s+contents:\s*read\s*\n\s+id-token:\s*write/);
+    assert.ok(!('id-token' in topPermissions(text)), 'top-level permissions must not grant id-token: write');
+
     const modeStep = stepSection(text, 'Resolve publish mode (fail closed to dry run)');
     assert.ok(modeStep.includes('DRY_RUN_INPUT:-true'), 'mode resolution must fail closed to dry run');
     assert.ok(modeStep.includes('false) echo "dry_run=false"'));
     const dryStep = stepSection(text, 'Validate package with npm pack --dry-run');
-    assert.match(dryStep, /if:\s*steps\.mode\.outputs\.dry_run == 'true'/);
     assert.ok(dryStep.includes('npm pack --dry-run'));
     assert.ok(!dryStep.includes('npm publish'), 'dry-run step must never publish');
     assert.ok(!dryStep.includes('secrets.'), 'dry-run step must not read secrets');
@@ -512,14 +717,12 @@ describe('automation policy: release.yml and publish-npm.yml', () => {
     assert.ok(dryStep.includes("'docs/internal/'"));
 
     const guardStep = stepSection(text, 'Refuse real publish without NPM_TOKEN');
-    assert.match(guardStep, /if:\s*steps\.mode\.outputs\.dry_run == 'false'/);
     assert.ok(guardStep.includes('NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}'));
     assert.ok(guardStep.includes('[ -z "${NODE_AUTH_TOKEN:-}" ]'));
     assert.ok(guardStep.includes('NPM_TOKEN secret is not configured'));
     assert.ok(guardStep.includes('exit 1'));
 
     const publishStep = stepSection(text, 'Publish to npm');
-    assert.match(publishStep, /if:\s*steps\.mode\.outputs\.dry_run == 'false'/);
     assert.ok(publishStep.includes('NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}'));
     assert.ok(publishStep.includes('[ -z "${NODE_AUTH_TOKEN:-}" ]'));
     assert.ok(publishStep.includes('npm publish --provenance --access public'));
@@ -530,23 +733,31 @@ describe('automation policy: release.yml and publish-npm.yml', () => {
 });
 
 describe('check-version.mjs: real repository and fixtures', () => {
-  test('real repository passes with current version 0.1.0 and JSON report', () => {
+  test('real repository passes with the current VERSION and dynamic tag', () => {
+    const version = read('VERSION').trim();
+    assert.match(version, /^\d+\.\d+\.\d+$/, 'VERSION must be x.y.z');
     const res = runCheck(['--json']);
     assert.equal(res.status, 0, res.stderr || res.stdout);
     const report = JSON.parse(res.stdout);
     assert.equal(report.ok, true);
-    assert.equal(report.version, '0.1.0');
+    assert.equal(report.version, version);
     assert.deepEqual(report.errors, []);
     assert.equal(report.changelog.hasSection, true);
-    assert.equal(report.carriers.VERSION, '0.1.0');
-    assert.equal(report.carriers['package.json'], '0.1.0');
-    assert.equal(report.carriers['.claude-plugin/plugin.json'], '0.1.0');
-    const withTag = runCheck(['--tag', 'v0.1.0', '--json']);
+    assert.equal(report.carriers.VERSION, version);
+    assert.equal(report.carriers['package.json'], version);
+    assert.equal(report.carriers['.claude-plugin/plugin.json'], version);
+    if (report.carriers['knowledge/manifest.json'] !== undefined) {
+      assert.equal(report.carriers['knowledge/manifest.json'], version);
+    }
+    const withTag = runCheck(['--tag', 'v' + version, '--json']);
     assert.equal(withTag.status, 0, withTag.stderr);
-    assert.equal(JSON.parse(withTag.stdout).tag, 'v0.1.0');
+    assert.equal(JSON.parse(withTag.stdout).tag, 'v' + version);
     const human = runCheck([]);
     assert.equal(human.status, 0);
-    assert.match(human.stdout, /version check OK: 0\.1\.0/);
+    assert.match(human.stdout, new RegExp('version check OK: ' + version.replace(/\./g, '\\.')));
+    const wrongTag = runCheck(['--tag', 'v9.9.9', '--json']);
+    assert.equal(wrongTag.status, 1);
+    assert.match(JSON.parse(wrongTag.stdout).errors.join('\n'), new RegExp('expected v' + version.replace(/\./g, '\\.')));
   });
 
   test('valid fixture passes with bracketed or bare changelog heading and tag', (t) => {
@@ -598,6 +809,82 @@ describe('check-version.mjs: real repository and fixtures', () => {
     const errors = JSON.parse(missing.stdout).errors.join('\n');
     assert.match(errors, /VERSION: missing/);
     assert.match(errors, /package\.json: missing/);
+  });
+
+  test('changelog validation: empty version section, malformed heading and fenced headings fail', (t) => {
+    const emptyMiddle = versionFixture(t, {
+      changelog: '# Changelog\n\n## [Unreleased]\n\n- pending\n\n## [0.1.0] - 2026-12-31\n\n## [0.0.9] - 2026-01-01\n\n- old\n',
+    });
+    const emptyMiddleRes = runCheck(['--root', emptyMiddle, '--json']);
+    assert.equal(emptyMiddleRes.status, 1);
+    assert.match(JSON.parse(emptyMiddleRes.stdout).errors.join('\n'), /CHANGELOG\.md: section for version 0\.1\.0 is empty/);
+
+    const headingOnly = versionFixture(t, { changelog: '# Changelog\n\n## [Unreleased]\n\n- pending\n\n## [0.1.0] - 2026-12-31\n' });
+    assert.equal(runCheck(['--root', headingOnly]).status, 1);
+    const subheadingOnly = versionFixture(t, { changelog: '# Changelog\n\n## [Unreleased]\n\n- pending\n\n## [0.1.0] - 2026-12-31\n\n### Added\n' });
+    assert.match(runCheck(['--root', subheadingOnly, '--json']).stdout, /section for version 0\.1\.0 is empty/);
+
+    for (const badHeading of [
+      '## [0.1.0 - 2026-12-31',
+      '## [0.1.0',
+      '## [0.1.0] - 2026-12-31 extra text',
+      '## [0.1.0] - not-a-date',
+    ]) {
+      const fixture = versionFixture(t, { changelog: '# Changelog\n\n## [Unreleased]\n\n- pending\n\n' + badHeading + '\n\n- release\n' });
+      const badRes = runCheck(['--root', fixture, '--json']);
+      assert.equal(badRes.status, 1, badHeading);
+      assert.match(JSON.parse(badRes.stdout).errors.join('\n'), /CHANGELOG\.md: missing section for version 0\.1\.0/, badHeading);
+    }
+
+    for (const fence of ['\x60\x60\x60', '~~~~']) {
+      const fenced = versionFixture(t, {
+        changelog: '# Changelog\n\n## [Unreleased]\n\n- pending\n\n' + fence + 'md\n## [0.1.0] - 2026-12-31\n\n- fake inside fence\n' + fence + '\n',
+      });
+      const fencedRes = runCheck(['--root', fenced, '--json']);
+      assert.equal(fencedRes.status, 1, fence);
+      assert.match(JSON.parse(fencedRes.stdout).errors.join('\n'), /CHANGELOG\.md: missing section for version 0\.1\.0/, fence);
+    }
+
+    const fencedBeforeReal = versionFixture(t, {
+      changelog: '# Changelog\n\n## [Unreleased]\n\n- pending\n\n\x60\x60\x60md\n## [0.1.0] - 2026-12-31\n- fake\n\x60\x60\x60\n\n## [0.1.0] - 2026-12-31\n\n- real notes\n',
+    });
+    const realRes = runCheck(['--root', fencedBeforeReal, '--json']);
+    assert.equal(realRes.status, 0, realRes.stderr || realRes.stdout);
+    assert.equal(JSON.parse(realRes.stdout).changelog.heading, '## [0.1.0] - 2026-12-31');
+  });
+
+  test('changelog validation: empty Unreleased fails, non-empty or absent Unreleased passes', (t) => {
+    const emptyUnreleased = versionFixture(t, {
+      changelog: '# Changelog\n\n## [Unreleased]\n\n## [0.1.0] - 2026-12-31\n\n- release notes\n',
+    });
+    for (const args of [['--root', emptyUnreleased], ['--root', emptyUnreleased, '--tag', 'v0.1.0']]) {
+      const res = runCheck(args);
+      assert.equal(res.status, 1, args.join(' '));
+    }
+    const emptyJson = runCheck(['--root', emptyUnreleased, '--tag', 'v0.1.0', '--json']);
+    assert.match(JSON.parse(emptyJson.stdout).errors.join('\n'), /CHANGELOG\.md: Unreleased section is empty/);
+
+    const headingOnlyUnreleased = versionFixture(t, {
+      changelog: '# Changelog\n\n## [Unreleased]\n\n### Added\n\n## [0.1.0] - 2026-12-31\n\n- release notes\n',
+    });
+    assert.match(runCheck(['--root', headingOnlyUnreleased, '--json']).stdout, /Unreleased section is empty/);
+    const bareUnreleased = versionFixture(t, {
+      changelog: '# Changelog\n\n## Unreleased\n\n## [0.1.0] - 2026-12-31\n\n- release notes\n',
+    });
+    assert.match(runCheck(['--root', bareUnreleased, '--json']).stdout, /Unreleased section is empty/);
+
+    const nonEmpty = versionFixture(t, {
+      changelog: '# Changelog\n\n## [Unreleased]\n\n- pending work\n\n## [0.1.0] - 2026-12-31\n\n- release notes\n',
+    });
+    assert.equal(runCheck(['--root', nonEmpty, '--tag', 'v0.1.0', '--json']).status, 0);
+    const absent = versionFixture(t, {
+      changelog: '# Changelog\n\n## [0.1.0] - 2026-12-31\n\n- release notes\n',
+    });
+    assert.equal(runCheck(['--root', absent, '--tag', 'v0.1.0', '--json']).status, 0);
+    const bareVersion = versionFixture(t, {
+      changelog: '# Changelog\n\n## [Unreleased]\n\n- pending\n\n## 0.1.0 - 2026-12-31\n\n- bare version\n',
+    });
+    assert.equal(runCheck(['--root', bareVersion, '--json']).status, 0);
   });
 
   test('validates tag format and tag/version equality', (t) => {

@@ -184,7 +184,7 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            echo "Release ${TAG} already exists; verifying assets instead of recreating it."
+            echo "Release ${TAG} already exists; comparing existing assets against freshly generated artifacts."
           else
             gh release create "$TAG" \
               "dist/${TARBALL}" \
@@ -196,11 +196,35 @@ jobs:
               --verify-tag
           fi
           ASSETS="$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name')"
+          MISSING=0
           for asset in "$TARBALL" SHA256SUMS "$SBOM"; do
             if ! printf '%s\n' "$ASSETS" | grep -Fxq "$asset"; then
               echo "::error::Release ${TAG} is missing asset ${asset}"
-              exit 1
+              MISSING=1
             fi
           done
-          echo "Release ${TAG} verified with assets: ${TARBALL}, SHA256SUMS, ${SBOM}."
+          if [ "$MISSING" -ne 0 ]; then
+            exit 1
+          fi
+          VERIFY_DIR="$RUNNER_TEMP/release-verify"
+          rm -rf "$VERIFY_DIR"
+          mkdir -p "$VERIFY_DIR"
+          gh release download "$TAG" --repo "$REPO" --dir "$VERIFY_DIR" -p "$TARBALL" -p SHA256SUMS -p "$SBOM"
+          for spec in "dist/${TARBALL}:${TARBALL}" "dist/SHA256SUMS:SHA256SUMS" "dist/${SBOM}:${SBOM}"; do
+            local_path="${spec%%:*}"
+            asset_name="${spec#*:}"
+            if [ ! -f "$local_path" ] || [ ! -f "${VERIFY_DIR}/${asset_name}" ]; then
+              echo "::error::Release ${TAG} verification could not find local or downloaded file for ${asset_name}"
+              exit 1
+            fi
+            expected="$(sha256sum "$local_path" | awk '{print $1}')"
+            actual="$(sha256sum "${VERIFY_DIR}/${asset_name}" | awk '{print $1}')"
+            if [ "$expected" != "$actual" ]; then
+              echo "::error::Release ${TAG} asset ${asset_name} differs from freshly generated artifact (local ${expected}, remote ${actual})"
+              exit 1
+            fi
+            echo "verified ${asset_name} sha256 ${actual}"
+          done
+          (cd "$VERIFY_DIR" && sha256sum -c SHA256SUMS)
+          echo "Release ${TAG} verified: assets match freshly generated tarball, SHA256SUMS and SBOM."
           gh release view "$TAG" --repo "$REPO" --json tagName,url,assets --jq '{tag: .tagName, url: .url, assets: [.assets[].name]}'

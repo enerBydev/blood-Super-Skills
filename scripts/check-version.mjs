@@ -42,12 +42,73 @@ function readJsonFile(root, rel) {
   }
 }
 
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function versionHeadingRegex(version) {
+  const escaped = escapeRegExp(version);
+  return new RegExp('^(?:\\[v?' + escaped + '\\]|v?' + escaped + ')(?:\\s+-\\s+\\d{4}-\\d{2}-\\d{2})?$');
+}
+
+export const UNRELEASED_TITLE_RE = /^(?:\[Unreleased\]|Unreleased)$/;
+
+/**
+ * Split a Keep-a-Changelog file into level-2 sections, ignoring headings that
+ * appear inside ``` or ~~~ fenced code blocks.
+ */
+export function parseChangelog(text) {
+  const lines = String(text).split(/\r?\n/);
+  const sections = [];
+  let current = null;
+  let fence = null;
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const fenceMatch = /^\s{0,3}(`{3,}|~{3,})(.*)$/.exec(raw);
+    if (fence) {
+      if (fenceMatch && fenceMatch[1][0] === fence.char && fenceMatch[1].length >= fence.len && fenceMatch[2].trim() === '') {
+        fence = null;
+        if (current) current.body.push({ text: raw, fence: true });
+      } else if (current) {
+        current.body.push({ text: raw, code: true });
+      }
+      continue;
+    }
+    if (fenceMatch) {
+      fence = { char: fenceMatch[1][0], len: fenceMatch[1].length };
+      if (current) current.body.push({ text: raw, fence: true });
+      continue;
+    }
+    const headingMatch = /^##\s+(.*?)\s*$/.exec(raw);
+    if (headingMatch) {
+      current = { heading: raw.trim(), title: headingMatch[1], line: i + 1, body: [] };
+      sections.push(current);
+      continue;
+    }
+    if (current) current.body.push({ text: raw, code: false });
+  }
+  return sections;
+}
+
+export function sectionHasContent(section) {
+  if (!section || !Array.isArray(section.body)) return false;
+  return section.body.some((item) => {
+    if (item.fence) return false;
+    const text = item.text.trim();
+    if (!text) return false;
+    if (item.code) return true;
+    return !/^#{1,6}\s/.test(text);
+  });
+}
+
+export function findVersionSection(sections, version) {
+  const re = versionHeadingRegex(version);
+  return sections.find((section) => re.test(section.title)) ?? null;
+}
+
 export function hasChangelogSection(text, version) {
-  const escaped = String(version).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp('^##\\s+\\[?v?' + escaped + '\\]?(?=\\s|$)(.*)$', 'm');
-  const match = re.exec(String(text));
-  if (!match) return null;
-  return match[0].trim();
+  const section = findVersionSection(parseChangelog(text), version);
+  return section ? section.heading : null;
 }
 
 export function checkVersion({ root = DEFAULT_ROOT, tag = '' } = {}) {
@@ -115,10 +176,22 @@ export function checkVersion({ root = DEFAULT_ROOT, tag = '' } = {}) {
   const changelogRes = readTextFile(rootAbs, CHANGELOG_FILE);
   if (!changelogRes.ok) {
     errors.push(changelogRes.error);
-  } else if (version !== null && VERSION_RE.test(version)) {
-    heading = hasChangelogSection(changelogRes.value, version);
-    if (!heading) {
-      errors.push(CHANGELOG_FILE + ': missing section for version ' + version + ' (expected "## [' + version + ']" or "## ' + version + '")');
+  } else {
+    const sections = parseChangelog(changelogRes.value);
+    if (version !== null && VERSION_RE.test(version)) {
+      const target = findVersionSection(sections, version);
+      if (!target) {
+        errors.push(CHANGELOG_FILE + ': missing section for version ' + version + ' (expected well-formed "## [' + version + '] - YYYY-MM-DD" or "## [' + version + ']")');
+      } else {
+        heading = target.heading;
+        if (!sectionHasContent(target)) {
+          errors.push(CHANGELOG_FILE + ': section for version ' + version + ' is empty');
+        }
+      }
+    }
+    const unreleased = sections.find((section) => UNRELEASED_TITLE_RE.test(section.title));
+    if (unreleased && !sectionHasContent(unreleased)) {
+      errors.push(CHANGELOG_FILE + ': Unreleased section is empty');
     }
   }
 
@@ -155,7 +228,9 @@ export const USAGE = `Usage: node scripts/check-version.mjs [options]
 Checks version coherence:
   - VERSION == package.json#version == .claude-plugin/plugin.json#version
   - knowledge/manifest.json#bundleVersion when the manifest exists
-  - CHANGELOG.md contains a section for the version (## [x.y.z] or ## x.y.z)
+  - CHANGELOG.md has a well-formed, non-empty section for the version
+    (## [x.y.z] - YYYY-MM-DD, ## [x.y.z], or ## x.y.z; fenced headings ignored)
+  - a present ## [Unreleased] section is non-empty (no empty Unreleased at release)
   - optional --tag <vX.Y.Z> matches the version as "v<version>"
 
 Options:
