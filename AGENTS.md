@@ -16,6 +16,12 @@ npm run eval:check              # eval vs evals/baseline.json; fails on regressi
 node tools/cli.mjs eval --holdout --json  # include evals/holdout.json when present; skipped with note if absent
 node tools/smoke-mcp.mjs        # full MCP handshake + strict stdout purity/stderr/close checks
 node tools/cli.mjs doctor --json  # Node >=20, bundle/index, provenance summary, docs, HOME harness configs
+node tools/cli.mjs monitor --json # 7 deterministic health/freshness checks
+node tools/cli.mjs bench --json --check  # p50/p95 latency vs shared/bench-baseline.json
+node tools/cli.mjs pipeline --json       # fail-fast monitor,validate,index-check,eval
+node tools/cli.mjs report --json --out /tmp/bloodlang-report  # deterministic health.json + health.md
+node tools/cli.mjs trace --list --json   # inspect JSONL traces/metrics
+node scripts/check-version.mjs --tag v0.2.0 --json  # version carriers + changelog + tag
 npm run package:smoke           # npm pack + extract + packaged CLI/MCP smoke
 npm test                        # full node:test suite (includes docs audit + governance)
 npm run test:coverage           # built-in coverage gate: requires Node >=22 (runtime/tests Node >=20; CI runs Node 24)
@@ -41,7 +47,7 @@ git diff --check                # whitespace/conflict check
 - Docs are federated as git submodules: product docs in `docs/public` (public, HTTPS) and program docs in `docs/internal` (private, SSH). See `docs/README.md` for classification, initialization and pin-by-commit updates. Docs changes are committed in the docs repository first, update that repo's `FILE-MANIFEST.md`, then pin the new commit in this repository; run `npm run docs:audit` after any docs change. Relative links must stay within the same docs repository.
 - Package tarball (`package.json#files`) must include `skills`, `shared`, `knowledge`, `mcp`, `tools`, `adapters`, `install.sh`, public docs (`docs/README.md`, `docs/public` when the submodule is initialized) and root metadata, and must exclude `docs/internal/**`, tests, evals, reports, `.git`, local traces, backups and author-local absolute paths; `tests/package.test.mjs` (npm script `package:smoke`) packs/extracts, asserts shipped/excluded docs, scans extracted text files for author-local absolute home paths, and runs the packaged CLI + MCP smoke.
 - Every tracked file in the main repository except `knowledge/upstream/**` must have one specific, non-placeholder row in root `FILE-MANIFEST.md` (purpose + runnable verification command). `scripts/audit-files.mjs` (`npm run audit:files`) validates 100% coverage against `git ls-files`, rejects missing/ghost/duplicate/placeholder rows and requires the upstream exclusion note; docs gitlinks `docs/public` and `docs/internal` are listed as rows. It also requires tracked `knowledge/upstream/**` paths to match `shared/source-lock.json` exactly, rejects tracked files replaced by symlinks/directories on disk (uninitialized gitlink directories allowed), and validates the verification column: allowed prefix `node|npm|git|bash|sh` (or exact `npm test`), no trivial version/help/true/echo probes, at least one existing repository path, `node --test` only existing `.test.mjs`, `node --check` exactly one existing file. Tests in `tests/repo-file-integrity.test.mjs` back LICENSE, `.gitignore`, workflow YAML/triggers/scripts, `.gitmodules`, adapters, `PROVENANCE.md` and entrypoint rows. `knowledge/upstream/**` is inventoried only by `shared/source-lock.json`.
-- Keep version carriers consistent: `VERSION`, `package.json#version`, `.claude-plugin/plugin.json#version`, `knowledge/manifest.json#bundleVersion`. Current version is `0.1.0`; release target `v0.2.0` must not be bumped before the release issue (ISS-010).
+- Keep version carriers consistent: `VERSION`, `package.json#version`, `.claude-plugin/plugin.json#version`, `knowledge/manifest.json#bundleVersion`. Current version is `0.2.0` (2027-01-01); previous release was `0.1.0` (2026-12-30). `node scripts/check-version.mjs --tag v0.2.0` must pass; `CHANGELOG.md` keeps a non-empty `[Unreleased]` section plus `## [0.2.0] - 2027-01-01` and `## [0.1.0] - 2026-12-30`.
 - Preserve critical warnings in user-facing docs, skills and adapters: Blood is pre-alpha, crypto/TLS unaudited, ownership checker gaps, no external PRs/issues to `anomalyco/blood`.
 
 ## Governance and workflow
@@ -53,7 +59,7 @@ git diff --check                # whitespace/conflict check
 - `CHANGELOG.md` follows Keep a Changelog with `[Unreleased]`; add the version section only at release.
 - Public docs must not reference internal program paths or contain secrets. Internal docs live only in `docs/internal`.
 - Do not open PRs or issues upstream against `anomalyco/blood`.
-- Landed and covered by tests: offline verify, untrusted-content scan, root file manifest audit, strict read allowlist, doctor, installer/register-mcp hardening (four harnesses, backups, dry-run), smoke purity and package smoke. Still planned (do not claim before their issue lands): release workflows and CI matrix wiring for verify/scan/audit-files (#10 / ISS-008).
+- Landed and covered by tests in 0.2.0: offline verify, untrusted-content scan, root file manifest audit, strict read allowlist, doctor, installer/register-mcp hardening (four harnesses incl. Cursor, backups, dry-run, JSONC/TOML fail-closed), smoke purity, package smoke, observability five pillars (`monitor`/`bench`/`trace`/`report`/`pipeline`), golden/holdout evals with schema 2 baselines, coverage gate, CI matrix and PR policy, and 13 security/automation/release workflows. No roadmap work remains planned for 0.2.0; operator/orchestrator release steps are documented in `docs/public/RELEASE.md` and the internal operations log.
 
 ## Adding a source
 
@@ -65,4 +71,4 @@ git diff --check                # whitespace/conflict check
 
 ## Releasing the skill
 
-Bump `VERSION` + `package.json` + `.claude-plugin/plugin.json` + `knowledge/manifest.json` together, update `CHANGELOG.md`, then follow `docs/public/guides/PUBLISHING.md` and `docs/public/RELEASE.md` (initialize the public docs submodule with `git submodule update --init docs/public` first). Current version is `0.1.0`; release target is `v0.2.0`.
+Version `0.2.0` is prepared: `VERSION`, `package.json`, `.claude-plugin/plugin.json` and `knowledge/manifest.json#bundleVersion` all match; `CHANGELOG.md` has `## [0.2.0] - 2027-01-01` plus a non-empty `[Unreleased]`; `node scripts/check-version.mjs --tag v0.2.0 --json` passes. For future releases bump all four carriers together, update `CHANGELOG.md`, then follow `docs/public/guides/PUBLISHING.md` and `docs/public/RELEASE.md` (initialize public docs with `git submodule update --init docs/public`). Remote release operations (merge docs, pin gitlinks, create temporary `staging`, verify `release-candidate`, merge to `main`, tag `vX.Y.Z`, run `release.yml`, back-merge, delete `staging`, enable Pages, apply branch protection, update the `blood-Super-Skills` aggregator submodule on `develop`) are performed only by the operator/orchestrator; agents never push, merge, tag or change settings. npm publication stays dry-run until `NPM_TOKEN` is configured (not a v0.2.0 blocker).

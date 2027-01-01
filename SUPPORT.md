@@ -11,7 +11,7 @@
 1. Versión: salida de `node tools/cli.mjs status` (o `VERSION`) y harness (OpenCode, Claude Code, Codex, Cursor, genérico).
 2. Entorno: `node --version`, sistema operativo.
 3. Comando o tool MCP exactos, entradas y salida/error (redacta secretos y datos personales).
-4. Si aplica: si inicializaste `docs/public` o `docs/internal`, y salida de `npm test`, `node tools/cli.mjs validate`, `node tools/cli.mjs eval`, `node scripts/audit-docs.mjs --json`.
+4. Si aplica: si inicializaste `docs/public` o `docs/internal`, y salida de `npm test`, `node tools/cli.mjs doctor --json`, `node tools/cli.mjs validate`, `node tools/cli.mjs eval --check --holdout`, `node tools/cli.mjs verify`, `node scripts/audit-docs.mjs --json`.
 5. Comportamiento esperado y reproducción mínima.
 
 ## Qué no cubre este soporte

@@ -7,7 +7,7 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | Path | Purpose | Verification |
 | --- | --- | --- |
 | `.claude-plugin/marketplace.json` | Claude plugin marketplace catalog entry for the blood-super-skills plugin. | `node --test tests/repo-file-integrity.test.mjs` |
-| `.claude-plugin/plugin.json` | Claude plugin manifest with name, version 0.1.0, keywords and MCP metadata. | `node --test tests/governance.test.mjs` |
+| `.claude-plugin/plugin.json` | Claude plugin manifest with name, version 0.2.0, keywords and MCP metadata. | `node --test tests/governance.test.mjs` |
 | `.editorconfig` | EditorConfig rules for UTF-8, LF newlines, spacing and indentation. | `node --test tests/governance.test.mjs` |
 | `.gitattributes` | Git attributes marking text line endings and binary file extensions. | `node --test tests/governance.test.mjs` |
 | `.github/ISSUE_TEMPLATE/issue.md` | Issue template with Contexto, Alcance, Entregables, Aceptación and Evidencia sections. | `node --test tests/governance.test.mjs` |
@@ -30,15 +30,15 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `.gitmodules` | Submodule definitions for docs/public (HTTPS) and docs/internal (SSH). | `node --test tests/repo-file-integrity.test.mjs` |
 | `.mcp.json` | Claude plugin MCP server configuration launching mcp/server.mjs via CLAUDE_PLUGIN_ROOT. | `node --test tests/repo-file-integrity.test.mjs` |
 | `AGENTS.md` | Contributor and agent working rules, architecture invariants, commands and governance workflow. | `node --test tests/governance.test.mjs` |
-| `CHANGELOG.md` | Keep a Changelog history with Unreleased and 0.1.0 sections. | `node --test tests/governance.test.mjs` |
+| `CHANGELOG.md` | Keep a Changelog history with Unreleased, 0.2.0 (Added/Changed/Fixed/Security/Evidence/Limitations) and 0.1.0 sections. | `node --test tests/governance.test.mjs` |
 | `CODEOWNERS` | Default and path-specific repository ownership rules for maintainers. | `node --test tests/governance.test.mjs` |
 | `CONTRIBUTING.md` | Contribution guide with branch model, commits, verification gates and required warnings. | `node --test tests/governance.test.mjs` |
 | `FILE-MANIFEST.md` | Auditable manifest of every tracked main-repo file outside knowledge/upstream with purpose and verification. | `node scripts/audit-files.mjs` |
 | `LICENSE` | MIT license text for the skill and tooling in this repository. | `node --test tests/repo-file-integrity.test.mjs` |
-| `README.md` | User-facing Spanish overview, quick start, knowledge pipeline, commands, layout and security warnings. | `node --test tests/governance.test.mjs` |
-| `SECURITY.md` | Vulnerability disclosure policy, supported versions, scope and critical security caveats. | `node --test tests/governance.test.mjs` |
+| `README.md` | User-facing Spanish v0.2.0 overview: quick start, skills, knowledge pipeline, 5 observability pillars, verification, layout, CI/CD release model and honest limits. | `node --test tests/governance.test.mjs` |
+| `SECURITY.md` | Vulnerability disclosure policy, supported 0.2.x versions, scope, 0.2.0 security model and critical caveats (no internal finding tokens). | `node --test tests/governance.test.mjs` |
 | `SUPPORT.md` | Support channels for bugs, usage questions and private vulnerability reports. | `node --test tests/governance.test.mjs` |
-| `VERSION` | Single-line semantic version carrier synchronized with package.json and plugin.json. | `node --test tests/determinism.test.mjs` |
+| `VERSION` | Single-line semantic version carrier (0.2.0) synchronized with package.json, plugin.json and knowledge/manifest.json bundleVersion. | `node --test tests/determinism.test.mjs` |
 | `adapters/AGENTS.md` | Universal agent instruction block for OpenCode, Codex and compatible harnesses. | `node --test tests/repo-file-integrity.test.mjs` |
 | `adapters/CLAUDE.md` | Claude Code instruction block pointing to the bloodlang skills and offline CLI. | `node --test tests/repo-file-integrity.test.mjs` |
 | `adapters/claude-mcp.json` | Claude MCP server configuration template with __BLOOD_SKILL_ROOT__ install-time token. | `node --test tests/repo-file-integrity.test.mjs` |

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- No unreleased changes after `v0.2.0`; subsequent work is recorded here.
+
+## [0.2.0] - 2027-01-01
+
 ### Added
 
 - Strict read allowlist for MCP `bloodlang_read` and CLI `bloodlang read` (`tools/lib.mjs#resolveReadPath`): only `skills/`, `knowledge/upstream/`, `knowledge/community/`, `knowledge/PROVENANCE.md` and the `guide/<topic>` alias; lexical + `realpath` checks reject traversal, absolute paths, backslashes, NUL, directories, symlink escapes and all other repo paths; consistent strict bounds (search query 1..2000, limit 1..50, scope enum, route 1..2000, guide slug <=64, read path <=512, read maxChars 500..60000 MCP / 1..60000 CLI) with dynamic guide topic descriptions from `shared/guide-topics.json` (#8 / ISS-006).
@@ -71,6 +77,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `.claude-plugin/plugin.json` and `marketplace.json` descriptions now say router + 5 domain skills (6 skills total) (#4 / ISS-002, round 2).
 - README snapshot numbers and guide card count now match `knowledge/manifest.json`, `shared/source-lock.json`, the search index and `shared/guide-topics.json`.
 - `docs/public/guides/PUBLISHING.md` release flow aligned with the `develop → staging → main` branch model; public docs no longer claim a stale `dev` branch flow.
+
+### Security
+
+- Replaced the 0.1.0-era internal finding token in `SECURITY.md` with the real 0.2.0 security model: strict read allowlist, strict CLI/MCP validation, full offline provenance `verify` (491/491 files), SHA-pinned `scan --strict` allowlist (6 documented benign findings, 0 unresolved/stale), skills with explicit untrusted-content instructions, and strict MCP stdout-purity assertions; critical upstream warnings (pre-alpha, unaudited crypto/TLS, ownership checker gaps, no external PRs to `anomalyco/blood`) remain in force (#12 / ISS-010).
+- Final dependency-free supply-chain posture: 13 GitHub Actions workflows pinned to 40-hex commit SHAs, CodeQL/Scorecard/dependency-review, grouped Dependabot updates, read-only default permissions and job-scoped `id-token: write` only in the manual `publish-npm` publish job; real npm publish still requires an unconfigured `NPM_TOKEN` (#11 / ISS-009).
+
+### Evidence
+
+- Final documentation audit and release synchronization: public docs (README, REQUIREMENTS, ARCHITECTURE, API, TESTING, OBSERVABILITY, PROVENANCE, RELEASE, HARNESSES, SKILL-VERSIONING, offline/publishing guides, ADR-0001..ADR-0011, 100% manifest) and internal docs (program, roadmap, issue catalog with PR/merge SHAs, quality gates with measured metrics, risk register with all residuals, operations, decision log D-001..D-018, evaluation log and `evidence/ISS-001..ISS-010/SUMMARY.md`) updated for 0.2.0; `HARNESSES.md` F-05 staleness fixed, public docs free of internal paths/secrets/placeholders (#12 / ISS-010).
+- Verified 0.2.0 gate outputs: 367 tests pass with both docs submodules (354+13 explicit skips without submodules; 360+7 public-only), coverage thresholds 90/79/92 met at 93.49–93.52/84.52–84.62/95.82 over 20 instrumented files, golden evals 184/184 (109 routing + 75 QA, MRR 0.876889, recall@k 1) plus holdout 16/16 (MRR 1), index 2530 sections / 480 docs / 30,177 terms, `verify` 491/491 files (16 sources, 4,562,846 bytes), `scan --strict` 492 files / 6 allowlisted / 0 unresolved / 0 stale, `audit:files` 123 rows / 123 tracked files, `monitor` 7/7 ok, `bench --check` ok, `pipeline` 4/4 ok, `report` 5/5 pillars ok, `doctor` ok, MCP smoke ok, package smoke 567 files / 4,481,246 bytes (~4.48 MB) tarball, `check-version --tag v0.2.0` ok (#12 / ISS-010).
+
+### Limitations
+
+- Blood is pre-alpha (snapshot Blood `v0.0.28`, `generatedAt` `2026-12-31T14:43:59.902Z`); compatibility breaks before 1.0. Crypto/TLS are unaudited; the ownership checker has known gaps; no external PRs/issues are opened against `anomalyco/blood`.
+- `v0.2.0` is prepared in the repository (version carriers, changelog, docs, workflows) but remote promotion (`develop → staging → main`), tag `v0.2.0`, GitHub Release execution, back-merge and aggregator gitlink update are performed by the orchestrator after merge; GitHub Pages must be enabled manually (Source = GitHub Actions) and branch protection/rulesets are applied by the operator with recorded evidence.
+- npm publication is not part of `v0.2.0`: `publish-npm.yml` defaults to dry-run and real publish requires an unconfigured `NPM_TOKEN`.
+- `blood-sync` dispatch of the sync-branch CI is best-effort (warns when the token lacks `actions: write`); release-notes extraction from `CHANGELOG.md` is not fence-aware; accepted low-severity residuals (docs-audit scanner edge cases, scanner heuristic limits for exotic remote-exec wrappers/Unicode combining, TOML structural validation limits, routing generic-word ties, SC2034 actionlint warning, branch-policy bootstrap window) are recorded in the internal risk register.
+- `bloodlang sync` was not re-run during final audit to avoid mutating the pinned snapshot; offline verification covers 491/491 files.
 
 ## [0.1.0] - 2026-12-30
 

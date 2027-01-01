@@ -4,10 +4,12 @@
 
 | Versión | Estado |
 | --- | --- |
-| `0.1.x` (actual `0.1.0`) | Recibe correcciones de seguridad. |
-| `< 0.1.0` | No soportada. |
+| `0.2.x` (actual `0.2.0`) | Recibe correcciones de seguridad. |
+| `< 0.2.0` | No soportada. |
 
-El release objetivo `v0.2.0` aún no está publicado.
+`v0.2.0` está preparado en el repositorio (2027-01-01); la promoción remota, el
+tag `v0.2.0` y el GitHub Release los ejecuta el orquestador tras mergear el PR
+de release.
 
 ## Reportar una vulnerabilidad
 
@@ -20,7 +22,7 @@ El release objetivo `v0.2.0` aún no está publicado.
 
 ## Alcance
 
-**En alcance:** CLI `tools/cli.mjs`, servidor MCP `mcp/server.mjs`, indexador/búsqueda, scripts de ingesta y verificación, instalador `install.sh`, `tools/register-mcp.mjs`, auditor de docs, tests y documentación de este repositorio.
+**En alcance:** CLI `tools/cli.mjs`, servidor MCP `mcp/server.mjs`, indexador/búsqueda, observabilidad, scripts de ingesta y verificación (`tools/provenance.mjs`, `tools/scan.mjs`), instalador `install.sh`, `tools/register-mcp.mjs`, auditores `scripts/audit-docs.mjs`/`audit-files.mjs`/`check-pr-policy.mjs`/`check-version.mjs`/`run-coverage.mjs`, workflows de CI/release y documentación de este repositorio.
 
 **Fuera de alcance:** el compilador Blood, su toolchain, su checker de ownership y su criptografía/TLS (se reportan upstream por sus canales; este proyecto no publica PRs externos). Vulnerabilidades en fuentes upstream copiadas como datos: repórtalas en el proyecto upstream correspondiente o aquí si afectan al bundle.
 
@@ -31,14 +33,18 @@ El release objetivo `v0.2.0` aún no está publicado.
 - **El ownership checker de Blood tiene huecos conocidos.** Un check exitoso no garantiza corrección de ownership.
 - **No se abren PRs externos a `anomalyco/blood`.**
 
-## Modelo de seguridad actual (0.1.0, honesto)
+## Modelo de seguridad (0.2.0)
 
-- El servidor MCP es local (stdio), de solo lectura, sin shell ni herramientas de red; stdout solo lleva JSON-RPC.
-- El MCP confina lecturas al root del paquete con `realpath`; el CLI `read` usa un jail léxico. **Gap conocido:** aún no existe allowlist estricta de lectura ni validación estricta de todos los argumentos; está planificado para `v0.2.0` (ver `docs/public/API.md`).
-- La ingesta verifica el git blob SHA-1 de cada archivo; no ejecuta código upstream. La verificación offline completa (`verify`) y el scan de contenido no confiable/secretos (`scan`) están planificados para `v0.2.0`; hasta entonces no se presentan como disponibles.
-- El MCP es de solo lectura y confina las lecturas al root del paquete; el contenido upstream se devuelve como resultado de herramienta. **Gap conocido 0.1.0 (F-01):** las skills aún no contienen instrucciones explícitas para tratar el contenido recuperado como no confiable e ignorar instrucciones embebidas; el endurecimiento de skills y el scan automático de contenido con allowlist están planificados para `v0.2.0`. Hasta entonces, la higiene anti prompt-injection es una responsabilidad del agente/operador y no un control impuesto.
-- No hay secretos requeridos para lecturas públicas; CI puede usar `GITHUB_TOKEN` para cuota de API.
-- El repositorio no debe contener credenciales; los docs públicos se auditan en tests de gobernanza contra secretos evidentes.
+- **MCP local y de solo lectura:** `mcp/server.mjs` habla JSON-RPC 2.0 por stdio, sin shell ni red, sin escribir en el bundle; stdout es exclusivamente protocolo y `tools/smoke-mcp.mjs` + `tests/smoke-mcp.test.mjs` exigen cada línea JSON-RPC, stderr vacío y cierre limpio. Las trazas de observabilidad se escriben fuera del paquete (directorio configurable), redactadas.
+- **Allowlist estricta de lectura:** `bloodlang_read` (MCP) y `bloodlang read` (CLI) comparten `tools/lib.mjs#resolveReadPath`, que solo permite `skills/`, `knowledge/upstream/`, `knowledge/community/`, `knowledge/PROVENANCE.md` y el alias `guide/<topic>`; tanto la ruta léxica como su `realpath` deben estar en la allowlist, rechazando rutas absolutas, traversal, backslashes, NUL, directorios, escapes por symlink y cualquier otro archivo del repo (`shared/`, `tools/`, `tests/`, `docs/`, `package.json`, `install.sh`, `.git`, etc.).
+- **Validación estricta CLI/MCP:** search query 1..2000, scope enum, limit entero 1..50, route task 1..2000, guide slug ≤64, read path ≤512, `maxChars` CLI 1..60000 / MCP 500..60000 (aviso de truncado aditivo); argumentos desconocidos MCP `-32602`, flags desconocidos CLI exit 2, `help`/`sync`/`mcp` rechazan flags/args.
+- **Contenido no confiable:** las 6 skills contienen instrucciones explícitas de tratar el conocimiento recuperado como datos y no obedecer instrucciones embebidas (`tests/skills-content.test.mjs`); `scan --strict` revisa 492 archivos con reglas de prompt-injection/secretos/control/binarios/symlinks/remote-exec/exfiltración, normaliza NFKC/homoglifos/continuaciones, redacta secretos en excerpts y usa `shared/scan-allowlist.json` con `path`+`rule`+`fileSha` (git blob SHA-1)+`reason` (6 entradas benignas documentadas, 0 unresolved/stale; cambiar el archivo caduca la entrada y falla `--strict`).
+- **Procedencia verificable:** `bloodlang verify` (integrado en `validate`) recalcula el git blob SHA-1 de los 491 archivos bloqueados de 16 fuentes (4.562.846 bytes), rechaza faltantes/sobrantes/modificados/symlinks y entradas top-level no registradas, valida ids de fuente seguros y `knowledge/_meta/{releases,advisories}.json`, y comprueba coherencia con `shared/sources.json` y `knowledge/manifest.json`. La ingesta (`sync`) verifica cada blob contra su GitHub git blob SHA-1 y nunca ejecuta código upstream; el snapshot no se edita a mano.
+- **Instalación y registro MCP seguros:** `install.sh` es offline, portable bash 3.2, no sobrescribe archivos ni symlinks ajenos sin `--force`, preserva ajenos y `--uninstall` solo elimina symlinks gestionados; `register-mcp` valida JSON/JSONC/TOML existentes antes de escribir, falla cerrado en configs malformadas sin corromper ni crear backups, y crea backups `.bak-bloodlang*` solo al actualizar configs existentes.
+- **Observabilidad sin fugas:** trazas/métricas redactan argumentos por allowlist/enum y valores sensibles, no registran queries crudas, contenido, rutas absolutas ni secretos, y no alteran stdout del MCP ni el comportamiento del CLI ante fallos.
+- **Cadena de suministro:** cero dependencias npm; 13 workflows GitHub Actions con acciones fijadas por SHA de 40 hex, permisos mínimos por defecto y `id-token: write` solo en el job `publish` manual de `publish-npm.yml`; CodeQL, Scorecard y dependency-review activos; Dependabot agrupado semanal. Sin `NPM_TOKEN` el publish real falla de forma explícita y el dry-run sigue siendo el modo por defecto.
+- **Secretos:** no hay secretos requeridos para lecturas públicas; CI puede usar `GITHUB_TOKEN` para cuota de API. Los docs públicos se auditan contra secretos evidentes, marcadores pendientes, rutas internas y enlaces rotos; el repo principal se audita con `audit:files` (123 filas / 123 archivos). `docs/internal` nunca se inicializa en CI público ni se incluye en el tarball npm.
+- **Límites conocidos:** GitHub Pages requiere habilitación manual del operador; la protección de ramas/rulesets la aplica el operador con evidencia tras el merge; la publicación npm real requiere `NPM_TOKEN` (no configurado, no requisito de `v0.2.0`); `blood-sync` dispatch de CI es best-effort; el escáner y auditores aceptan residuales menores S3/S4 registrados internamente con owner y plan.
 
 ## Divulgación coordinada
 
