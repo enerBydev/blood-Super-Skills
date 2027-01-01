@@ -8,11 +8,22 @@
 set -euo pipefail
 
 SCRIPT_PATH="${BASH_SOURCE[0]}"
+# Resolve symlinked script files and directories portably: macOS/BSD readlink
+# has no -f, so walk symlinks with POSIX readlink and `cd -P` instead.
 if command -v readlink >/dev/null 2>&1; then
-  RESOLVED="$(readlink -f "$SCRIPT_PATH" 2>/dev/null || true)"
-  if [ -n "$RESOLVED" ]; then SCRIPT_PATH="$RESOLVED"; fi
+  resolved_path="$SCRIPT_PATH"
+  while [ -L "$resolved_path" ]; do
+    resolved_dir="$(cd -P "$(dirname "$resolved_path")" && pwd)"
+    link_target="$(readlink "$resolved_path")"
+    case "$link_target" in
+      /*) resolved_path="$link_target" ;;
+      *) resolved_path="$resolved_dir/$link_target" ;;
+    esac
+  done
+  resolved_dir="$(cd -P "$(dirname "$resolved_path")" && pwd)"
+  SCRIPT_PATH="$resolved_dir/$(basename "$resolved_path")"
 fi
-ROOT="$(cd "$(dirname "$SCRIPT_PATH")" && pwd -P)"
+ROOT="$(cd -P "$(dirname "$SCRIPT_PATH")" && pwd)"
 SKILLS_SRC="$ROOT/skills"
 
 usage() {
@@ -131,7 +142,11 @@ target_for() {
   fi
 }
 
-mapfile -t SKILL_DIRS < <(find "$SKILLS_SRC" -mindepth 1 -maxdepth 1 -type d -name 'bloodlang*' | sort)
+# Portable pre-bash-4 array fill (macOS system bash lacks the bash 4 builtin).
+SKILL_DIRS=()
+while IFS= read -r skill_dir; do
+  if [ -n "$skill_dir" ]; then SKILL_DIRS+=("$skill_dir"); fi
+done < <(find "$SKILLS_SRC" -mindepth 1 -maxdepth 1 -type d -name 'bloodlang*' | sort)
 if [ "${#SKILL_DIRS[@]}" -lt 6 ]; then err "expected 6 bloodlang* skills in $SKILLS_SRC"; exit 1; fi
 
 install_one() {

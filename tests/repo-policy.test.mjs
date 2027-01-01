@@ -1,7 +1,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { P, readJson } from '../tools/lib.mjs';
 
@@ -515,14 +516,16 @@ describe('workflow repo policy: YAML parsing and structural rules', () => {
     assert.equal(benchUpload.with.name, 'bench');
   });
 
-  test('pr-policy.yml runs on pull_request with read-only permissions and the policy script', { skip: PARSER_SKIP }, () => {
+  test('pr-policy.yml runs on pull_request with read-only permissions, guard and bootstrap policy', { skip: PARSER_SKIP }, () => {
     const doc = parseWorkflow('pr-policy.yml');
     assert.deepEqual(parsedErrors('pr-policy.yml', doc), []);
     const on = triggerOf(doc);
     assert.equal(hasTrigger(on, 'pull_request'), true);
     assert.equal(hasTrigger(on, 'pull_request_target'), false);
     const types = triggerEvent(on, 'pull_request').types;
-    for (const type of ['opened', 'synchronize', 'reopened', 'edited']) assert.ok(types.includes(type), 'missing PR type ' + type);
+    for (const type of ['opened', 'synchronize', 'reopened', 'edited', 'labeled', 'unlabeled']) {
+      assert.ok(types.includes(type), 'missing PR type ' + type);
+    }
     assert.deepEqual(doc.permissions, { contents: 'read' });
     assert.equal(hasAnyWrite(doc), false, 'pr-policy must be read-only');
     assert.ok(doc.concurrency && doc.concurrency['cancel-in-progress'] === true);
@@ -530,12 +533,200 @@ describe('workflow repo policy: YAML parsing and structural rules', () => {
     const job = doc.jobs['pr-policy'];
     assert.equal(job.name, 'pr-policy');
     assert.ok(Number.isInteger(job['timeout-minutes']) && job['timeout-minutes'] > 0);
-    assert.ok(runText(job).includes('node scripts/check-pr-policy.mjs'));
     const checkout = usesSteps(job, 'actions/checkout@')[0];
     assert.ok(checkout, 'pr-policy missing checkout');
     assert.equal(checkout.with.ref, '${{ github.event.pull_request.base.sha }}');
+    assert.equal(checkout.with['fetch-depth'], 0);
+    const policyStep = (job.steps || []).find((s) => typeof s.run === 'string' && s.run.includes('--workflow-guard'));
+    assert.ok(policyStep, 'pr-policy evaluation step missing');
+    assert.match(String(policyStep.env?.PR_NUMBER ?? ''), /pull_request\.number/);
+    assert.match(String(policyStep.env?.BASE_SHA ?? ''), /pull_request\.base\.sha/);
+    assert.match(String(policyStep.env?.PR_SAME_REPO ?? ''), /pull_request\.head\.repo\.full_name/);
+    assert.match(String(policyStep.env?.PR_SAME_REPO ?? ''), /github\.repository/);
+    const runs = runText(job);
+    for (const needle of [
+      'git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/origin/pr-head"',
+      'if [ -f scripts/check-pr-policy.mjs ]',
+      'policy_script="scripts/check-pr-policy.mjs"',
+      'if [ "${PR_SAME_REPO:-false}" != "true" ]',
+      'Bootstrap fallback refused for fork PR',
+      'git show "refs/remotes/origin/pr-head:scripts/check-pr-policy.mjs"',
+      'Bootstrap mode active',
+      'if [ -f .github/workflows/pr-policy.yml ]',
+      'git merge-base "${BASE_SHA}" "refs/remotes/origin/pr-head"',
+      'git diff --quiet "${merge_base}" "refs/remotes/origin/pr-head" -- .github/workflows/pr-policy.yml',
+      'WORKFLOW_BASE_HAS="$base_has_workflow" WORKFLOW_CHANGED="$workflow_changed"',
+      'node "$policy_script" --workflow-guard',
+      'node "$policy_script"',
+      '.github/workflows/pr-policy.yml',
+    ]) assert.ok(runs.includes(needle), 'pr-policy workflow missing: ' + needle);
+    const baseCheck = runs.indexOf('if [ -f scripts/check-pr-policy.mjs ]');
+    const fallback = runs.indexOf('git show "refs/remotes/origin/pr-head:scripts/check-pr-policy.mjs"');
+    const guard = runs.indexOf('--workflow-guard');
+    assert.ok(baseCheck >= 0 && fallback > baseCheck && guard > fallback, 'base-pinned script check must precede bootstrap fallback and guard');
+    assert.ok(!/WORKFLOW_BASE_HAS="1"/.test(runs), 'workflow guard must use computed base_has_workflow, not a constant');
     assert.ok(!JSON.stringify(doc).includes('secrets.'), 'pr-policy must not use secrets');
     assert.deepEqual(docsInternalViolations('pr-policy.yml'), []);
+  });
+
+  test('pr-policy workflow bootstrap and workflow guard run against a real git repo', { skip: PARSER_SKIP }, (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-pr-policy-git-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const origin = join(dir, 'origin.git');
+    const work = join(dir, 'work');
+    const tmp = join(dir, 'tmp');
+    mkdirSync(tmp, { recursive: true });
+    const gitEnv = {
+      ...process.env,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 'test@example.com',
+    };
+    const git = (args) => {
+      const res = spawnSync('git', ['-C', work, ...args], { env: gitEnv, encoding: 'utf8', timeout: 30000 });
+      assert.equal(res.status, 0, 'git ' + args.join(' ') + ': ' + res.stderr);
+      return res.stdout.trim();
+    };
+    const init = spawnSync('git', ['init', '--bare', '-q', origin], { env: gitEnv, encoding: 'utf8' });
+    assert.equal(init.status, 0, init.stderr);
+    const clone = spawnSync('git', ['clone', '-q', origin, work], { env: gitEnv, encoding: 'utf8' });
+    assert.equal(clone.status, 0, clone.stderr);
+
+    writeFileSync(join(work, 'README.md'), '# fixture\n');
+    git(['add', 'README.md']);
+    git(['commit', '-q', '-m', 'base without policy']);
+    const oldBase = git(['rev-parse', 'HEAD']);
+    git(['branch', '-M', 'main']);
+    git(['push', '-q', 'origin', 'main']);
+
+    git(['checkout', '-q', '-b', 'develop']);
+    mkdirSync(join(work, 'scripts'), { recursive: true });
+    mkdirSync(join(work, '.github', 'workflows'), { recursive: true });
+    writeFileSync(join(work, 'scripts', 'check-pr-policy.mjs'), readFileSync(join(root, 'scripts', 'check-pr-policy.mjs'), 'utf8'));
+    writeFileSync(join(work, '.github', 'workflows', 'pr-policy.yml'), readWorkflow('pr-policy.yml'));
+    git(['add', '.']);
+    git(['commit', '-q', '-m', 'add policy script and workflow']);
+    const newBase = git(['rev-parse', 'HEAD']);
+    git(['push', '-q', 'origin', 'develop']);
+    git(['push', '-q', 'origin', 'HEAD:refs/pull/1/head']);
+
+    let eventSeq = 0;
+    const writeEvent = (fields) => {
+      eventSeq++;
+      const file = join(tmp, 'event-' + eventSeq + '.json');
+      writeFileSync(file, JSON.stringify({
+        action: 'opened',
+        pull_request: {
+          number: fields.number,
+          title: fields.title,
+          body: fields.body,
+          base: { ref: fields.base },
+          head: { ref: fields.head },
+          user: { login: fields.author || 'human-contributor' },
+          labels: (fields.labels || []).map((name) => ({ name })),
+        },
+      }));
+      return file;
+    };
+    const runWorkflowStep = (baseSha, prNumber, eventFile, extraEnv = {}) => {
+      const doc = parseWorkflow('pr-policy.yml');
+      const step = doc.jobs['pr-policy'].steps.find((s) => typeof s.run === 'string' && s.run.includes('--workflow-guard'));
+      assert.ok(step, 'pr-policy evaluation step not found');
+      return spawnSync('bash', ['-c', step.run], {
+        cwd: work,
+        env: {
+          ...process.env,
+          PR_NUMBER: String(prNumber),
+          BASE_SHA: baseSha,
+          PR_SAME_REPO: 'true',
+          GITHUB_EVENT_PATH: eventFile,
+          RUNNER_TEMP: tmp,
+          ...extraEnv,
+        },
+        encoding: 'utf8',
+        timeout: 30000,
+      });
+    };
+
+    // Bootstrap: old base has no script/workflow; PR head adds both.
+    git(['checkout', '-q', '--detach', oldBase]);
+    let res = runWorkflowStep(oldBase, 1, writeEvent({
+      number: 1, title: 'chore(ci): bootstrap policy', body: 'Closes #10', base: 'main', head: 'develop',
+    }));
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    assert.match(res.stdout + res.stderr, /Bootstrap mode active/);
+    assert.match(res.stdout + res.stderr, /WARNING: bootstrap/);
+    assert.match(res.stdout, /Workflow guard accepted \(bootstrap mode\)/);
+    assert.match(res.stdout, /PR policy accepted/);
+
+    res = runWorkflowStep(oldBase, 1, writeEvent({
+      number: 1, title: 'bad bootstrap title', body: 'Closes #10', base: 'main', head: 'develop',
+    }));
+    assert.equal(res.status, 1, res.stdout + res.stderr);
+    assert.match(res.stderr, /PR policy rejected/);
+
+    res = runWorkflowStep(oldBase, 1, writeEvent({
+      number: 1, title: 'chore(ci): fork bootstrap', body: 'Closes #10', base: 'main', head: 'develop',
+    }), { PR_SAME_REPO: 'false' });
+    assert.equal(res.status, 1, res.stdout + res.stderr);
+    assert.match(res.stdout + res.stderr, /Bootstrap fallback refused for fork PR/);
+
+    // Normal mode with base containing policy: PR modifies workflow and tampers script.
+    git(['checkout', '-q', '-b', 'tamper', newBase]);
+    writeFileSync(join(work, 'scripts', 'check-pr-policy.mjs'), 'process.exit(0);\n');
+    writeFileSync(join(work, '.github', 'workflows', 'pr-policy.yml'), readWorkflow('pr-policy.yml') + '\n# tampered\n');
+    git(['add', '.']);
+    git(['commit', '-q', '-m', 'tamper workflow and script']);
+    git(['push', '-q', 'origin', 'HEAD:refs/pull/2/head']);
+
+    git(['checkout', '-q', '--detach', newBase]);
+    res = runWorkflowStep(newBase, 2, writeEvent({
+      number: 2, title: 'bad title', body: '', base: 'develop', head: 'issue-1-workflow',
+    }));
+    assert.equal(res.status, 1, res.stdout + res.stderr);
+    assert.match(res.stderr, /PR workflow guard rejected/);
+    assert.match(res.stderr, /policy-change/);
+
+    res = runWorkflowStep(newBase, 2, writeEvent({
+      number: 2, title: 'bad title', body: '', base: 'develop', head: 'issue-1-workflow', labels: ['policy-change'],
+    }));
+    assert.equal(res.status, 1, res.stdout + res.stderr);
+    assert.match(res.stderr, /PR policy rejected/);
+    assert.match(res.stderr, /title/);
+    assert.doesNotMatch(res.stdout, /PR policy accepted/);
+
+    // Labelled workflow change with valid policy passes, using the base script.
+    git(['checkout', '-q', '-b', 'labelled', newBase]);
+    writeFileSync(join(work, '.github', 'workflows', 'pr-policy.yml'), readWorkflow('pr-policy.yml') + '\n# reviewed change\n');
+    git(['add', '.']);
+    git(['commit', '-q', '-m', 'reviewed workflow change']);
+    git(['push', '-q', 'origin', 'HEAD:refs/pull/3/head']);
+    git(['checkout', '-q', '--detach', newBase]);
+    res = runWorkflowStep(newBase, 3, writeEvent({
+      number: 3, title: 'feat(ci): policy guard test', body: 'Closes #10', base: 'develop', head: 'issue-2-policy',
+      labels: ['policy-change'],
+    }));
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    assert.match(res.stdout, /Workflow guard accepted/);
+    assert.match(res.stdout, /PR policy accepted/);
+    assert.doesNotMatch(res.stderr, /Bootstrap mode active/);
+  });
+
+  test('install.sh stays compatible with bash 3.2 (macOS runner)', () => {
+    const text = readFileSync(join(root, 'install.sh'), 'utf8');
+    const code = nonCommentText(text);
+    const forbidden = [
+      [/\bmapfile\b/, 'mapfile'],
+      [/\breadarray\b/, 'readarray'],
+      [/\bdeclare\s+-A\b/, 'associative arrays'],
+      [/\$\{[A-Za-z_][A-Za-z0-9_]*(?:,,|\^\^)/, 'case-modifying expansions'],
+      [/&>>/, '&>> redirection'],
+      [/\|&/, '|& pipeline'],
+    ];
+    for (const [re, label] of forbidden) {
+      assert.ok(!re.test(code), 'bash 4+ only construct in install.sh: ' + label);
+    }
+    assert.match(code, /while IFS= read -r skill_dir/);
   });
 
   test('staging.yml is push-to-staging + dispatch and runs the release-candidate gate', { skip: PARSER_SKIP }, () => {

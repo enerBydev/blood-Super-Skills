@@ -1,11 +1,11 @@
 name: pr-policy
 
-# Validates PR title (Conventional Commits), issue reference and branch
-# topology. Runs on pull_request (not pull_request_target) with read-only
-# permissions, so fork PRs are safe and need no secrets.
+# Validates PR title (Conventional Commits), issue reference, branch topology
+# and workflow tampering. Runs on pull_request (not pull_request_target) with
+# read-only permissions, so fork PRs are safe and need no secrets.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -20,12 +20,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Run the policy script pinned to the base commit so a PR cannot bypass
-      # the checks by editing scripts/check-pr-policy.mjs in its own branch.
+      # Checkout the trusted base commit with full history. The policy checker
+      # is always run from this base tree when present, so PR edits to
+      # scripts/check-pr-policy.mjs cannot bypass the checks.
       - name: Checkout base commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
           submodules: false
           persist-credentials: false
 
@@ -35,5 +37,43 @@ jobs:
           node-version: '22'
           package-manager-cache: false
 
-      - name: Evaluate PR title, issue link and branch topology
-        run: node scripts/check-pr-policy.mjs
+      - name: Evaluate PR policy and workflow guard
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          set -euo pipefail
+          # Fetch the PR head into a remote-tracking ref for the workflow guard
+          # diff and, only during bootstrap, for the policy script fallback.
+          git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/origin/pr-head"
+
+          base_has_script=0
+          if [ -f scripts/check-pr-policy.mjs ]; then
+            base_has_script=1
+            policy_script="scripts/check-pr-policy.mjs"
+          else
+            # Bootstrap mode: old base branches (e.g. main before the first
+            # promotion of this workflow) lack the checker. Only same-repo PR
+            # heads are trusted for this fallback; fork PRs must wait for the
+            # base branch to contain the policy script.
+            if [ "${PR_SAME_REPO:-false}" != "true" ]; then
+              echo "::error::Bootstrap fallback refused for fork PR: base commit ${BASE_SHA} lacks scripts/check-pr-policy.mjs; merge the policy script to the base branch first."
+              exit 1
+            fi
+            policy_script="${RUNNER_TEMP:-/tmp}/check-pr-policy-bootstrap.mjs"
+            git show "refs/remotes/origin/pr-head:scripts/check-pr-policy.mjs" > "$policy_script"
+            echo "::warning::Bootstrap mode active: base commit ${BASE_SHA} lacks scripts/check-pr-policy.mjs; evaluating with the PR head script until the base branch includes it."
+          fi
+
+          base_has_workflow=0
+          if [ -f .github/workflows/pr-policy.yml ]; then base_has_workflow=1; fi
+          merge_base="$(git merge-base "${BASE_SHA}" "refs/remotes/origin/pr-head" 2>/dev/null || echo "${BASE_SHA}")"
+          workflow_changed=0
+          if ! git diff --quiet "${merge_base}" "refs/remotes/origin/pr-head" -- .github/workflows/pr-policy.yml 2>/dev/null; then
+            workflow_changed=1
+          fi
+          WORKFLOW_BASE_HAS="$base_has_workflow" WORKFLOW_CHANGED="$workflow_changed" \
+            node "$policy_script" --workflow-guard
+
+          node "$policy_script"

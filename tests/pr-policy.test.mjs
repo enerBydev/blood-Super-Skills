@@ -9,11 +9,16 @@ import {
   BOT_AUTHORS,
   CONVENTIONAL_TYPES,
   ISSUE_LINK_RE,
+  POLICY_CHANGE_LABEL,
+  PROTECTED_WORKFLOW_PATH,
   evaluatePullRequest,
+  evaluateWorkflowGuard,
   hasIssueLink,
   isBotAuthor,
+  normalizeLabels,
   parseArgs,
   run,
+  stripCodeForIssueLink,
   validateTitle,
   validateTopology,
 } from '../scripts/check-pr-policy.mjs';
@@ -21,7 +26,7 @@ import {
 const root = P.root;
 const script = join(root, 'scripts', 'check-pr-policy.mjs');
 
-function event({ title, body = '', base, head, author = 'human-contributor' }) {
+function event({ title, body = '', base, head, author = 'human-contributor', labels = [] }) {
   return JSON.stringify({
     action: 'opened',
     pull_request: {
@@ -31,6 +36,7 @@ function event({ title, body = '', base, head, author = 'human-contributor' }) {
       base: { ref: base },
       head: { ref: head },
       user: { login: author },
+      labels: labels.map((name) => ({ name })),
     },
   });
 }
@@ -99,12 +105,11 @@ describe('pr-policy: valid PR fixtures accepted via CLI', () => {
     assert.equal(res.status, 0, res.stdout + res.stderr);
   });
 
-  test('release PRs develop/staging/hotfix/release -> main', (t) => {
+  test('release PRs develop/staging/hotfix -> main', (t) => {
     const cases = [
       event({ title: 'chore(release): prepare v0.2.0', body: 'Refs #12', base: 'main', head: 'develop' }),
       event({ title: 'chore(release): promote staging', body: 'Fixes #12', base: 'main', head: 'staging' }),
       event({ title: 'fix(security): patch scanner bypass', body: 'Fixes #7', base: 'main', head: 'hotfix/scanner-bypass' }),
-      event({ title: 'chore(release): v0.2.1', body: 'Closes #14', base: 'main', head: 'release/v0.2.1' }),
     ];
     for (const payload of cases) {
       const res = runCli(['--event', writeEvent(t, payload)]);
@@ -156,7 +161,13 @@ describe('pr-policy: rejected fixtures', () => {
   });
 
   test('rejects missing issue link for human PRs', (t) => {
-    for (const body of ['', 'No issue here.', 'Closes #', 'Fixes nothing', 'Refs #abc', null]) {
+    const fenced = ['```', 'Closes #12', '```'].join('\n');
+    const tildeFenced = ['~~~', 'Fixes #3', '~~~'].join('\n');
+    for (const body of [
+      '', 'No issue here.', 'Closes #', 'Fixes nothing', 'Refs #abc', null,
+      fenced, tildeFenced, '`Closes #12`', 'See `Refs #12` in code.',
+      'Closes #0', 'Closes #12-1', 'Closes #01', 'Fixes #12a',
+    ]) {
       const res = runCli(['--event', writeEvent(t, event({
         title: 'feat(ci): add policy', body, base: 'develop', head: 'issue-10-ci-branch-policy',
       }))]);
@@ -196,6 +207,7 @@ describe('pr-policy: rejected fixtures', () => {
       { base: 'main', head: 'feature/ci-policy', why: /main accepts only/ },
       { base: 'main', head: 'sync/main-to-develop-abc123', why: /main accepts only/ },
       { base: 'main', head: 'fix/typo', why: /main accepts only/ },
+      { base: 'main', head: 'release/v0.2.1', why: /main accepts only/ },
       { base: 'staging', head: 'issue-10-ci-branch-policy', why: /staging/ },
       { base: 'staging', head: 'feature/ci-policy', why: /staging/ },
       { base: 'staging', head: 'develop', why: /staging/ },
@@ -286,18 +298,32 @@ describe('pr-policy: input handling, env overrides and direct API', () => {
     assert.match(validateTitle(''), /missing or empty/);
     assert.match(validateTitle('chore: x\nsecond line'), /single line/);
     assert.match(validateTitle('style: x'), /Conventional Commits/);
-    for (const body of ['Closes #1', 'Fixes #2', 'Refs #3', 'closed #4', 'fixed #5', 'resolved #6', 'Resolves #7', 'ref #8']) {
+    for (const body of ['Closes #1', 'Fixes #2', 'Refs #3', 'closed #4', 'fixed #5', 'resolved #6', 'Resolves #7', 'ref #8', 'Closes #12.', 'Fixes #12)', 'Refs #12,' , 'Closes #12\n\nbody']) {
       assert.equal(hasIssueLink(body), true, body);
     }
-    for (const body of ['', null, undefined, 'Closes #', 'Closes 12', 'Refs#1', 'Fixes #x']) {
+    for (const body of [
+      '', null, undefined, 'Closes #', 'Closes 12', 'Refs#1', 'Fixes #x', 'Closes #0', 'Closes #00',
+      'Closes #01', 'Closes #12-1', 'Closes #12a', 'Closes #12_1', 'Fixes #12-9',
+      ['```', 'Closes #12', '```'].join('\n'),
+      ['~~~sh', 'Refs #12', '~~~'].join('\n'),
+      ['text', '```', 'Fixes #12', '```', 'more'].join('\n'),
+      '`Closes #12`', 'Use `Refs #12` here', 'Clo`xx`ses #12',
+    ]) {
       assert.equal(hasIssueLink(body), false, String(body));
     }
+    assert.equal(hasIssueLink(['text', '```', 'Closes #12', '```', '', 'Closes #13'].join('\n')), true);
+    assert.equal(hasIssueLink('Closes `#12`'), false);
+    assert.equal(stripCodeForIssueLink('a `Closes #12` b'), 'a   b');
+    assert.equal(stripCodeForIssueLink(['before', '```', 'Closes #12', '```', 'after'].join('\n')), 'before\nafter');
     assert.equal(isBotAuthor('github-actions[bot]'), true);
     assert.equal(isBotAuthor('dependabot[bot]'), true);
     assert.equal(isBotAuthor('renovate[bot]'), false);
     assert.equal(isBotAuthor(null), false);
     assert.deepEqual(validateTopology('develop', 'issue-1-x'), []);
-    assert.deepEqual(validateTopology('main', 'release/v0.2.0'), []);
+    assert.deepEqual(validateTopology('main', 'develop'), []);
+    assert.deepEqual(validateTopology('main', 'staging'), []);
+    assert.deepEqual(validateTopology('main', 'hotfix/v0.2.1'), []);
+    assert.match(validateTopology('main', 'release/v0.2.0').join('\n'), /main accepts only develop, staging, hotfix\/\*/);
     assert.deepEqual(validateTopology('', 'x'), ['base and head branch names are required']);
     assert.match(validateTopology('staging', 'issue-1-x').join('\n'), /temporary branch/);
     assert.equal(ISSUE_LINK_RE.test('Closes #10'), true);
@@ -311,10 +337,31 @@ describe('pr-policy: input handling, env overrides and direct API', () => {
 
     const parsed = parseArgs(['--help']);
     assert.equal(parsed.help, true);
+    assert.equal(parseArgs(['--workflow-guard']).workflowGuard, true);
     assert.match(parseArgs(['--event', 'x.json']).event, /x\.json$/);
     assert.match(parseArgs(['--event=x.json']).event, /x\.json$/);
     assert.match(parseArgs(['--event']).error, /requires a file path/);
     assert.match(parseArgs(['--nope']).error, /unknown argument/);
+
+    assert.equal(POLICY_CHANGE_LABEL, 'policy-change');
+    assert.equal(PROTECTED_WORKFLOW_PATH, '.github/workflows/pr-policy.yml');
+    assert.deepEqual(normalizeLabels(['a', { name: 'b' }, { name: ' ' }, null, 7]), ['a', 'b']);
+    assert.deepEqual(normalizeLabels('nope'), []);
+    const guardOk = evaluateWorkflowGuard({ baseHasWorkflow: true, workflowChanged: false, labels: [] });
+    assert.equal(guardOk.ok, true);
+    assert.equal(guardOk.bootstrap, false);
+    const guardBlocked = evaluateWorkflowGuard({ baseHasWorkflow: true, workflowChanged: true, labels: [] });
+    assert.equal(guardBlocked.ok, false);
+    assert.match(guardBlocked.errors.join('\n'), /policy-change/);
+    assert.match(guardBlocked.errors.join('\n'), /pr-policy\.yml/);
+    const guardLabeled = evaluateWorkflowGuard({ baseHasWorkflow: true, workflowChanged: true, labels: [{ name: 'policy-change' }] });
+    assert.equal(guardLabeled.ok, true);
+    assert.deepEqual(guardLabeled.errors, []);
+    const guardBootstrap = evaluateWorkflowGuard({ baseHasWorkflow: false, workflowChanged: true, labels: [] });
+    assert.equal(guardBootstrap.ok, true);
+    assert.equal(guardBootstrap.bootstrap, true);
+    assert.match(guardBootstrap.warnings.join('\n'), /bootstrap/);
+    assert.match(guardBootstrap.warnings.join('\n'), /does not contain/);
 
     const out = [];
     const err = [];
@@ -340,5 +387,51 @@ describe('pr-policy: input handling, env overrides and direct API', () => {
     assert.equal(run(['--event', missing], {}, io), 2);
     assert.equal(run(['--event', withFixture(t, '{bad')], {}, io), 2);
     assert.equal(run(['--event', withFixture(t, JSON.stringify({ pull_request: { title: 'feat: x', body: 'Closes #1' } }))], {}, io), 2);
+    assert.equal(run(['--workflow-guard'], {}, io), 2);
+    assert.equal(run(['--workflow-guard'], { WORKFLOW_BASE_HAS: '1', WORKFLOW_CHANGED: '1', PR_LABELS: '' }, io), 1);
+    assert.match(err.join(''), /workflow guard rejected/);
+    assert.equal(run(['--workflow-guard'], { WORKFLOW_BASE_HAS: '1', WORKFLOW_CHANGED: '1', PR_LABELS: 'policy-change' }, io), 0);
+    assert.match(out.join(''), /Workflow guard accepted/);
+    assert.equal(run(['--workflow-guard'], { WORKFLOW_BASE_HAS: '0', WORKFLOW_CHANGED: '1' }, io), 0);
+    assert.match(err.join(''), /WARNING: bootstrap/);
+  });
+});
+
+describe('pr-policy: workflow tampering guard fixtures', () => {
+  test('blocks policy workflow changes without policy-change label', (t) => {
+    const file = writeEvent(t, event({ title: 'feat(ci): add policy', body: 'Closes #10', base: 'develop', head: 'issue-10-ci', labels: [] }));
+    const res = runCli(['--event', file, '--workflow-guard'], { WORKFLOW_BASE_HAS: '1', WORKFLOW_CHANGED: '1', PR_LABELS: '' });
+    assert.equal(res.status, 1, res.stdout + res.stderr);
+    assert.match(res.stderr, /workflow guard rejected/);
+    assert.match(res.stderr, /policy-change/);
+    assert.match(res.stderr, /pr-policy\.yml/);
+  });
+
+  test('accepts policy-change label from PR_LABELS env or event labels', (t) => {
+    const unlabeled = writeEvent(t, event({ title: 'feat(ci): add policy', body: 'Closes #10', base: 'develop', head: 'issue-10-ci', labels: [] }));
+    let res = runCli(['--event', unlabeled, '--workflow-guard'], { WORKFLOW_BASE_HAS: '1', WORKFLOW_CHANGED: '1', PR_LABELS: 'policy-change' });
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    assert.match(res.stdout, /Workflow guard accepted/);
+    const labeled = writeEvent(t, event({ title: 'feat(ci): add policy', body: 'Closes #10', base: 'develop', head: 'issue-10-ci', labels: ['policy-change'] }));
+    res = runCli(['--event', labeled, '--workflow-guard'], { WORKFLOW_BASE_HAS: '1', WORKFLOW_CHANGED: '1' });
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    res = runCli(['--event', unlabeled, '--workflow-guard'], { WORKFLOW_BASE_HAS: '1', WORKFLOW_CHANGED: '0' });
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+  });
+
+  test('allows bootstrap when base lacks pr-policy workflow with warning', (t) => {
+    const file = writeEvent(t, event({ title: 'chore(release): promote develop', body: 'Closes #10', base: 'main', head: 'develop', labels: [] }));
+    const res = runCli(['--event', file, '--workflow-guard'], { WORKFLOW_BASE_HAS: '0', WORKFLOW_CHANGED: '1', PR_LABELS: '' });
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    assert.match(res.stderr, /WARNING: bootstrap/);
+    assert.match(res.stdout, /bootstrap mode/);
+  });
+
+  test('guard flags are required and input errors exit 2', () => {
+    let res = runCli(['--workflow-guard'], {});
+    assert.equal(res.status, 2);
+    assert.match(res.stderr, /WORKFLOW_BASE_HAS=0\|1/);
+    res = runCli(['--workflow-guard'], { WORKFLOW_BASE_HAS: 'maybe', WORKFLOW_CHANGED: '1' });
+    assert.equal(res.status, 2);
   });
 });
