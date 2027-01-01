@@ -2,14 +2,15 @@
 // bloodlang — universal CLI for the Blood SuperSkill knowledge bundle.
 // Zero dependencies beyond Node >=20. Also launches the MCP stdio server.
 import { readFileSync, existsSync, statSync } from 'node:fs';
-import { join, resolve, isAbsolute } from 'node:path';
-import { P, readJson } from './lib.mjs';
+import { join, resolve } from 'node:path';
+import { P, readJson, resolveBundlePath, BundlePathError } from './lib.mjs';
 import { loadIndex, search, SCOPE_NAMES } from '../mcp/search.mjs';
 import { buildIndex } from '../mcp/build-index.mjs';
 import { runIngest } from './ingest.mjs';
-import { routeTask, serve } from '../mcp/server.mjs';
+import { routeTask, serve, GUIDE_TOPIC_RE, GUIDE_TOPIC_MAX } from '../mcp/server.mjs';
 import { createObservability, redactArgv, resolveObservabilityDir, sanitizeText } from './lib/observability.mjs';
-import { validateBundle, checkIndex, evaluateBundle } from './observability/checks.mjs';
+import { validateBundle, checkIndex } from './observability/checks.mjs';
+import { evaluateCases, buildBaseline, writeBaseline, checkBaselines, BASELINE_FILES } from './evals.mjs';
 import { runMonitor, MONITOR_MAX_AGE_DAYS_DEFAULT } from './observability/monitor.mjs';
 import { runBench, DEFAULT_BENCH_OPTIONS } from './observability/bench.mjs';
 import { listTraceRuns, lastTraceRun, readTraceRun, isValidRunId } from './observability/trace.mjs';
@@ -50,16 +51,6 @@ if (cliRun) {
   });
 }
 
-function flag(name, fallback) {
-  const i = rest.indexOf(`--${name}`);
-  if (i < 0) return fallback;
-  const v = rest[i + 1];
-  return v && !v.startsWith('--') ? v : true;
-}
-function positional() {
-  return rest.filter((a, i) => !a.startsWith('--') && (i === 0 || !rest[i - 1]?.startsWith('--')));
-}
-
 function parseOptions({ booleans = [], values = [] } = {}) {
   const boolSet = new Set(booleans);
   const valSet = new Set(values);
@@ -68,7 +59,12 @@ function parseOptions({ booleans = [], values = [] } = {}) {
   const pos = [];
   for (let i = 0; i < rest.length; i++) {
     const tok = rest[i];
-    if (!tok.startsWith('--')) { pos.push(tok); continue; }
+    if (tok === '--') { pos.push(...rest.slice(i + 1)); break; }
+    if (!tok.startsWith('--')) {
+      if (tok.startsWith('-') && tok !== '-') return { error: `unknown flag: ${tok}` };
+      pos.push(tok);
+      continue;
+    }
     const eq = tok.indexOf('=');
     const name = eq >= 0 ? tok.slice(2, eq) : tok.slice(2);
     if (boolSet.has(name)) {
@@ -109,13 +105,15 @@ function help() {
 Usage:
   bloodlang status                         Bundle version, Blood release, counts
   bloodlang search <query...> [--scope s] [--limit n]
-  bloodlang guide [topic]                  Official blood guide card (or list)
-  bloodlang read <root-relative-path>      Read a bundled document
+  bloodlang guide [topic]                  Official blood guide card (or list; slug <=64 chars)
+  bloodlang read <root-relative-path> [--max-chars n]
+                                           Read a bundled document (CLI max-chars 1..60000; MCP 500..60000; truncation notice is additive)
   bloodlang route <task description...>    Deterministic skill router
   bloodlang index [--check]                Build BM25 index (or verify it is fresh)
   bloodlang sync                           Fetch + verify upstream, rebuild index (CI)
   bloodlang validate                       Check bundle, skills, routing and index freshness
-  bloodlang eval                           Run routing + golden-QA evals
+  bloodlang eval [--json] [--check] [--accept --note "..."] [--override --reason "..."] [--holdout]
+                                           Run routing + golden-QA evals; --check fails on baseline regression
   bloodlang monitor [--json] [--fail-on-stale] [--max-age-days N]
                                            Health checks: bundle, lock, skills, routing, guides, index, freshness
   bloodlang bench [--json] [--runs N] [--warmup N] [--write-baseline] [--check]
@@ -129,10 +127,18 @@ Usage:
 
 Scopes: ${SCOPE_NAMES.join(', ')}
 Env: BLOODLANG_INDEX overrides the index path. BLOODLANG_OBSERVABILITY_DIR overrides the trace/metrics directory.
-Test option: monitor, bench, report and pipeline accept --root <dir> to inspect a fixture bundle.`);
+Eval flags: --json, --check (compare against evals/baseline*.json), --accept --note "..." (write
+evals/baseline.json; refuses failing cases; add --holdout to also write evals/baseline-holdout.json),
+--override --reason "..." (documented exception for --check), --holdout (include evals/holdout.json
+when present; skipped with a note when absent).
+Option parsing: -- ends flag parsing (remaining tokens are positional); unknown -x/--x flags exit 2.
+Test option: monitor, bench, report, pipeline and eval accept --root <dir> to inspect a fixture bundle.`);
 }
 
 function cmdStatus() {
+  const o = parseOptions({ booleans: [], values: [] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length) usageError(`unexpected argument: ${o.pos[0]}`);
   const pkg = readJson(join(P.root, 'package.json'));
   const manifest = readJson(P.manifest);
   const lock = readJson(P.lock);
@@ -147,13 +153,21 @@ function cmdStatus() {
 }
 
 function cmdSearch() {
-  const query = positional().join(' ').trim();
+  const o = parseOptions({ booleans: ['json'], values: ['scope', 'limit'] });
+  if (o.error) usageError(o.error);
+  const query = o.pos.join(' ').trim();
   if (!query) { console.error('query required'); process.exit(2); }
-  const scope = String(flag('scope', 'all'));
-  const limit = Number(flag('limit', 8));
-  if (!SCOPE_NAMES.includes(scope)) { console.error(`bad scope: ${scope}; valid: ${SCOPE_NAMES.join(', ')}`); process.exit(2); }
-  const results = search(query, { scope, limit: Number.isFinite(limit) ? limit : 8 });
-  if (flag('json', false)) { console.log(JSON.stringify(results, null, 2)); return; }
+  if (query.length > 500) usageError('query too long (max 500 chars)');
+  const scope = o.vals.scope ?? 'all';
+  if (!SCOPE_NAMES.includes(scope)) usageError(`bad scope: ${scope}; valid: ${SCOPE_NAMES.join(', ')}`);
+  let limit = 8;
+  if (o.vals.limit !== undefined) {
+    if (!/^\d+$/.test(o.vals.limit)) usageError(`invalid --limit: ${o.vals.limit}`);
+    limit = Number(o.vals.limit);
+    if (limit < 1 || limit > 50) usageError(`invalid --limit: ${o.vals.limit} (must be 1..50)`);
+  }
+  const results = search(query, { scope, limit });
+  if (o.flags.json) { console.log(JSON.stringify(results, null, 2)); return; }
   if (!results.length) { console.log('No results. Try bloodlang guide list or bloodlang status.'); return; }
   for (const r of results) {
     console.log(`\n■ ${r.path}  § ${r.section}  (${r.score})`);
@@ -162,7 +176,12 @@ function cmdSearch() {
 }
 
 function cmdGuide() {
-  const topic = positional()[0] ?? 'list';
+  const o = parseOptions({ booleans: [], values: [] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length > 1) usageError('guide accepts at most one topic');
+  const topic = (o.pos[0] ?? 'list').trim().toLowerCase();
+  if (topic.length > GUIDE_TOPIC_MAX) usageError(`invalid topic: too long (max ${GUIDE_TOPIC_MAX} chars)`);
+  if (!GUIDE_TOPIC_RE.test(topic)) usageError(`invalid topic: use lowercase letters, digits and hyphens (max ${GUIDE_TOPIC_MAX} chars)`);
   const topics = readJson(join(P.root, 'shared', 'guide-topics.json')).topics;
   if (topic === 'list') {
     for (const [id, title] of topics) console.log(`${id.padEnd(13)} ${title}`);
@@ -175,26 +194,45 @@ function cmdGuide() {
 }
 
 function cmdRead() {
-  const p = positional()[0];
-  if (!p) { console.error('path required'); process.exit(2); }
-  const abs = isAbsolute(p) ? p : resolve(P.root, p);
-  const root = P.root;
-  if (!abs.startsWith(root + '/') && abs !== root) { console.error('path escapes root'); process.exit(2); }
-  if (!existsSync(abs) || !statSync(abs).isFile()) { console.error(`not found: ${p}`); process.exit(2); }
+  const o = parseOptions({ booleans: [], values: ['max-chars'] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length === 0) { console.error('path required'); process.exit(2); }
+  if (o.pos.length > 1) usageError(`unexpected argument: ${o.pos[1]}`);
+  const p = o.pos[0];
+  let max = 0;
+  if (o.vals['max-chars'] !== undefined) {
+    if (!/^\d+$/.test(o.vals['max-chars'])) usageError(`invalid --max-chars: ${o.vals['max-chars']}`);
+    max = Number(o.vals['max-chars']);
+    if (max < 1 || max > 60000) usageError(`invalid --max-chars: ${o.vals['max-chars']} (must be 1..60000)`);
+  }
+  let abs;
+  try { abs = resolveBundlePath(P.root, p); }
+  catch (e) {
+    if (e instanceof BundlePathError) {
+      console.error(e.kind === 'not-found' ? `not found: ${p}` : e.message);
+      process.exit(2);
+    }
+    throw e;
+  }
   let text = readFileSync(abs, 'utf8');
-  const max = Number(flag('max-chars', 0));
   if (max > 0 && text.length > max) text = `${text.slice(0, max)}\n…[truncated]`;
   process.stdout.write(text);
 }
 
 function cmdRoute() {
-  const task = positional().join(' ').trim();
+  const o = parseOptions({ booleans: [], values: [] });
+  if (o.error) usageError(o.error);
+  const task = o.pos.join(' ').trim();
   if (!task) { console.error('task required'); process.exit(2); }
+  if (task.length > 2000) usageError('task too long (max 2000 chars)');
   console.log(JSON.stringify(routeTask(task), null, 2));
 }
 
-function cmdIndex(checkOnly) {
-  if (checkOnly) {
+function cmdIndex() {
+  const o = parseOptions({ booleans: ['check'], values: [] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length) usageError(`unexpected argument: ${o.pos[0]}`);
+  if (o.flags.check) {
     const result = checkIndex({ root: P.root });
     if (!result.ok) { console.error(result.error); process.exit(1); }
     console.log(`index fresh: ${result.sections} sections`);
@@ -205,6 +243,9 @@ function cmdIndex(checkOnly) {
 }
 
 function validate() {
+  const o = parseOptions({ booleans: [], values: [] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length) usageError(`unexpected argument: ${o.pos[0]}`);
   const result = validateBundle({ root: P.root });
   console.log(`validated ${result.skillCount} skills, ${result.sourceCount} sources, ${result.fileCount} files`);
   if (result.errors.length) {
@@ -214,11 +255,112 @@ function validate() {
   console.log('VALIDATION OK');
 }
 
-function runEval() {
-  const summary = evaluateBundle({ root: P.root });
-  for (const failure of summary.failures) console.log(failure.message);
-  console.log(`eval: ${summary.pass} passed, ${summary.fail} failed`);
-  process.exit(summary.fail ? 1 : 0);
+function printEvalHuman(out, report) {
+  for (const failure of report.failures) console.log(failure.message);
+  console.log(`eval: ${report.passed} passed, ${report.failed} failed`);
+  console.log(`routing: ${report.routing.passed}/${report.routing.total} passRate=${report.routing.passRate}`);
+  console.log(`golden: ${report.golden.passed}/${report.golden.total} passRate=${report.golden.passRate} recall@k=${report.golden.recallAtK} mrr=${report.golden.mrr}`);
+  if (report.holdout) {
+    if (!report.holdout.present) console.log(`holdout: skipped (${report.holdout.reason})`);
+    else console.log(`holdout: ${report.holdout.passed}/${report.holdout.total} passed, ${report.holdout.failed} failed`);
+  }
+  if (out.accept) console.log(`baseline accepted: ${out.accept.files.join(', ')} (note: ${out.accept.note})`);
+  if (out.check) {
+    if (out.check.ok) console.log('baseline check: OK');
+    else if (out.check.status === 'override') console.error(`baseline check: OVERRIDDEN (${out.check.overrideReason})`);
+    else {
+      console.error('baseline check: FAILED');
+      if (out.override?.rejected) console.error(`baseline check: override rejected: ${out.override.error}`);
+      for (const r of out.check.regressions) console.error(`  - [${r.set}/${r.kind}] ${r.message}`);
+    }
+  }
+}
+
+function cmdEval() {
+  const o = parseOptions({
+    booleans: ['json', 'check', 'accept', 'override', 'holdout'],
+    values: ['note', 'reason', 'root'],
+  });
+  if (o.error) usageError(o.error);
+  if (o.pos.length) usageError(`unexpected argument: ${o.pos[0]}`);
+  if (o.flags.accept && o.flags.check) usageError('--accept cannot be combined with --check');
+  if (o.flags.accept && o.flags.override) usageError('--accept cannot be combined with --override');
+  if (o.vals.note !== undefined && !o.flags.accept) usageError('--note requires --accept');
+  if (o.flags.accept && o.vals.note === undefined) usageError('--accept requires --note "..."');
+  if (o.flags.override && !o.flags.check) usageError('--override requires --check');
+  if (o.flags.override && o.vals.reason === undefined) usageError('--override requires --reason "..."');
+  if (o.vals.reason !== undefined && !o.flags.override) usageError('--reason requires --override');
+  if (o.flags.accept) {
+    const note = String(o.vals.note).trim();
+    if (!note) usageError('--accept requires a non-empty --note');
+    if (note.length > 500) usageError('--note too long (max 500 chars)');
+  }
+  if (o.flags.override) {
+    const reason = String(o.vals.reason).trim();
+    if (reason.length < 4) usageError('--override requires a meaningful --reason (min 4 chars)');
+    if (reason.length > 500) usageError('--reason too long (max 500 chars)');
+  }
+  const root = rootFromOptions(o.vals);
+  let report;
+  try { report = evaluateCases({ root, holdout: Boolean(o.flags.holdout) }); }
+  catch (e) { console.error(`bloodlang: ${e.message}`); process.exit(1); }
+  const out = { ...report };
+  let exitCode = report.ok ? 0 : 1;
+  if (o.flags.accept) {
+    if (!report.ok) {
+      if (o.flags.json) console.log(JSON.stringify({ ...report, accept: { ok: false, error: 'cannot accept baseline with failing eval cases' } }, null, 2));
+      else {
+        for (const failure of report.failures) console.log(failure.message);
+        console.error('cannot accept baseline with failing eval cases');
+      }
+      process.exit(1);
+    }
+    const note = String(o.vals.note).trim();
+    const files = [];
+    try {
+      writeBaseline(root, 'golden', buildBaseline(report, { setName: 'golden', note }));
+      files.push(BASELINE_FILES.golden);
+      if (o.flags.holdout && report.holdout?.present && !report.holdout.skipped) {
+        writeBaseline(root, 'holdout', buildBaseline(report, { setName: 'holdout', note }));
+        files.push(BASELINE_FILES.holdout);
+      }
+    } catch (e) { console.error(`bloodlang: ${e.message}`); process.exit(2); }
+    out.accept = { ok: true, note, files };
+    exitCode = 0;
+  } else if (o.flags.check) {
+    const check = checkBaselines({ root, report, holdout: Boolean(o.flags.holdout) });
+    const reason = o.flags.override ? String(o.vals.reason).trim() : null;
+    const OVERRIDABLE_KINDS = new Set(['metric-regression', 'case-removed', 'case-changed', 'case-regressed', 'metric-missing']);
+    let override = null;
+    let overrideRejected = null;
+    if (!check.ok && o.flags.override) {
+      const blocked = check.regressions.filter((r) => !OVERRIDABLE_KINDS.has(r.kind));
+      if (blocked.length) {
+        const kinds = [...new Set(blocked.map((r) => `${r.set ?? 'baseline'}:${r.kind}`))];
+        overrideRejected = `--override cannot mask ${kinds.join(', ')}; fix or regenerate the baseline first`;
+      } else {
+        override = { active: true, reason, regressions: check.regressions };
+      }
+    }
+    if (override) out.override = override;
+    if (overrideRejected) {
+      out.override = { active: false, rejected: true, reason, error: overrideRejected, regressions: check.regressions };
+    }
+    if (!report.ok) exitCode = 1;
+    else if (!check.ok && !override) exitCode = 1;
+    else exitCode = 0;
+    out.check = {
+      ok: check.ok,
+      status: check.ok ? 'ok' : (override ? 'override' : 'failed'),
+      checks: check.checks,
+      regressions: check.regressions,
+      ...(override ? { overrideReason: override.reason } : {}),
+      ...(overrideRejected ? { overrideRejected } : {}),
+    };
+  }
+  if (o.flags.json) console.log(JSON.stringify(out, null, 2));
+  else printEvalHuman(out, report);
+  process.exit(exitCode);
 }
 
 function cmdMonitor() {
@@ -404,10 +546,10 @@ async function main() {
     case 'guide': cmdGuide(); break;
     case 'read': cmdRead(); break;
     case 'route': cmdRoute(); break;
-    case 'index': cmdIndex(rest.includes('--check')); break;
+    case 'index': cmdIndex(); break;
     case 'sync': await runIngest(); buildIndex(); break;
     case 'validate': validate(); break;
-    case 'eval': runEval(); break;
+    case 'eval': cmdEval(); break;
     case 'monitor': cmdMonitor(); break;
     case 'bench': await cmdBench(); break;
     case 'trace': cmdTrace(); break;

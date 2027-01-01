@@ -1,7 +1,7 @@
 // Blood SuperSkill — zero-dependency shared library (Node >=20).
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -21,6 +21,38 @@ export const P = {
 };
 
 export function readJson(path) { return JSON.parse(readFileSync(path, 'utf8')); }
+
+export class BundlePathError extends Error {
+  constructor(kind, message) { super(message); this.name = 'BundlePathError'; this.kind = kind; }
+}
+
+/**
+ * Resolve a root-relative bundle path with a lexical + realpath jail.
+ * Rejects absolute paths, backslashes, NUL bytes, '..' segments, symlink escapes and non-files.
+ */
+export function resolveBundlePath(root, relPath) {
+  if (typeof relPath !== 'string' || relPath.length === 0) throw new BundlePathError('invalid', 'path must be a non-empty string');
+  if (relPath.length > 512) throw new BundlePathError('invalid', 'path too long (max 512 chars)');
+  if (relPath.includes('\0')) throw new BundlePathError('invalid', 'path contains NUL byte');
+  if (relPath.includes('\\')) throw new BundlePathError('invalid', 'path must use forward slashes');
+  if (isAbsolute(relPath) || /^[A-Za-z]:/.test(relPath)) throw new BundlePathError('invalid', 'absolute paths are not allowed');
+  if (relPath.split('/').some((part) => part === '..')) throw new BundlePathError('invalid', 'path traversal is not allowed');
+  const rootAbs = resolve(root);
+  const abs = resolve(rootAbs, relPath);
+  if (abs !== rootAbs && !abs.startsWith(rootAbs + sep)) throw new BundlePathError('escape', 'path escapes the knowledge root');
+  let rootReal;
+  try { rootReal = realpathSync(rootAbs); }
+  catch { throw new BundlePathError('not-found', `root not found: ${rootAbs}`); }
+  let real;
+  try { real = realpathSync(abs); }
+  catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') throw new BundlePathError('not-found', `not found: ${relPath}`);
+    throw new BundlePathError('not-found', `cannot resolve: ${relPath}`);
+  }
+  if (real !== rootReal && !real.startsWith(rootReal + sep)) throw new BundlePathError('escape', 'path escapes the knowledge root');
+  if (!statSync(real).isFile()) throw new BundlePathError('not-found', `not a file: ${relPath}`);
+  return real;
+}
 export function writeJson(path, value) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);

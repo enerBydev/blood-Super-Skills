@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // BloodLang SuperSkill MCP server — zero dependencies, newline JSON-RPC over stdio.
-import { readFileSync, realpathSync } from 'node:fs';
-import { join, resolve, relative, isAbsolute } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { P, readJson } from '../tools/lib.mjs';
+import { P, readJson, resolveBundlePath, BundlePathError } from '../tools/lib.mjs';
 import { loadIndex, search, SCOPE_NAMES } from './search.mjs';
 import { createObservability, redactArgs, sanitizeErrorWithSecrets } from '../tools/lib/observability.mjs';
 
@@ -16,19 +17,19 @@ const TOPICS = readJson(join(P.root, 'shared', 'guide-topics.json')).topics;
 export const TOOLS = [
   { name: 'bloodlang_search', description: 'BM25 search across the version-pinned Blood knowledge bundle: official guides, agent skill, pkg/app docs, compiler docs, ecosystem satellites and curated community indexes.',
     inputSchema: { type: 'object', properties: {
-      query: { type: 'string', description: 'Search terms, e.g. "ownership view clone" or "bloodshot first film".' },
+      query: { type: 'string', maxLength: 500, description: 'Search terms, e.g. "ownership view clone" or "bloodshot first film".' },
       scope: { type: 'string', enum: SCOPE_NAMES, description: 'Optional area filter (default all).' },
       limit: { type: 'integer', minimum: 1, maximum: 50, description: 'Max results (default 8).' },
     }, required: ['query'], additionalProperties: false } },
   { name: 'bloodlang_read', description: 'Read a knowledge/skill document by root-relative path (paths come from bloodlang_search results).',
     inputSchema: { type: 'object', properties: {
-      path: { type: 'string', description: 'e.g. knowledge/upstream/blood-core/docs/guide/ownership.md' },
-      maxChars: { type: 'integer', minimum: 500, maximum: 60000 },
+      path: { type: 'string', maxLength: 512, description: 'e.g. knowledge/upstream/blood-core/docs/guide/ownership.md' },
+      maxChars: { type: 'integer', minimum: 500, maximum: 60000, description: 'Body excerpt budget in characters; the truncation notice is appended additively.' },
     }, required: ['path'], additionalProperties: false } },
   { name: 'bloodlang_guide', description: 'Return one official `blood guide` card by topic, or the topic list.',
-    inputSchema: { type: 'object', properties: { topic: { type: 'string', description: 'language|ownership|effects|bytes|packages|concurrency|testing|ui|perf|ffi|style|naming|traps|upgrading|list' } }, required: ['topic'], additionalProperties: false } },
+    inputSchema: { type: 'object', properties: { topic: { type: 'string', maxLength: 64, description: 'language|ownership|effects|bytes|packages|concurrency|testing|ui|perf|ffi|style|naming|traps|upgrading|list (lowercase slug, max 64 chars)' } }, required: ['topic'], additionalProperties: false } },
   { name: 'bloodlang_route', description: 'Deterministically route a Blood-related task description to the correct interconnected skill.',
-    inputSchema: { type: 'object', properties: { task: { type: 'string' } }, required: ['task'], additionalProperties: false } },
+    inputSchema: { type: 'object', properties: { task: { type: 'string', maxLength: 2000 } }, required: ['task'], additionalProperties: false } },
   { name: 'bloodlang_status', description: 'Bundle version, pinned Blood release, source/provenance counts and index stats.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
 ];
@@ -45,7 +46,7 @@ function keywordHit(text, keyword) {
   return new RegExp(pre + body + post).test(text);
 }
 export function routeTask(task) {
-  const text = ` ${String(task).toLowerCase()} `;
+  const text = ` ${String(task).toLowerCase().replace(/\s+/g, ' ').trim()} `;
   let best = { skill: ROUTING.default, score: 0, matched: [] };
   for (const rule of ROUTING.rules) {
     const matched = rule.keywords.filter((k) => keywordHit(text, k));
@@ -55,17 +56,27 @@ export function routeTask(task) {
   return best;
 }
 
+export const GUIDE_TOPIC_MAX = 64;
+export const GUIDE_TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const READ_MAX_CHARS_MIN = 500;
+const READ_MAX_CHARS_MAX = 60000;
+const SEARCH_QUERY_MAX = 500;
+const ROUTE_TASK_MAX = 2000;
+const SEARCH_LIMIT_MIN = 1;
+const SEARCH_LIMIT_MAX = 50;
+
 function safeResolve(relPath) {
-  if (typeof relPath !== 'string' || !relPath) throw new RpcError(INVALID_PARAMS, 'path required');
+  if (typeof relPath !== 'string' || !relPath.trim()) throw new RpcError(INVALID_PARAMS, 'path must be a non-empty string');
   let p = relPath;
   if (p.startsWith('guide/')) p = `knowledge/upstream/blood-core/docs/guide/${p.slice(6).replace(/\.md$/, '')}.md`;
-  if (isAbsolute(p)) throw new RpcError(INVALID_PARAMS, 'absolute paths are not allowed');
-  const abs = resolve(P.root, p);
-  const rootReal = realpathSync(P.root);
-  let absReal;
-  try { absReal = realpathSync(abs); } catch { absReal = abs; }
-  if (absReal !== rootReal && !absReal.startsWith(rootReal + '/')) throw new RpcError(INVALID_PARAMS, 'path escapes the knowledge root');
-  return abs;
+  try {
+    return resolveBundlePath(P.root, p);
+  } catch (e) {
+    if (e instanceof BundlePathError) {
+      throw new RpcError(INVALID_PARAMS, e.kind === 'not-found' ? `cannot read ${p}: ENOENT` : e.message);
+    }
+    throw e;
+  }
 }
 
 function readDoc(relPath, maxChars = 24000) {
@@ -77,15 +88,18 @@ function readDoc(relPath, maxChars = 24000) {
 }
 
 function guide(topic) {
-  const t = String(topic || 'list').toLowerCase().trim();
-  if (t === 'list' || t === '') return { topics: TOPICS.map(([id, title]) => ({ id, title })) };
+  if (typeof topic !== 'string' || !topic.trim()) throw new RpcError(INVALID_PARAMS, 'topic must be a non-empty string');
+  if (topic.trim().length > GUIDE_TOPIC_MAX) throw new RpcError(INVALID_PARAMS, `topic too long (max ${GUIDE_TOPIC_MAX} chars)`);
+  const t = topic.toLowerCase().trim();
+  if (!GUIDE_TOPIC_RE.test(t)) throw new RpcError(INVALID_PARAMS, `invalid guide topic (lowercase letters, digits, hyphens; max ${GUIDE_TOPIC_MAX} chars)`);
+  if (t === 'list') return { topics: TOPICS.map(([id, title]) => ({ id, title })) };
   const found = TOPICS.find(([id]) => id === t || id.replace(/-/g, '') === t.replace(/-/g, ''));
   if (found) return readDoc(`knowledge/upstream/blood-core/docs/guide/${found[0]}.md`, 30000);
   // Forward-compatible: upstream may add cards before guide-topics.json is refreshed.
   try {
     return readDoc(`knowledge/upstream/blood-core/docs/guide/${t}.md`, 30000);
   } catch {
-    throw new RpcError(INVALID_PARAMS, `unknown guide topic: ${topic}; use bloodlang_guide list`);
+    throw new RpcError(INVALID_PARAMS, `unknown guide topic: ${t}; use bloodlang_guide list`);
   }
 }
 
@@ -140,23 +154,42 @@ const TOOL_ARG_KEYS = {
   bloodlang_status: [],
 };
 
+function assertAllowedArgs(name, a) {
+  const allowed = TOOL_ARG_KEYS[name];
+  if (!Array.isArray(allowed)) return; // unknown tools fall through to the default error
+  const unknown = Object.keys(a).filter((key) => !allowed.includes(key));
+  if (unknown.length) throw new RpcError(INVALID_PARAMS, `unknown argument(s) for ${name}`);
+}
+
 async function dispatchTool(name, a) {
+  if (!a || typeof a !== 'object' || Array.isArray(a)) throw new RpcError(INVALID_PARAMS, 'arguments must be an object');
+  assertAllowedArgs(name, a);
   switch (name) {
     case 'bloodlang_search': {
       if (typeof a.query !== 'string' || !a.query.trim()) throw new RpcError(INVALID_PARAMS, 'query must be a non-empty string');
+      if (a.query.length > SEARCH_QUERY_MAX) throw new RpcError(INVALID_PARAMS, `query too long (max ${SEARCH_QUERY_MAX} chars)`);
       if (a.scope !== undefined && (typeof a.scope !== 'string' || !SCOPE_NAMES.includes(a.scope))) {
         throw new RpcError(INVALID_PARAMS, `invalid scope; valid: ${SCOPE_NAMES.join(', ')}`);
+      }
+      if (a.limit !== undefined && (!Number.isInteger(a.limit) || a.limit < SEARCH_LIMIT_MIN || a.limit > SEARCH_LIMIT_MAX)) {
+        throw new RpcError(INVALID_PARAMS, `limit must be an integer between ${SEARCH_LIMIT_MIN} and ${SEARCH_LIMIT_MAX}`);
       }
       const scope = a.scope ?? 'all';
       const results = search(a.query, { limit: a.limit ?? 8, scope });
       return { content: [{ type: 'text', text: JSON.stringify({ query: a.query, scope, count: results.length, results }, null, 2) }] };
     }
-    case 'bloodlang_read':
-      return { content: [{ type: 'text', text: JSON.stringify(readDoc(a.path, a.maxChars), null, 2) }] };
+    case 'bloodlang_read': {
+      if (typeof a.path !== 'string' || !a.path.trim()) throw new RpcError(INVALID_PARAMS, 'path must be a non-empty string');
+      if (a.maxChars !== undefined && (!Number.isInteger(a.maxChars) || a.maxChars < READ_MAX_CHARS_MIN || a.maxChars > READ_MAX_CHARS_MAX)) {
+        throw new RpcError(INVALID_PARAMS, `maxChars must be an integer between ${READ_MAX_CHARS_MIN} and ${READ_MAX_CHARS_MAX}`);
+      }
+      return { content: [{ type: 'text', text: JSON.stringify(readDoc(a.path, a.maxChars ?? 24000), null, 2) }] };
+    }
     case 'bloodlang_guide':
       return { content: [{ type: 'text', text: JSON.stringify(guide(a.topic), null, 2) }] };
     case 'bloodlang_route':
-      if (typeof a.task !== 'string') throw new RpcError(INVALID_PARAMS, 'task must be a string');
+      if (typeof a.task !== 'string' || !a.task.trim()) throw new RpcError(INVALID_PARAMS, 'task must be a non-empty string');
+      if (a.task.length > ROUTE_TASK_MAX) throw new RpcError(INVALID_PARAMS, `task too long (max ${ROUTE_TASK_MAX} chars)`);
       return { content: [{ type: 'text', text: JSON.stringify(routeTask(a.task), null, 2) }] };
     case 'bloodlang_status':
       return { content: [{ type: 'text', text: JSON.stringify(status(), null, 2) }] };
@@ -221,24 +254,51 @@ async function callTool(params, traceOptions = {}) {
   }
 }
 
+function invalidRequest(id = null) {
+  return { jsonrpc: '2.0', id, error: { code: INVALID_REQUEST, message: 'invalid JSON-RPC request' } };
+}
+function isPlainObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+function validateParamsObject(params) {
+  if (params !== undefined && params !== null && !isPlainObject(params)) throw new RpcError(INVALID_PARAMS, 'params must be an object');
+  return params ?? {};
+}
+
 export async function handleMessage(message, options = {}) {
-  if (!message || typeof message !== 'object' || message.jsonrpc !== '2.0') {
-    return { jsonrpc: '2.0', id: message?.id ?? null, error: { code: INVALID_REQUEST, message: 'invalid JSON-RPC request' } };
-  }
+  if (!isPlainObject(message)) return invalidRequest(null);
   const { id, method, params } = message;
+  const validId = id === undefined || id === null || typeof id === 'string' || (typeof id === 'number' && Number.isFinite(id));
+  if (message.jsonrpc !== '2.0' || typeof method !== 'string' || !method || !validId) {
+    return invalidRequest(validId && typeof id !== 'undefined' ? id : null);
+  }
   const isNotification = id === undefined || id === null;
   try {
     let result;
     switch (method) {
-      case 'initialize':
-        result = { protocolVersion: params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: SERVER_INFO };
+      case 'initialize': {
+        const p = validateParamsObject(params);
+        result = { protocolVersion: typeof p.protocolVersion === 'string' && p.protocolVersion ? p.protocolVersion : '2025-06-18', capabilities: { tools: {} }, serverInfo: SERVER_INFO };
         break;
+      }
       case 'notifications/initialized':
       case 'notifications/cancelled':
-        return null;
-      case 'ping': result = {}; break;
-      case 'tools/list': result = { tools: TOOLS }; break;
-      case 'tools/call': result = await callTool(params ?? {}, options); break;
+        if (isNotification) return null;
+        result = {};
+        break;
+      case 'ping':
+        validateParamsObject(params);
+        result = {};
+        break;
+      case 'tools/list':
+        validateParamsObject(params);
+        result = { tools: TOOLS };
+        break;
+      case 'tools/call': {
+        const p = validateParamsObject(params);
+        if (typeof p.name !== 'string' || !p.name) throw new RpcError(INVALID_PARAMS, 'tool name must be a non-empty string');
+        if (p.arguments !== undefined && !isPlainObject(p.arguments)) throw new RpcError(INVALID_PARAMS, 'arguments must be an object');
+        result = await callTool(p, options);
+        break;
+      }
       default: throw new RpcError(METHOD_NOT_FOUND, `method not found: ${method}`);
     }
     return isNotification ? null : { jsonrpc: '2.0', id, result };
@@ -263,8 +323,6 @@ export function serve(input = process.stdin, output = process.stdout) {
   });
   return new Promise((resolve) => rl.on('close', () => queue.then(resolve)));
 }
-import { createInterface } from 'node:readline';
-
 if (process.argv[1] && process.argv[1] === fileURLToPath(import.meta.url)) {
   serve().catch((e) => { console.error('[mcp] fatal', e); process.exitCode = 1; });
 }

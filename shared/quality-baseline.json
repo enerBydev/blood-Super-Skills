@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "kind": "bloodlang-quality-baseline",
+  "note": "Measured with Node built-in test coverage over the full node:test suite (tests/*.test.mjs, docs submodules initialized). Includes source under tools/**, mcp/** and scripts/**. Explicitly excluded entry scripts (declared with reasons below): tools/register-mcp.mjs, tools/smoke-mcp.mjs, scripts/run-coverage.mjs. Every other source file matching the include globs must appear in instrumented; the coverage gate fails closed on empty matches, missing/unexpected instrumented files, or count mismatches. Thresholds are rounded down from the measured baseline with an honest margin. Runtime/tests require Node >=20; coverage requires Node >=22 and CI runs Node 24. No timestamps.",
+  "coverage": {
+    "nodeMinMajor": 22,
+    "include": [
+      "tools/**",
+      "mcp/**",
+      "scripts/**"
+    ],
+    "exclude": [
+      "tools/register-mcp.mjs",
+      "tools/smoke-mcp.mjs",
+      "scripts/run-coverage.mjs"
+    ],
+    "excludeReasons": {
+      "tools/register-mcp.mjs": "Standalone MCP registration CLI entry script; not imported by the node:test suite.",
+      "tools/smoke-mcp.mjs": "Standalone MCP stdio smoke entry script; spawns the server instead of being imported.",
+      "scripts/run-coverage.mjs": "Coverage gate entry wrapper; not runtime library source and not self-instrumented."
+    },
+    "instrumented": [
+      "mcp/build-index.mjs",
+      "mcp/search.mjs",
+      "mcp/server.mjs",
+      "scripts/audit-docs.mjs",
+      "tools/cli.mjs",
+      "tools/evals.mjs",
+      "tools/ingest.mjs",
+      "tools/lib.mjs",
+      "tools/lib/observability.mjs",
+      "tools/observability/bench.mjs",
+      "tools/observability/checks.mjs",
+      "tools/observability/monitor.mjs",
+      "tools/observability/pipeline.mjs",
+      "tools/observability/report.mjs",
+      "tools/observability/trace.mjs"
+    ],
+    "measured": {
+      "lines": {
+        "percent": 91.74,
+        "covered": 4367,
+        "total": 4760
+      },
+      "branches": {
+        "percent": 81.31,
+        "covered": 1601,
+        "total": 1969
+      },
+      "functions": {
+        "percent": 94.15,
+        "covered": 354,
+        "total": 376
+      }
+    },
+    "thresholds": {
+      "lines": 90,
+      "branches": 78,
+      "functions": 92
+    }
+  }
+}
