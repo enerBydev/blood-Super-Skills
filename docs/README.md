@@ -10,7 +10,7 @@ history and access control.
 | --- | --- | --- | --- |
 | `docs/README.md` | this repository | public | This federation guide. |
 | `docs/public/` | https://github.com/enerBydev/blood-Super-Skills-docs.git (HTTPS) | public | Product documentation for v0.2.0: requirements, architecture, API, testing, observability (5 pillars), harnesses, provenance, release, installation and publishing guides, versioning reference, ADRs (ADR-0001..ADR-0011), README index and manifest. |
-| `docs/internal/` | git@github.com:enerBydev/blood-Super-Skills-docs-internal.git (SSH) | private | Program records for v0.2.0: program, roadmap, issue catalog with PR/merge SHAs, file plan, quality gates with measured metrics, risk register with residuals, operations, decision log (D-001..D-018), evaluation log and `evidence/ISS-001..ISS-010/SUMMARY.md` plus manifest. |
+| `docs/internal/` | git@github.com:enerBydev/blood-Super-Skills-docs-internal.git (SSH) | private | Program records for v0.2.0: program, roadmap, issue catalog with PR/merge SHAs, file plan, quality gates with measured metrics, risk register with residuals, operations, decision log (D-001..D-019), evaluation log and `evidence/ISS-001..ISS-010/SUMMARY.md` plus manifest. |
 
 Each docs repository inventories every one of its own files in its
 `FILE-MANIFEST.md` (`docs/public/FILE-MANIFEST.md` and
