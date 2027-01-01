@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // bloodlang — universal CLI for the Blood SuperSkill knowledge bundle.
 // Zero dependencies beyond Node >=20. Also launches the MCP stdio server.
-import { readFileSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { P, readJson, resolveBundlePath, BundlePathError } from './lib.mjs';
+import { homedir } from 'node:os';
+import { P, readJson, resolveReadPath, BundlePathError } from './lib.mjs';
 import { loadIndex, search, SCOPE_NAMES } from '../mcp/search.mjs';
 import { buildIndex } from '../mcp/build-index.mjs';
 import { runIngest } from './ingest.mjs';
-import { routeTask, serve, GUIDE_TOPIC_RE, GUIDE_TOPIC_MAX } from '../mcp/server.mjs';
+import { routeTask, serve, TOOLS, GUIDE_TOPIC_RE, GUIDE_TOPIC_MAX } from '../mcp/server.mjs';
 import { createObservability, redactArgv, resolveObservabilityDir, sanitizeText } from './lib/observability.mjs';
 import { validateBundle, checkIndex } from './observability/checks.mjs';
 import { evaluateCases, buildBaseline, writeBaseline, checkBaselines, BASELINE_FILES } from './evals.mjs';
@@ -24,7 +25,7 @@ const cmd = args[0] ?? 'help';
 const rest = args.slice(1);
 const KNOWN_COMMANDS = new Set([
   'status', 'search', 'guide', 'read', 'route', 'index', 'sync', 'validate', 'verify', 'scan', 'eval',
-  'monitor', 'bench', 'trace', 'report', 'pipeline', 'mcp', 'help', '--help', '-h',
+  'monitor', 'bench', 'trace', 'report', 'pipeline', 'doctor', 'mcp', 'help', '--help', '-h',
 ]);
 const traceCmd = KNOWN_COMMANDS.has(cmd) ? cmd : 'unknown';
 
@@ -106,13 +107,16 @@ function help() {
 
 Usage:
   bloodlang status                         Bundle version, Blood release, counts
-  bloodlang search <query...> [--scope s] [--limit n]
+  bloodlang search <query...> [--scope s] [--limit n] [--json]
+                                           BM25 search (query 1..2000 chars, limit 1..50)
   bloodlang guide [topic]                  Official blood guide card (or list; slug <=64 chars)
   bloodlang read <root-relative-path> [--max-chars n]
-                                           Read a bundled document (CLI max-chars 1..60000; MCP 500..60000; truncation notice is additive)
-  bloodlang route <task description...>    Deterministic skill router
+                                           Read an allowlisted bundled document: skills/, knowledge/upstream/,
+                                           knowledge/community/, knowledge/PROVENANCE.md or guide/<topic>
+                                           (CLI max-chars 1..60000; MCP 500..60000; truncation notice is additive)
+  bloodlang route <task description...>    Deterministic skill router (task <=2000 chars)
   bloodlang index [--check]                Build BM25 index (or verify it is fresh)
-  bloodlang sync                           Fetch + verify upstream, rebuild index (CI)
+  bloodlang sync                           Fetch + verify upstream, rebuild index (CI; accepts no flags)
   bloodlang validate                       Check bundle, skills, routing, provenance and index freshness
   bloodlang verify [--json] [--source id]  Verify every locked upstream file SHA-1 and lock coherence
   bloodlang scan [--json] [--strict]       Scan untrusted knowledge for injection/secrets/exec (strict fails unresolved/stale allowlist)
@@ -127,7 +131,9 @@ Usage:
   bloodlang report [--json] [--out <dir>]  Deterministic health report (health.json + health.md; fail exits 1, warn exits 0)
   bloodlang pipeline [--steps a,b,c] [--json]
                                            Ordered fail-fast pipeline (default: monitor,validate,index-check,eval)
-  bloodlang mcp                            Start MCP stdio server (JSON-RPC)
+  bloodlang doctor [--json] [--root <dir>] Diagnose Node >=20, bundle, index, provenance, docs submodules,
+                                           HOME harness MCP configs and MCP tool surface (deterministic JSON)
+  bloodlang mcp                            Start MCP stdio server (JSON-RPC; accepts no flags)
 
 Scopes: ${SCOPE_NAMES.join(', ')}
 Env: BLOODLANG_INDEX overrides the index path. BLOODLANG_OBSERVABILITY_DIR overrides the trace/metrics directory.
@@ -136,7 +142,8 @@ evals/baseline.json; refuses failing cases; add --holdout to also write evals/ba
 --override --reason "..." (documented exception for --check), --holdout (include evals/holdout.json
 when present; skipped with a note when absent).
 Option parsing: -- ends flag parsing (remaining tokens are positional); unknown -x/--x flags exit 2.
-Test option: monitor, bench, report, pipeline, eval, verify and scan accept --root <dir> to inspect a fixture bundle.`);
+help/--help/-h accept no arguments or flags; sync and mcp accept no flags or positional arguments.
+Test option: monitor, bench, report, pipeline, eval, verify, scan and doctor accept --root <dir> to inspect a fixture bundle.`);
 }
 
 function cmdStatus() {
@@ -161,7 +168,7 @@ function cmdSearch() {
   if (o.error) usageError(o.error);
   const query = o.pos.join(' ').trim();
   if (!query) { console.error('query required'); process.exit(2); }
-  if (query.length > 500) usageError('query too long (max 500 chars)');
+  if (query.length > 2000) usageError('query too long (max 2000 chars)');
   const scope = o.vals.scope ?? 'all';
   if (!SCOPE_NAMES.includes(scope)) usageError(`bad scope: ${scope}; valid: ${SCOPE_NAMES.join(', ')}`);
   let limit = 8;
@@ -183,8 +190,9 @@ function cmdGuide() {
   const o = parseOptions({ booleans: [], values: [] });
   if (o.error) usageError(o.error);
   if (o.pos.length > 1) usageError('guide accepts at most one topic');
-  const topic = (o.pos[0] ?? 'list').trim().toLowerCase();
-  if (topic.length > GUIDE_TOPIC_MAX) usageError(`invalid topic: too long (max ${GUIDE_TOPIC_MAX} chars)`);
+  const rawTopic = o.pos[0] ?? 'list';
+  if (rawTopic.length > GUIDE_TOPIC_MAX) usageError(`invalid topic: too long (max ${GUIDE_TOPIC_MAX} chars)`);
+  const topic = rawTopic.trim().toLowerCase();
   if (!GUIDE_TOPIC_RE.test(topic)) usageError(`invalid topic: use lowercase letters, digits and hyphens (max ${GUIDE_TOPIC_MAX} chars)`);
   const topics = readJson(join(P.root, 'shared', 'guide-topics.json')).topics;
   if (topic === 'list') {
@@ -210,7 +218,7 @@ function cmdRead() {
     if (max < 1 || max > 60000) usageError(`invalid --max-chars: ${o.vals['max-chars']} (must be 1..60000)`);
   }
   let abs;
-  try { abs = resolveBundlePath(P.root, p); }
+  try { abs = resolveReadPath(P.root, p); }
   catch (e) {
     if (e instanceof BundlePathError) {
       console.error(e.kind === 'not-found' ? `not found: ${p}` : e.message);
@@ -320,6 +328,11 @@ function printEvalHuman(out, report) {
   }
 }
 
+function exitWithJson(value, exitCode = 0) {
+  // Flush JSON before exiting: process.exit() can truncate stdout when piped (>64 KiB).
+  process.stdout.write(`${JSON.stringify(value, null, 2)}\n`, () => process.exit(exitCode));
+}
+
 function cmdEval() {
   const o = parseOptions({
     booleans: ['json', 'check', 'accept', 'override', 'holdout'],
@@ -350,27 +363,30 @@ function cmdEval() {
   catch (e) { console.error(`bloodlang: ${e.message}`); process.exit(1); }
   const out = { ...report };
   let exitCode = report.ok ? 0 : 1;
+  let acceptBlocked = false;
   if (o.flags.accept) {
     if (!report.ok) {
-      if (o.flags.json) console.log(JSON.stringify({ ...report, accept: { ok: false, error: 'cannot accept baseline with failing eval cases' } }, null, 2));
-      else {
+      acceptBlocked = true;
+      out.accept = { ok: false, error: 'cannot accept baseline with failing eval cases' };
+      exitCode = 1;
+      if (!o.flags.json) {
         for (const failure of report.failures) console.log(failure.message);
         console.error('cannot accept baseline with failing eval cases');
       }
-      process.exit(1);
+    } else {
+      const note = String(o.vals.note).trim();
+      const files = [];
+      try {
+        writeBaseline(root, 'golden', buildBaseline(report, { setName: 'golden', note }));
+        files.push(BASELINE_FILES.golden);
+        if (o.flags.holdout && report.holdout?.present && !report.holdout.skipped) {
+          writeBaseline(root, 'holdout', buildBaseline(report, { setName: 'holdout', note }));
+          files.push(BASELINE_FILES.holdout);
+        }
+      } catch (e) { console.error(`bloodlang: ${e.message}`); process.exit(2); }
+      out.accept = { ok: true, note, files };
+      exitCode = 0;
     }
-    const note = String(o.vals.note).trim();
-    const files = [];
-    try {
-      writeBaseline(root, 'golden', buildBaseline(report, { setName: 'golden', note }));
-      files.push(BASELINE_FILES.golden);
-      if (o.flags.holdout && report.holdout?.present && !report.holdout.skipped) {
-        writeBaseline(root, 'holdout', buildBaseline(report, { setName: 'holdout', note }));
-        files.push(BASELINE_FILES.holdout);
-      }
-    } catch (e) { console.error(`bloodlang: ${e.message}`); process.exit(2); }
-    out.accept = { ok: true, note, files };
-    exitCode = 0;
   } else if (o.flags.check) {
     const check = checkBaselines({ root, report, holdout: Boolean(o.flags.holdout) });
     const reason = o.flags.override ? String(o.vals.reason).trim() : null;
@@ -403,12 +419,149 @@ function cmdEval() {
     };
   }
   if (o.flags.json) {
-    // Flush large eval reports before exiting: process.exit() can truncate stdout when piped.
-    process.stdout.write(JSON.stringify(out, null, 2) + '\n', () => process.exit(exitCode));
+    exitWithJson(out, exitCode);
     return;
   }
+  if (acceptBlocked) process.exit(exitCode);
   printEvalHuman(out, report);
   process.exit(exitCode);
+}
+
+function detectJsonHarness(file, getRegistered) {
+  if (!existsSync(file)) return { present: false, registered: false };
+  try {
+    const cfg = JSON.parse(readFileSync(file, 'utf8'));
+    return { present: true, registered: Boolean(getRegistered(cfg)) };
+  } catch {
+    return { present: true, registered: false };
+  }
+}
+
+function detectTextHarness(file, getRegistered) {
+  if (!existsSync(file)) return { present: false, registered: false };
+  try {
+    const text = readFileSync(file, 'utf8');
+    return { present: true, registered: Boolean(getRegistered(text)) };
+  } catch {
+    return { present: true, registered: false };
+  }
+}
+
+function submoduleInfo(root, name) {
+  const dir = join(root, 'docs', name);
+  return {
+    present: existsSync(dir),
+    initialized: existsSync(join(dir, '.git')) && existsSync(join(dir, 'README.md')),
+  };
+}
+
+export function runDoctor({ root = P.root, env = process.env } = {}) {
+  const nodeMajor = Number(process.versions.node.split('.')[0]);
+  const node = { ok: Number.isInteger(nodeMajor) && nodeMajor >= 20, version: process.versions.node, required: '>=20', major: nodeMajor };
+
+  let bundle;
+  try {
+    const manifest = readJson(join(root, 'knowledge', 'manifest.json'));
+    const pkg = readJson(join(root, 'package.json'));
+    const lock = readJson(join(root, 'shared', 'source-lock.json'));
+    const skillsDir = join(root, 'skills');
+    const skills = existsSync(skillsDir) ? readdirSync(skillsDir).filter((name) => name.startsWith('bloodlang')).length : 0;
+    const lockSources = lock && typeof lock.sources === 'object' && lock.sources !== null ? Object.keys(lock.sources).length : 0;
+    const ok = skills >= 6 && typeof manifest.bloodLatest === 'string' && lockSources > 0;
+    bundle = {
+      ok,
+      version: typeof pkg.version === 'string' ? pkg.version : null,
+      bloodLatest: typeof manifest.bloodLatest === 'string' ? manifest.bloodLatest : null,
+      skills,
+      sources: lockSources,
+      counts: manifest.counts ?? null,
+      error: ok ? null : 'bundle metadata incomplete (expected >=6 skills, bloodLatest and locked sources)',
+    };
+  } catch (e) {
+    bundle = { ok: false, version: null, bloodLatest: null, skills: 0, sources: 0, counts: null, error: e.message };
+  }
+
+  let provenance;
+  try {
+    const report = verifyProvenance({ root });
+    provenance = {
+      ok: report.ok,
+      sources: report.summary.sources,
+      sourcesOk: report.summary.sourcesOk,
+      filesVerified: report.summary.filesVerified,
+      filesLocked: report.summary.filesLocked,
+      bytesVerified: report.summary.bytesVerified,
+      errorCount: report.errors.length,
+      error: report.ok ? null : `${report.errors.length} provenance error(s)`,
+    };
+  } catch (e) {
+    provenance = { ok: false, sources: 0, sourcesOk: 0, filesVerified: 0, filesLocked: 0, bytesVerified: 0, errorCount: 1, error: e.message };
+  }
+
+  let index;
+  try {
+    const result = checkIndex({ root });
+    index = {
+      ok: result.ok,
+      sections: result.sections ?? null,
+      freshSections: result.freshSections ?? result.sections ?? null,
+      error: result.error ?? null,
+    };
+  } catch (e) {
+    index = { ok: false, sections: null, freshSections: null, error: e.message };
+  }
+
+  const home = env.HOME || homedir();
+  const xdgConfig = env.XDG_CONFIG_HOME || join(home, '.config');
+  const opencode = detectJsonHarness(join(xdgConfig, 'opencode', 'opencode.json'), (cfg) => cfg?.mcp?.servers?.bloodlang);
+  const claude = detectJsonHarness(join(home, '.claude.json'), (cfg) => cfg?.mcpServers?.bloodlang);
+  const codex = detectTextHarness(join(home, '.codex', 'config.toml'), (text) => /^\s*\[mcp_servers\.bloodlang\]\s*$/m.test(text));
+  const cursor = detectJsonHarness(join(home, '.cursor', 'mcp.json'), (cfg) => cfg?.mcpServers?.bloodlang);
+  const harnesses = {
+    opencode: { config: '~/.config/opencode/opencode.json', ...opencode },
+    claude: { config: '~/.claude.json', ...claude },
+    codex: { config: '~/.codex/config.toml', ...codex },
+    cursor: { config: '~/.cursor/mcp.json', ...cursor },
+  };
+  const docs = { public: submoduleInfo(root, 'public'), internal: submoduleInfo(root, 'internal') };
+  const toolNames = TOOLS.map((tool) => tool.name);
+  const mcp = { ok: toolNames.length === 5, toolCount: toolNames.length, tools: toolNames };
+  const ok = node.ok && bundle.ok && provenance.ok && index.ok && mcp.ok;
+  return {
+    schema: 1,
+    kind: 'bloodlang-doctor-report',
+    ok,
+    node,
+    bundle,
+    index,
+    provenance,
+    docs,
+    harnesses,
+    mcp,
+  };
+}
+
+function cmdDoctor() {
+  const o = parseOptions({ booleans: ['json'], values: ['root'] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length) usageError(`unexpected argument: ${o.pos[0]}`);
+  const root = rootFromOptions(o.vals);
+  const report = runDoctor({ root });
+  if (o.flags.json) {
+    exitWithJson(report, report.ok ? 0 : 1);
+    return;
+  }
+  console.log(`node: ${report.node.ok ? 'ok' : 'FAIL'} ${report.node.version} (requires ${report.node.required})`);
+  console.log(`bundle: ${report.bundle.ok ? 'ok' : 'FAIL'} version=${report.bundle.version ?? '?'} blood=${report.bundle.bloodLatest ?? '?'} skills=${report.bundle.skills} sources=${report.bundle.sources}${report.bundle.error ? ` (${report.bundle.error})` : ''}`);
+  console.log(`index: ${report.index.ok ? 'ok' : 'FAIL'} sections=${report.index.sections ?? '?'}${report.index.error ? ` (${report.index.error})` : ''}`);
+  console.log(`provenance: ${report.provenance.ok ? 'ok' : 'FAIL'} sources=${report.provenance.sources} files=${report.provenance.filesVerified}/${report.provenance.filesLocked} bytes=${report.provenance.bytesVerified}${report.provenance.error ? ` (${report.provenance.error})` : ''}`);
+  console.log(`docs: public=${report.docs.public.initialized ? 'initialized' : (report.docs.public.present ? 'present' : 'missing')} internal=${report.docs.internal.initialized ? 'initialized' : (report.docs.internal.present ? 'present' : 'missing')}`);
+  for (const [id, info] of Object.entries(report.harnesses)) {
+    console.log(`harness ${id}: ${info.config} present=${info.present ? 'yes' : 'no'} registered=${info.registered ? 'yes' : 'no'}`);
+  }
+  console.log(`mcp: ${report.mcp.ok ? 'ok' : 'FAIL'} tools=${report.mcp.toolCount} (${report.mcp.tools.join(', ')})`);
+  console.log(`doctor: ${report.ok ? 'OK' : 'FAILED'}`);
+  process.exit(report.ok ? 0 : 1);
 }
 
 function cmdMonitor() {
@@ -587,6 +740,13 @@ async function cmdPipeline() {
   process.exit(result.ok ? 0 : 1);
 }
 
+function rejectFlagsAndArgs() {
+  const o = parseOptions({ booleans: [], values: [] });
+  if (o.error) usageError(o.error);
+  if (o.pos.length) usageError(`unexpected argument: ${o.pos[0]}`);
+  return o;
+}
+
 async function main() {
   switch (cmd) {
     case 'status': cmdStatus(); break;
@@ -595,7 +755,7 @@ async function main() {
     case 'read': cmdRead(); break;
     case 'route': cmdRoute(); break;
     case 'index': cmdIndex(); break;
-    case 'sync': await runIngest(); buildIndex(); break;
+    case 'sync': rejectFlagsAndArgs(); await runIngest(); buildIndex(); break;
     case 'validate': validate(); break;
     case 'verify': cmdVerify(); break;
     case 'scan': cmdScan(); break;
@@ -605,8 +765,9 @@ async function main() {
     case 'trace': cmdTrace(); break;
     case 'report': cmdReport(); break;
     case 'pipeline': await cmdPipeline(); break;
-    case 'mcp': await serve(); break;
-    case 'help': case '--help': case '-h': help(); break;
+    case 'doctor': cmdDoctor(); break;
+    case 'mcp': rejectFlagsAndArgs(); await serve(); break;
+    case 'help': case '--help': case '-h': rejectFlagsAndArgs(); help(); break;
     default: console.error(`unknown command: ${sanitizeText(cmd, { maxLength: 120 })}\n`); help(); process.exit(2);
   }
 }

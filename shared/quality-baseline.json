@@ -41,19 +41,19 @@
     ],
     "measured": {
       "lines": {
-        "percent": 92.61,
-        "covered": 5817,
-        "total": 6281
+        "percent": 92.78,
+        "covered": 6016,
+        "total": 6484
       },
       "branches": {
-        "percent": 83.52,
-        "covered": 2138,
-        "total": 2560
+        "percent": 83.47,
+        "covered": 2192,
+        "total": 2626
       },
       "functions": {
-        "percent": 95.27,
-        "covered": 423,
-        "total": 444
+        "percent": 95.46,
+        "covered": 442,
+        "total": 463
       }
     },
     "thresholds": {

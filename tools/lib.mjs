@@ -53,6 +53,42 @@ export function resolveBundlePath(root, relPath) {
   if (!statSync(real).isFile()) throw new BundlePathError('not-found', `not a file: ${relPath}`);
   return real;
 }
+export const READ_ALLOWED_PREFIXES = ['skills/', 'knowledge/upstream/', 'knowledge/community/'];
+export const READ_ALLOWED_FILES = ['knowledge/PROVENANCE.md'];
+export const READ_PATH_MAX = 512;
+
+export function isAllowedReadPath(relPath) {
+  if (typeof relPath !== 'string' || !relPath) return false;
+  if (relPath.includes('\0') || relPath.includes('\\')) return false;
+  const parts = relPath.split('/');
+  if (parts.some((part) => part === '' || part === '.' || part === '..')) return false;
+  if (READ_ALLOWED_FILES.includes(relPath)) return true;
+  return READ_ALLOWED_PREFIXES.some((prefix) => relPath.startsWith(prefix) && relPath.length > prefix.length);
+}
+
+/**
+ * Resolve a root-relative readable document: lexical + realpath jail AND a strict
+ * allowlist (skills/, knowledge/upstream/, knowledge/community/,
+ * knowledge/PROVENANCE.md, plus the guide/<topic> alias). Both the lexical path
+ * and its realpath must stay inside the allowlist, so symlinks cannot escape it.
+ */
+export function resolveReadPath(root, relPath) {
+  if (typeof relPath !== 'string' || relPath.length === 0) throw new BundlePathError('invalid', 'path must be a non-empty string');
+  if (relPath.length > READ_PATH_MAX) throw new BundlePathError('invalid', `path too long (max ${READ_PATH_MAX} chars)`);
+  let p = relPath;
+  const alias = /^guide\/([A-Za-z0-9][A-Za-z0-9-]{0,63})(?:\.md)?$/.exec(relPath);
+  if (alias) p = `knowledge/upstream/blood-core/docs/guide/${alias[1].toLowerCase()}.md`;
+  const real = resolveBundlePath(root, p);
+  const rootAbs = resolve(root);
+  const rootReal = realpathSync(rootAbs);
+  const lexicalRel = relative(rootAbs, resolve(rootAbs, p)).split(sep).join('/');
+  const realRel = relative(rootReal, real).split(sep).join('/');
+  if (!isAllowedReadPath(lexicalRel) || !isAllowedReadPath(realRel)) {
+    throw new BundlePathError('forbidden', `path is not in the read allowlist: ${relPath}`);
+  }
+  return real;
+}
+
 export function writeJson(path, value) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);

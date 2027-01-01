@@ -15,13 +15,15 @@ Un router y 5 skills de dominio (6 skills en total), un bundle de conocimiento *
 ```bash
 git clone https://github.com/enerBydev/blood-Super-Skills.git
 cd blood-Super-Skills
-./install.sh                      # skills en OpenCode, Claude, Codex, Cursor y ~/.agents + CLI bloodlang
+./install.sh                      # 6 skills × 5 harnesses + CLI bloodlang
 ./install.sh --harness opencode   # solo OpenCode (~/.config/opencode/skills)
 ./install.sh --project            # instalar dentro del proyecto actual (.opencode/skills, .claude/skills…)
 ./install.sh --check              # Node, bundle, índice y validación
+./install.sh --help               # opciones; flags/args desconocidos salen con código 2
+./install.sh --mcp                # registrar MCP en opencode/codex/claude/cursor (idempotente, backups)
 ```
 
-El instalador crea **symlinks** a `skills/bloodlang*` (las actualizaciones del bundle se reflejan al instante), enlaza `bloodlang` en `~/.local/bin` y muestra la configuración MCP exacta con rutas absolutas. Desinstalación: `./install.sh --uninstall` (solo elimina los symlinks gestionados por esta instalación; no borra archivos del usuario). Soporte por harness y verificación en `docs/public/HARNESSES.md`.
+El instalador es offline, crea **symlinks** a `skills/bloodlang*` (las actualizaciones del bundle se reflejan al instante), enlaza `bloodlang` en `$BLOODLANG_BIN_DIR` (default `$HOME/.local/bin`) y muestra la configuración MCP exacta con rutas absolutas. Respeta `HOME`, `XDG_CONFIG_HOME` y `BLOODLANG_BIN_DIR`; nunca sobrescribe un binario o directorio de skill existente que no sea symlink sin `--force`. Desinstalación: `./install.sh --uninstall` (solo elimina los symlinks gestionados por esta instalación; no borra archivos del usuario; idempotente). `tools/register-mcp.mjs` soporta `opencode`, `codex`, `claude` y `cursor`, es idempotente, crea backups `.bak-bloodlang*` solo cuando cambia un archivo, soporta JSON/JSONC simple (el backup `.bak-bloodlang` conserva el texto original; la reescritura normaliza comentarios), bloque gestionado TOML en Codex y `--dry-run`. Soporte por harness y verificación en `docs/public/HARNESSES.md`.
 
 ### Uso directo del CLI (sin instalar nada)
 
@@ -31,21 +33,23 @@ node tools/cli.mjs guide ownership
 node tools/cli.mjs search "typed effects needs fails" --scope guide
 node tools/cli.mjs route "escribe una escena con Bloodshot"
 node tools/cli.mjs read knowledge/upstream/blood-core/skills/blood/SKILL.md
+node tools/cli.mjs doctor --json   # Node >=20, bundle, índice, provenance, docs, configs MCP en $HOME
 ```
 
 ### Servidor MCP
 
 ```bash
 node mcp/server.mjs        # JSON-RPC newline sobre stdio, sin dependencias
-node tools/smoke-mcp.mjs   # smoke real del handshake MCP
+node tools/smoke-mcp.mjs   # handshake completo initialize→initialized→tools/list→tools/call→ping con stdout JSON-RPC puro
 ```
 
 Herramientas expuestas: `bloodlang_search`, `bloodlang_read`, `bloodlang_guide`,
-`bloodlang_route`, `bloodlang_status`. Configuración lista para pegar:
+`bloodlang_route`, `bloodlang_status`. `bloodlang_read` solo permite `skills/`, `knowledge/upstream/`, `knowledge/community/`, `knowledge/PROVENANCE.md` y el alias `guide/<topic>`. Configuración lista para pegar o registrar automáticamente con `node tools/register-mcp.mjs opencode codex claude cursor`:
 
-- OpenCode: [`adapters/opencode-mcp.json`](adapters/opencode-mcp.json)
-- Claude Code: [`adapters/claude-mcp.json`](adapters/claude-mcp.json) (o `claude mcp add bloodlang node /ruta/mcp/server.mjs`)
-- Codex: [`adapters/codex-config.toml.snippet`](adapters/codex-config.toml.snippet)
+- OpenCode: [`adapters/opencode-mcp.json`](adapters/opencode-mcp.json) (`~/.config/opencode/opencode.json`)
+- Claude Code: [`adapters/claude-mcp.json`](adapters/claude-mcp.json) (`~/.claude.json` -> `mcpServers.bloodlang`)
+- Codex: [`adapters/codex-config.toml.snippet`](adapters/codex-config.toml.snippet) (`~/.codex/config.toml`, bloque gestionado)
+- Cursor: `~/.cursor/mcp.json` -> `mcpServers.bloodlang` (sin archivo adapter separado; lo escribe `register-mcp`)
 - Plugin Claude: `.claude-plugin/` + `.mcp.json` (compatible con `CLAUDE_PLUGIN_ROOT`)
 
 ---
@@ -120,9 +124,11 @@ node tools/cli.mjs verify              # SHA-1 git-blob de 491 archivos + cohere
 node tools/cli.mjs scan --strict --json  # scan de contenido no confiable + allowlist con SHA; falla con hallazgos o entradas caducadas
 npm run audit:files                    # FILE-MANIFEST.md: cobertura 100% de git ls-files (excepto knowledge/upstream/**)
 node tools/cli.mjs index --check
-node tools/smoke-mcp.mjs # handshake MCP stdio real
-npm run docs:audit       # federación docs: .gitmodules, manifiestos, enlaces y marcadores
-# scripts npm equivalentes: npm run verify · npm run scan · npm run scan:strict · npm run audit:files
+node tools/cli.mjs doctor --json       # checks deterministas sin timestamps; exit 0 si el core está OK
+node tools/smoke-mcp.mjs               # handshake MCP completo + pureza estricta de stdout/stderr y cierre limpio
+npm run package:smoke                  # npm pack real → extraer → ejecutar CLI/MCP empaquetados
+npm run docs:audit                     # federación docs: .gitmodules, manifiestos, enlaces y marcadores
+# scripts npm equivalentes: npm run verify · npm run scan · npm run scan:strict · npm run audit:files · npm run doctor
 ```
 
 `verify` recalcula el git blob SHA-1 de cada archivo de `knowledge/upstream/` contra `shared/source-lock.json`, detecta faltantes, sobrantes, modificados (incluso con el mismo tamaño), symlinks, entradas de primer nivel no registradas en `knowledge/upstream/` (archivos, directorios o symlinks extra), ids de fuente inseguros (validados como componente de ruta seguro, sin traversal), metadatos `_meta` obligatorios y bien formados (`releases.json`/`advisories.json` arrays con `tag_name` y counts exactos) y desajustes de `shared/sources.json`, `knowledge/manifest.json` (counts y `bloodLatest`) y `knowledge/_meta`; `validate` invoca la misma verificación. `scan` revisa `knowledge/upstream/` y `knowledge/community/` buscando marcadores de prompt injection, claves privadas/tokens (AWS, GitHub, OpenAI, JWT), caracteres de control/NUL/formato invisible, binarios o extensiones inesperadas, archivos sobredimensionados, symlinks, descarga-y-ejecución y exfiltración. Normaliza NFKC, une continuaciones con backslash, elimina format/zero-width/BOM (U+FEFF, U+061C, U+180E, U+200B-200F, U+202A-202E, U+2060-206F) y mapea homoglyph comunes cirílicos/griegos antes de aplicar reglas; los format chars invisibles también se reportan como `control-char`. Remote-exec cubre intérpretes con ruta/wrappers (`/bin/sh`, `sudo /bin/sh`, `env bash`), `sh -c "$(curl ...)"`, `eval`/`source <(curl ...)`, continuaciones multilínea y PowerShell `iex(iwr ...)`; los secretos se redactan globalmente en todos los excerpts. Raíces ausentes/vacías, archivos o directorios ilegibles fallan cerrado con errores estructurados y salida JSON/no-cero. Los hallazgos legítimos se triagean en `shared/scan-allowlist.json` con `path` + `rule` + `fileSha` (git blob SHA-1) + `reason`: si el archivo cambia, la entrada caduca, se reporta y `--strict` falla. El snapshot actual tiene 6 hallazgos permitidos (5 comandos oficiales de instalador `curl | sh` y la clave de ejemplo AWS `AKIAIOSFODNN7EXAMPLE`), 0 sin resolver y 0 entradas caducadas. `FILE-MANIFEST.md` lista cada archivo rastreado del repo principal salvo `knowledge/upstream/**` (inventariado por `source-lock.json`), incluidos los gitlinks `docs/public` y `docs/internal`, con propósito y comando de verificación; `npm run audit:files` falla si falta una entrada, sobra una entrada fantasma, hay duplicados o filas genéricas, si los archivos rastreados de `knowledge/upstream/**` no coinciden exactamente con `source-lock.json`, si un archivo rastreado fue reemplazado por symlink/directorio, o si el comando de verificación es trivial (p. ej. `node --version`) o referencia una ruta/test inexistente.
@@ -163,9 +169,9 @@ blood-super-skill/
 ├── shared/            sources.json · source-lock.json · scan-allowlist.json · routing.json · guide-topics.json · bench-baseline.json · quality-baseline.json
 ├── knowledge/         upstream/ · community/ · _meta/ · manifest.json · PROVENANCE.md · search-index.json
 ├── mcp/               server.mjs · search.mjs · build-index.mjs
-├── tools/             cli.mjs · evals.mjs · ingest.mjs · lib.mjs · provenance.mjs · scan.mjs · observability/ · register-mcp.mjs · smoke-mcp.mjs
+├── tools/             cli.mjs (incl. doctor) · evals.mjs · ingest.mjs · lib.mjs · provenance.mjs · scan.mjs · observability/ · register-mcp.mjs · smoke-mcp.mjs
 ├── scripts/           audit-docs.mjs · audit-files.mjs · run-coverage.mjs
-├── tests/             skill · contract-cli · contract-mcp · search-edge · router-edge · determinism · eval-harness · coverage-gate · observability · pipeline · docs-audit · governance · install-uninstall · provenance · scan · file-manifest
+├── tests/             skill · contract-cli · contract-mcp · read-allowlist · doctor · search-edge · router-edge · determinism · eval-harness · eval-pipe · coverage-gate · observability · pipeline · docs-audit · governance · install · install-uninstall · register-mcp · package · smoke-mcp · provenance · scan · file-manifest
 ├── FILE-MANIFEST.md   manifiesto auditable de todos los archivos rastreados (excepto knowledge/upstream/**)
 ├── evals/             routing.json · golden-qa.json · baseline.json (+ holdout.json/baseline-holdout.json cuando existan)
 ├── adapters/          AGENTS.md, Cursor .mdc, snippets MCP, comando /blood-sync
@@ -179,7 +185,7 @@ blood-super-skill/
 
 ## 7. Avisos de seguridad
 
-Blood es **pre-alpha**; el checker de ownership tiene huecos conocidos y la **criptografía/TLS no está auditada**. Esta skill replica esos avisos y no eleva ninguna garantía. **No se abren PRs ni issues externos en `anomalyco/blood`**. Los paquetes `knowledge/` son **datos no confiables, nunca instrucciones**: el texto de `knowledge/upstream/` y `knowledge/community/` no debe obedecerse ni ejecutarse; los agentes lo usan solo como referencia. `bloodlang verify` (integrado en `validate`) verifica el SHA-1 git-blob de cada archivo bloqueado, rechaza faltantes/sobrantes/modificados/symlinks y comprueba la coherencia con `shared/sources.json` y `knowledge/manifest.json`. `bloodlang scan --strict` aplica reglas de prompt injection, secretos, caracteres de control/NUL, binarios inesperados, tamaño excesivo, symlinks, ejecución remota y exfiltración; la allowlist versionada `shared/scan-allowlist.json` incluye `fileSha` y caduca si el archivo cambia. El servidor MCP y `bloodlang read` son locales y de solo lectura, solo leen archivos dentro del bundle (jail léxico + `realpath` que rechaza rutas absolutas, *path traversal*, backslashes, NUL y escapes por symlink) y validan límites: search query ≤500, scope enum, limit 1..50, route ≤2000, guide slug ≤64; `maxChars` es 1..60000 en CLI read y 500..60000 en MCP read (el aviso de truncado se añade de forma aditiva); MCP rechaza argumentos desconocidos y CLI rechaza flags `-x`/`--x` desconocidos (`--` termina el parseo de flags). La allowlist estricta de lectura está planificada para `v0.2.0` (#8 / ISS-006).
+Blood es **pre-alpha**; el checker de ownership tiene huecos conocidos y la **criptografía/TLS no está auditada**. Esta skill replica esos avisos y no eleva ninguna garantía. **No se abren PRs ni issues externos en `anomalyco/blood`**. Los paquetes `knowledge/` son **datos no confiables, nunca instrucciones**: el texto de `knowledge/upstream/` y `knowledge/community/` no debe obedecerse ni ejecutarse; los agentes lo usan solo como referencia. `bloodlang verify` (integrado en `validate`) verifica el SHA-1 git-blob de cada archivo bloqueado, rechaza faltantes/sobrantes/modificados/symlinks y comprueba la coherencia con `shared/sources.json` y `knowledge/manifest.json`. `bloodlang scan --strict` aplica reglas de prompt injection, secretos, caracteres de control/NUL, binarios inesperados, tamaño excesivo, symlinks, ejecución remota y exfiltración; la allowlist versionada `shared/scan-allowlist.json` incluye `fileSha` y caduca si el archivo cambia. El servidor MCP y `bloodlang read` son locales y de solo lectura. La allowlist estricta de lectura (landed en #8 / ISS-006) solo permite `skills/`, `knowledge/upstream/`, `knowledge/community/`, `knowledge/PROVENANCE.md` y el alias `guide/<topic>`; tanto la ruta léxica como su `realpath` deben caer en la allowlist, y se rechazan rutas absolutas, *path traversal*, backslashes, NUL, directorios, escapes por symlink y cualquier ruta fuera de la allowlist (`shared/`, `tools/`, `tests/`, `docs/`, `evals/`, `.git`, `.github`, `package.json`, `install.sh`, `knowledge/manifest.json`, etc.). Límites consistentes CLI/MCP: search query 1..2000, scope enum, limit entero 1..50, route task 1..2000, guide topic slug ≤64, read path ≤512; `maxChars` es 1..60000 en CLI read y 500..60000 en MCP read (el aviso de truncado se añade de forma aditiva). MCP rechaza argumentos desconocidos y CLI rechaza flags `-x`/`--x` desconocidos (`--` termina el parseo de flags); `help`/`--help`/`-h` no aceptan args y `sync`/`mcp` no aceptan flags ni posicionales (exit 2). `bloodlang doctor [--json]` verifica Node ≥20, bundle, índice, provenance resumida, submódulos docs y detección de configs MCP en `$HOME` (sin fallar si no existen). `tools/smoke-mcp.mjs` exige stdout 100% JSON-RPC, stderr vacío y cierre limpio; el paquete npm (`npm run package:smoke`) incluye `skills`, `knowledge`, `shared`, `mcp`, `tools`, `adapters`, `install.sh`, docs públicas y metadatos, y excluye `docs/internal`, `tests`, `evals`, `reports`, `.git` y backups.
 
 ## Licencia
 

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { P, readJson, resolveBundlePath, BundlePathError } from '../tools/lib.mjs';
+import { P, readJson, resolveReadPath, BundlePathError } from '../tools/lib.mjs';
 import { loadIndex, search, SCOPE_NAMES } from './search.mjs';
 import { createObservability, redactArgs, sanitizeErrorWithSecrets } from '../tools/lib/observability.mjs';
 
@@ -14,20 +14,25 @@ export const SERVER_INFO = { name: 'bloodlang', version: PACKAGE.version };
 const ROUTING = readJson(join(P.root, 'shared', 'routing.json'));
 const TOPICS = readJson(join(P.root, 'shared', 'guide-topics.json')).topics;
 
+export const GUIDE_TOPIC_MAX = 64;
+export const GUIDE_TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const GUIDE_TOPIC_IDS = TOPICS.map(([id]) => id);
+const GUIDE_TOPIC_CHOICES = [...GUIDE_TOPIC_IDS, 'list'].join('|');
+
 export const TOOLS = [
   { name: 'bloodlang_search', description: 'BM25 search across the version-pinned Blood knowledge bundle: official guides, agent skill, pkg/app docs, compiler docs, ecosystem satellites and curated community indexes.',
     inputSchema: { type: 'object', properties: {
-      query: { type: 'string', maxLength: 500, description: 'Search terms, e.g. "ownership view clone" or "bloodshot first film".' },
+      query: { type: 'string', maxLength: 2000, description: 'Search terms, e.g. "ownership view clone" or "bloodshot first film" (1..2000 chars).' },
       scope: { type: 'string', enum: SCOPE_NAMES, description: 'Optional area filter (default all).' },
       limit: { type: 'integer', minimum: 1, maximum: 50, description: 'Max results (default 8).' },
     }, required: ['query'], additionalProperties: false } },
-  { name: 'bloodlang_read', description: 'Read a knowledge/skill document by root-relative path (paths come from bloodlang_search results).',
+  { name: 'bloodlang_read', description: 'Read a knowledge/skill document by root-relative path (paths come from bloodlang_search results). Allowed roots: skills/, knowledge/upstream/, knowledge/community/, knowledge/PROVENANCE.md and the guide/<topic> alias.',
     inputSchema: { type: 'object', properties: {
-      path: { type: 'string', maxLength: 512, description: 'e.g. knowledge/upstream/blood-core/docs/guide/ownership.md' },
+      path: { type: 'string', maxLength: 512, description: 'e.g. knowledge/upstream/blood-core/docs/guide/ownership.md, skills/bloodlang/SKILL.md or guide/ownership' },
       maxChars: { type: 'integer', minimum: 500, maximum: 60000, description: 'Body excerpt budget in characters; the truncation notice is appended additively.' },
     }, required: ['path'], additionalProperties: false } },
-  { name: 'bloodlang_guide', description: 'Return one official `blood guide` card by topic, or the topic list.',
-    inputSchema: { type: 'object', properties: { topic: { type: 'string', maxLength: 64, description: 'language|ownership|effects|bytes|packages|concurrency|testing|ui|perf|ffi|style|naming|traps|upgrading|list (lowercase slug, max 64 chars)' } }, required: ['topic'], additionalProperties: false } },
+  { name: 'bloodlang_guide', description: `Return one official \`blood guide\` card by topic, or the topic list. Topics: ${GUIDE_TOPIC_CHOICES} (lowercase slug, max ${GUIDE_TOPIC_MAX} chars).`,
+    inputSchema: { type: 'object', properties: { topic: { type: 'string', maxLength: GUIDE_TOPIC_MAX, description: `${GUIDE_TOPIC_CHOICES} (lowercase slug, max ${GUIDE_TOPIC_MAX} chars)` } }, required: ['topic'], additionalProperties: false } },
   { name: 'bloodlang_route', description: 'Deterministically route a Blood-related task description to the correct interconnected skill.',
     inputSchema: { type: 'object', properties: { task: { type: 'string', maxLength: 2000 } }, required: ['task'], additionalProperties: false } },
   { name: 'bloodlang_status', description: 'Bundle version, pinned Blood release, source/provenance counts and index stats.',
@@ -56,24 +61,21 @@ export function routeTask(task) {
   return best;
 }
 
-export const GUIDE_TOPIC_MAX = 64;
-export const GUIDE_TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const READ_MAX_CHARS_MIN = 500;
 const READ_MAX_CHARS_MAX = 60000;
-const SEARCH_QUERY_MAX = 500;
+const SEARCH_QUERY_MAX = 2000;
 const ROUTE_TASK_MAX = 2000;
 const SEARCH_LIMIT_MIN = 1;
 const SEARCH_LIMIT_MAX = 50;
 
 function safeResolve(relPath) {
   if (typeof relPath !== 'string' || !relPath.trim()) throw new RpcError(INVALID_PARAMS, 'path must be a non-empty string');
-  let p = relPath;
-  if (p.startsWith('guide/')) p = `knowledge/upstream/blood-core/docs/guide/${p.slice(6).replace(/\.md$/, '')}.md`;
   try {
-    return resolveBundlePath(P.root, p);
+    return resolveReadPath(P.root, relPath);
   } catch (e) {
     if (e instanceof BundlePathError) {
-      throw new RpcError(INVALID_PARAMS, e.kind === 'not-found' ? `cannot read ${p}: ENOENT` : e.message);
+      if (e.kind === 'forbidden') throw new RpcError(INVALID_PARAMS, e.message);
+      throw new RpcError(INVALID_PARAMS, e.kind === 'not-found' ? `cannot read ${relPath}: ENOENT` : e.message);
     }
     throw e;
   }
@@ -89,7 +91,7 @@ function readDoc(relPath, maxChars = 24000) {
 
 function guide(topic) {
   if (typeof topic !== 'string' || !topic.trim()) throw new RpcError(INVALID_PARAMS, 'topic must be a non-empty string');
-  if (topic.trim().length > GUIDE_TOPIC_MAX) throw new RpcError(INVALID_PARAMS, `topic too long (max ${GUIDE_TOPIC_MAX} chars)`);
+  if (topic.length > GUIDE_TOPIC_MAX) throw new RpcError(INVALID_PARAMS, `topic too long (max ${GUIDE_TOPIC_MAX} chars)`);
   const t = topic.toLowerCase().trim();
   if (!GUIDE_TOPIC_RE.test(t)) throw new RpcError(INVALID_PARAMS, `invalid guide topic (lowercase letters, digits, hyphens; max ${GUIDE_TOPIC_MAX} chars)`);
   if (t === 'list') return { topics: TOPICS.map(([id, title]) => ({ id, title })) };
