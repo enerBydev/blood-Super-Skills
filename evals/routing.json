@@ -1,5 +1,5 @@
 {
-  "note": "Casos deterministicos del router. El evaluador ejecuta routeTask y compara skill.",
+  "note": "Deterministic router cases: EN+ES, multi-domain, word-boundary/default fallbacks and deterministic tie-breaks. The harness runs routeTask and compares the skill.",
   "cases": [
     {
       "task": "explain ownership borrows and views in Blood",
@@ -19,6 +19,54 @@
     },
     {
       "task": "add a derive json struct",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "how do closures and pattern matching work",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "how do I use retries with exponential backoff and jitter",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "add rate limiting and a pool to my HTTP client",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "structured logging with std.Log spans and metrics",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "export OpenTelemetry traces to an OTLP collector",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "serve HTTP routes with @derive(http.Api) and RouterBuilder",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "read bytes and validate utf8 strings with to_str",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "write a terminal UI with pkg/tui and text_untrusted",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "set a timeout and use SingleFlight with Semaphore",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "explica ownership y borrows en Blood",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "como declaro efectos needs fails en una funcion Blood",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "reintentos con backoff y jitter para http",
       "expect": "bloodlang-language"
     },
     {
@@ -42,6 +90,38 @@
       "expect": "bloodlang-cli"
     },
     {
+      "task": "pin the compiler toolchain version in workspace.blood",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "blood pkg add verify as a test dependency",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "preview package.blood grants before adding a dependency",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "install blood on Windows with install.ps1",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "configure the official VS Code extension and LSP",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "run blood bench and blood profile on the hot loop",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "use blood guide list to find the http topic",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "instalar blood en linux y configurar el editor",
+      "expect": "bloodlang-cli"
+    },
+    {
       "task": "how does the compiler store_v2 cache work",
       "expect": "bloodlang-compiler"
     },
@@ -58,6 +138,30 @@
       "expect": "bloodlang-compiler"
     },
     {
+      "task": "add a new diagnostic code to the type checker",
+      "expect": "bloodlang-compiler"
+    },
+    {
+      "task": "update the GitHub Actions workflow for windows release",
+      "expect": "bloodlang-compiler"
+    },
+    {
+      "task": "bootstrap stage2 compiler and std-store",
+      "expect": "bloodlang-compiler"
+    },
+    {
+      "task": "write an LLVM codegen patch under compiler/own",
+      "expect": "bloodlang-compiler"
+    },
+    {
+      "task": "review compiler invariants and ratchet check",
+      "expect": "bloodlang-compiler"
+    },
+    {
+      "task": "el compilador falla al generar codigo en stage2",
+      "expect": "bloodlang-compiler"
+    },
+    {
       "task": "property test shrinking seeds and replay",
       "expect": "bloodlang-verify"
     },
@@ -67,6 +171,34 @@
     },
     {
       "task": "security advisory for view use after free",
+      "expect": "bloodlang-verify"
+    },
+    {
+      "task": "write property-based tests that shrink and replay failures",
+      "expect": "bloodlang-verify"
+    },
+    {
+      "task": "model checking pkg/verify for a locking protocol",
+      "expect": "bloodlang-verify"
+    },
+    {
+      "task": "run fuzzing with sanitizers on untrusted input",
+      "expect": "bloodlang-verify"
+    },
+    {
+      "task": "check TLS certificate validation and constant-time crypto",
+      "expect": "bloodlang-verify"
+    },
+    {
+      "task": "report a security vulnerability privately via GHSA",
+      "expect": "bloodlang-verify"
+    },
+    {
+      "task": "is this unsafe code memory safety with use after free",
+      "expect": "bloodlang-verify"
+    },
+    {
+      "task": "audita la seguridad de pkg/tls y criptografia",
       "expect": "bloodlang-verify"
     },
     {
@@ -95,6 +227,78 @@
     },
     {
       "task": "find community blood projects on awesome list",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "bleed design tool MCP server setup",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "casket build isolation on linux",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "blood-watch census data latest.json",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "add a grammar for blood-textmate shiki highlighting",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "install switchblade launcher via homebrew cask",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "which third-party Blood projects are on blood.so",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "bloodlings exercises and blood by example tutorials",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "escribe una pelicula en Bloodshot con vfx",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "hello, what is the weather today?",
+      "expect": "bloodlang"
+    },
+    {
+      "task": "tell me a joke about gardening",
+      "expect": "bloodlang"
+    },
+    {
+      "task": "summarize this project README",
+      "expect": "bloodlang"
+    },
+    {
+      "task": "xblood-web framework",
+      "expect": "bloodlang"
+    },
+    {
+      "task": "ownership_checker internals",
+      "expect": "bloodlang"
+    },
+    {
+      "task": "thorny garden design",
+      "expect": "bloodlang"
+    },
+    {
+      "task": "compilers are fun",
+      "expect": "bloodlang"
+    },
+    {
+      "task": "¿cómo está el clima hoy?",
+      "expect": "bloodlang"
+    },
+    {
+      "task": "compiler ownership",
+      "expect": "bloodlang-compiler"
+    },
+    {
+      "task": "bloodshot ownership",
       "expect": "bloodlang-ecosystem"
     }
   ]

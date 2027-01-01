@@ -70,6 +70,7 @@ describe('pipeline', () => {
   });
 
   test('CLI pipeline --json runs default steps in order with parent/child trace linkage', (t) => {
+    const evalTotal = readJson(join(root, 'evals/routing.json')).cases.length + readJson(join(root, 'evals/golden-qa.json')).questions.length;
     const obsDir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-pipe-'));
     t.after(() => rmSync(obsDir, { recursive: true, force: true }));
     const res = runCli(['pipeline', '--json'], { BLOODLANG_OBSERVABILITY_DIR: obsDir });
@@ -102,9 +103,9 @@ describe('pipeline', () => {
     assert.equal(byName.get('validate').summary.errors, 0);
     assert.equal(byName.get('index-check').summary.fresh, true);
     assert.ok(byName.get('index-check').summary.sections > 2000);
-    assert.equal(byName.get('eval').summary.pass, 44);
+    assert.equal(byName.get('eval').summary.pass, evalTotal);
     assert.equal(byName.get('eval').summary.fail, 0);
-    assert.equal(byName.get('eval').summary.total, 44);
+    assert.equal(byName.get('eval').summary.total, evalTotal);
 
     const pipelineTrace = readJsonl(join(obsDir, 'traces', `${result.runId}.jsonl`));
     const pipelineSpan = pipelineTrace.find((s) => s.name === 'pipeline');

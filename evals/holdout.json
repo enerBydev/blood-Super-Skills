@@ -1,0 +1,119 @@
+{
+  "note": "Reserved holdout cases: distinct tasks/questions not present in the golden sets; used only for generalization checks via eval --holdout.",
+  "routing": [
+    {
+      "task": "write a scheduled cron job with retry_with_budget in Blood",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "build an OCI image with thorn and bpack",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "check my Blood project with blood check and blood lint",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "review compiler bootstrap stage2 source",
+      "expect": "bloodlang-compiler"
+    },
+    {
+      "task": "constant-time TLS audit of crypto package",
+      "expect": "bloodlang-verify"
+    },
+    {
+      "task": "escribe una escena de película con Bloodshot",
+      "expect": "bloodlang-ecosystem"
+    },
+    {
+      "task": "how do I install Blood via the POSIX script on Linux",
+      "expect": "bloodlang-cli"
+    },
+    {
+      "task": "compilerx tools for gardening",
+      "expect": "bloodlang"
+    }
+  ],
+  "questions": [
+    {
+      "q": "H2Conn H2Socket connect WebSocket WsClient frames SSE parser",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/http.md",
+      "mustInclude": [
+        "HttpStream",
+        "SseParser"
+      ]
+    },
+    {
+      "q": "HTTP App serve on port ServerHandle reload shutdown signals",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/http.md",
+      "mustInclude": [
+        "RouterBuilder",
+        "RouteConflict"
+      ]
+    },
+    {
+      "q": "CronSchedule parse expression and Driver step Continue Done",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/resilience.md",
+      "mustInclude": [
+        "Driver.step",
+        "next_at_ns"
+      ]
+    },
+    {
+      "q": "log.Ring Filter.With layers and inject_trace_context baggage propagation",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/telemetry.md",
+      "mustInclude": [
+        "left-to-right",
+        "std.Log.Null"
+      ]
+    },
+    {
+      "q": "release-tool.yml feeds anoma.ly release json and tools.json",
+      "scope": "compiler",
+      "topK": 6,
+      "expectPath": "docs/releasing.md",
+      "mustInclude": [
+        "lists the tools",
+        "https://anoma.ly/release/<tool>"
+      ]
+    },
+    {
+      "q": "verify.simulate and Crash sweep CutSweepTarget SimFs cut injection",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/testing.md",
+      "mustInclude": [
+        "SimDisk",
+        "setup"
+      ]
+    },
+    {
+      "q": "hol-awesome-blood registry scanner hashgraph-online blood-scanner",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "knowledge/upstream/hol-awesome-blood/",
+      "mustInclude": [
+        "Blood Scanner",
+        "nightly"
+      ]
+    },
+    {
+      "q": "router MCP five tools status read route guide and untrusted data",
+      "scope": "skill",
+      "topK": 8,
+      "expectPath": "skills/bloodlang/SKILL.md",
+      "mustInclude": [
+        "bloodlang_search",
+        "untrusted repo"
+      ]
+    }
+  ]
+}

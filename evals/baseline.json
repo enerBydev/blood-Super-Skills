@@ -2,29 +2,29 @@
   "schema": 2,
   "kind": "bloodlang-eval-baseline",
   "set": "golden",
-  "note": "round-2 baseline: per-case recall@k/MRR schema 2; 24 routing + 20 golden QA, 44/44 (ISS-004)",
+  "note": "Issue #9: audit skills (warnings/untrusted/citations/new guides), sync guide registry/routing, expand routing=75 golden=55 holdout=16",
   "metrics": {
     "routing": {
-      "total": 24,
-      "passed": 24,
+      "total": 75,
+      "passed": 75,
       "failed": 0,
       "passRate": 1
     },
     "golden": {
-      "total": 20,
-      "passed": 20,
+      "total": 55,
+      "passed": 55,
       "failed": 0,
       "passRate": 1,
       "recallAtK": 1,
-      "mrr": 0.891667
+      "mrr": 0.913333
     },
     "overall": {
-      "total": 44,
-      "passed": 44,
+      "total": 130,
+      "passed": 130,
       "failed": 0,
       "passRate": 1,
       "recallAtK": 1,
-      "mrr": 0.891667
+      "mrr": 0.913333
     }
   },
   "cases": {
@@ -55,6 +55,66 @@
         "ok": true
       },
       {
+        "key": "how do closures and pattern matching work",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "how do I use retries with exponential backoff and jitter",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "add rate limiting and a pool to my HTTP client",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "structured logging with std.Log spans and metrics",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "export OpenTelemetry traces to an OTLP collector",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "serve HTTP routes with @derive(http.Api) and RouterBuilder",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "read bytes and validate utf8 strings with to_str",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "write a terminal UI with pkg/tui and text_untrusted",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "set a timeout and use SingleFlight with Semaphore",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "explica ownership y borrows en Blood",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "como declaro efectos needs fails en una funcion Blood",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "reintentos con backoff y jitter para http",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
         "key": "blood new project and blood run hello",
         "expect": "bloodlang-cli",
         "ok": true
@@ -80,6 +140,46 @@
         "ok": true
       },
       {
+        "key": "pin the compiler toolchain version in workspace.blood",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "blood pkg add verify as a test dependency",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "preview package.blood grants before adding a dependency",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "install blood on Windows with install.ps1",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "configure the official VS Code extension and LSP",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "run blood bench and blood profile on the hot loop",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "use blood guide list to find the http topic",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "instalar blood en linux y configurar el editor",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
         "key": "how does the compiler store_v2 cache work",
         "expect": "bloodlang-compiler",
         "ok": true
@@ -100,6 +200,36 @@
         "ok": true
       },
       {
+        "key": "add a new diagnostic code to the type checker",
+        "expect": "bloodlang-compiler",
+        "ok": true
+      },
+      {
+        "key": "update the GitHub Actions workflow for windows release",
+        "expect": "bloodlang-compiler",
+        "ok": true
+      },
+      {
+        "key": "bootstrap stage2 compiler and std-store",
+        "expect": "bloodlang-compiler",
+        "ok": true
+      },
+      {
+        "key": "write an LLVM codegen patch under compiler/own",
+        "expect": "bloodlang-compiler",
+        "ok": true
+      },
+      {
+        "key": "review compiler invariants and ratchet check",
+        "expect": "bloodlang-compiler",
+        "ok": true
+      },
+      {
+        "key": "el compilador falla al generar codigo en stage2",
+        "expect": "bloodlang-compiler",
+        "ok": true
+      },
+      {
         "key": "property test shrinking seeds and replay",
         "expect": "bloodlang-verify",
         "ok": true
@@ -111,6 +241,41 @@
       },
       {
         "key": "security advisory for view use after free",
+        "expect": "bloodlang-verify",
+        "ok": true
+      },
+      {
+        "key": "write property-based tests that shrink and replay failures",
+        "expect": "bloodlang-verify",
+        "ok": true
+      },
+      {
+        "key": "model checking pkg/verify for a locking protocol",
+        "expect": "bloodlang-verify",
+        "ok": true
+      },
+      {
+        "key": "run fuzzing with sanitizers on untrusted input",
+        "expect": "bloodlang-verify",
+        "ok": true
+      },
+      {
+        "key": "check TLS certificate validation and constant-time crypto",
+        "expect": "bloodlang-verify",
+        "ok": true
+      },
+      {
+        "key": "report a security vulnerability privately via GHSA",
+        "expect": "bloodlang-verify",
+        "ok": true
+      },
+      {
+        "key": "is this unsafe code memory safety with use after free",
+        "expect": "bloodlang-verify",
+        "ok": true
+      },
+      {
+        "key": "audita la seguridad de pkg/tls y criptografia",
         "expect": "bloodlang-verify",
         "ok": true
       },
@@ -148,288 +313,1037 @@
         "key": "find community blood projects on awesome list",
         "expect": "bloodlang-ecosystem",
         "ok": true
+      },
+      {
+        "key": "bleed design tool MCP server setup",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "casket build isolation on linux",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "blood-watch census data latest.json",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "add a grammar for blood-textmate shiki highlighting",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "install switchblade launcher via homebrew cask",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "which third-party Blood projects are on blood.so",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "bloodlings exercises and blood by example tutorials",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "escribe una pelicula en Bloodshot con vfx",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "hello, what is the weather today?",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "tell me a joke about gardening",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "summarize this project README",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "xblood-web framework",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "ownership_checker internals",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "thorny garden design",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "compilers are fun",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "¿cómo está el clima hoy?",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "compiler ownership",
+        "expect": "bloodlang-compiler",
+        "ok": true
+      },
+      {
+        "key": "bloodshot ownership",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
       }
     ],
     "golden": [
       {
-        "key": "guide|ownership view clone to_owned",
+        "key": "guide|how do I make an HTTP client request with retries and a bearer token",
         "expectation": {
           "topK": 6,
           "mustInclude": [
-            "ownership"
+            "http.ClientError",
+            "Client.get"
           ],
-          "expectPath": null,
-          "relevantPaths": []
+          "expectPath": "docs/guide/http.md",
+          "relevantPaths": [
+            "docs/guide/http.md"
+          ]
         },
         "ok": true,
         "recallAtK": 1,
         "reciprocalRank": 1
       },
       {
-        "key": "guide|typed effects needs fails provide",
+        "key": "guide|define HTTP routes and handlers with @derive(http.Api) and RouterBuilder",
         "expectation": {
           "topK": 6,
           "mustInclude": [
-            "effects"
+            "RouteConflict",
+            "compile_app"
           ],
-          "expectPath": null,
-          "relevantPaths": []
+          "expectPath": "docs/guide/http.md",
+          "relevantPaths": [
+            "docs/guide/http.md"
+          ]
         },
         "ok": true,
         "recallAtK": 1,
         "reciprocalRank": 1
       },
       {
-        "key": "guide|concurrency tasks race channels",
+        "key": "guide|how do I test an HTTP app without sockets using TestServer",
         "expectation": {
           "topK": 6,
           "mustInclude": [
-            "concurrency"
+            "TestServer",
+            "http.h3"
           ],
-          "expectPath": null,
-          "relevantPaths": []
+          "expectPath": "docs/guide/http.md",
+          "relevantPaths": [
+            "docs/guide/http.md"
+          ]
         },
         "ok": true,
         "recallAtK": 1,
         "reciprocalRank": 1
       },
       {
-        "key": "guide|ffi c abi export wasm",
+        "key": "guide|configure TLS for the HTTP client with tls.Unaudited or tls.Disabled",
         "expectation": {
           "topK": 6,
           "mustInclude": [
-            "ffi"
+            "ClientFetch",
+            "tls.Tls"
           ],
-          "expectPath": null,
-          "relevantPaths": []
+          "expectPath": "docs/guide/http.md",
+          "relevantPaths": [
+            "docs/guide/http.md"
+          ]
         },
         "ok": true,
         "recallAtK": 1,
         "reciprocalRank": 1
       },
       {
-        "key": "guide|blood test property seeds shrink",
+        "key": "guide|schedule exponential backoff with jitter and RetryBudget for retries",
         "expectation": {
           "topK": 6,
           "mustInclude": [
-            "test"
+            "recurs",
+            "windowed"
           ],
-          "expectPath": null,
-          "relevantPaths": []
+          "expectPath": "docs/guide/resilience.md",
+          "relevantPaths": [
+            "docs/guide/resilience.md"
+          ]
         },
         "ok": true,
         "recallAtK": 1,
         "reciprocalRank": 1
       },
       {
-        "key": "guide|package manifest caps grants",
+        "key": "guide|token bucket rate limiter allow_n reserve with explicit now_ns",
         "expectation": {
           "topK": 6,
           "mustInclude": [
-            "package"
+            "Limiter.new",
+            "check_n"
           ],
-          "expectPath": null,
-          "relevantPaths": []
+          "expectPath": "docs/guide/resilience.md",
+          "relevantPaths": [
+            "docs/guide/resilience.md"
+          ]
         },
         "ok": true,
         "recallAtK": 1,
         "reciprocalRank": 1
       },
       {
-        "key": "guide|native ui tui terminal",
+        "key": "guide|resource pool acquire lease ticket release or discard",
         "expectation": {
           "topK": 6,
           "mustInclude": [
-            "ui"
+            "AcquireOutcome",
+            "KeyedPool"
           ],
-          "expectPath": null,
-          "relevantPaths": []
+          "expectPath": "docs/guide/resilience.md",
+          "relevantPaths": [
+            "docs/guide/resilience.md"
+          ]
         },
         "ok": true,
         "recallAtK": 1,
         "reciprocalRank": 1
       },
       {
-        "key": "guide|performance profile simd budget",
+        "key": "guide|Semaphore with_permit acquire_timeout and SingleFlight coalescing",
         "expectation": {
           "topK": 6,
           "mustInclude": [
-            "perf"
+            "Semaphore.new",
+            "std.time.Duration"
           ],
-          "expectPath": null,
-          "relevantPaths": []
+          "expectPath": "docs/guide/resilience.md",
+          "relevantPaths": [
+            "docs/guide/resilience.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|structured logging with std.Log fields and with_span spans",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "std.log.Field",
+            "Debug"
+          ],
+          "expectPath": "docs/guide/telemetry.md",
+          "relevantPaths": [
+            "docs/guide/telemetry.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|metrics Registry export_prometheus openmetrics histogram buckets",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Histogram",
+            "observe"
+          ],
+          "expectPath": "docs/guide/telemetry.md",
+          "relevantPaths": [
+            "docs/guide/telemetry.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|OpenTelemetry tracer batch processor and OTLP exporters",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Tracer.new",
+            "start_root"
+          ],
+          "expectPath": "docs/guide/telemetry.md",
+          "relevantPaths": [
+            "docs/guide/telemetry.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|redact secrets with Redacted before dbg or JSON output",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "<REDACTED>",
+            "std.Redacted"
+          ],
+          "expectPath": "docs/guide/telemetry.md",
+          "relevantPaths": [
+            "docs/guide/telemetry.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|when should I use to_owned versus clone for a view str",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "to_vec",
+            "borrow"
+          ],
+          "expectPath": "docs/guide/ownership.md",
+          "relevantPaths": [
+            "docs/guide/ownership.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|linear types Shared release and Mutex defer errdefer rules",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "linear_not_consumed",
+            "new_mutex"
+          ],
+          "expectPath": "docs/guide/ownership.md",
+          "relevantPaths": [
+            "docs/guide/ownership.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|how are closures passed to filter with typed parameters",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "xs.filter",
+            "Ordering"
+          ],
+          "expectPath": "docs/guide/language.md",
+          "relevantPaths": [
+            "docs/guide/language.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|exhaustive match with guards tuple patterns and if is bindings",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Pattern matching",
+            "Row { a, .. }"
+          ],
+          "expectPath": "docs/guide/language.md",
+          "relevantPaths": [
+            "docs/guide/language.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|function signature needs fails order with requires and ensures",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "precedes",
+            "fails { E }"
+          ],
+          "expectPath": "docs/guide/effects.md",
+          "relevantPaths": [
+            "docs/guide/effects.md",
+            "docs/guide/language.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|provide layer order Clock.Fixed and MemFs in tests",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "TempDir",
+            "std.sys.MemFs"
+          ],
+          "expectPath": "docs/guide/testing.md",
+          "relevantPaths": [
+            "docs/guide/testing.md",
+            "docs/guide/effects.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|scoped fork race all with_timeout cancel tasks",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "for_n_bounded",
+            "max_concurrency"
+          ],
+          "expectPath": "docs/guide/concurrency.md",
+          "relevantPaths": [
+            "docs/guide/concurrency.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|Channel send recv try_send closed linear MPMC",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Channel.new",
+            "Portable"
+          ],
+          "expectPath": "docs/guide/concurrency.md",
+          "relevantPaths": [
+            "docs/guide/concurrency.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|Bytes validate UTF-8 to_str Malformed and zero-copy Reader",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Reader.new",
+            "zero alloc"
+          ],
+          "expectPath": "docs/guide/bytes.md",
+          "relevantPaths": [
+            "docs/guide/bytes.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|workspace.blood grants transitive deps caps allow_ffi",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Package {",
+            "Grant { via"
+          ],
+          "expectPath": "docs/guide/packages.md",
+          "relevantPaths": [
+            "docs/guide/packages.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|blood pkg add github tag lock fetch and why",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "--dry-run",
+            "github:owner/repo@v1.0.0"
+          ],
+          "expectPath": "docs/guide/packages.md",
+          "relevantPaths": [
+            "docs/guide/packages.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|verify.property seeds trials shrink and replay token",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "trials: 200",
+            "t.draw<u64>()"
+          ],
+          "expectPath": "docs/guide/testing.md",
+          "relevantPaths": [
+            "docs/guide/testing.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|--fuzz N|Ns VM candidate search and --trace",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "--replay",
+            "timed"
+          ],
+          "expectPath": "docs/guide/testing.md",
+          "relevantPaths": [
+            "docs/guide/testing.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|utf8_boundary bounds_check integer_overflow runtime traps",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "uncaught failures",
+            "exit 101"
+          ],
+          "expectPath": "docs/guide/traps.md",
+          "relevantPaths": [
+            "docs/guide/traps.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|blood rewrite to version apply clean Git tree and migration passes",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "--list",
+            "--pass"
+          ],
+          "expectPath": "docs/guide/upgrading.md",
+          "relevantPaths": [
+            "docs/guide/upgrading.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|extern service export abi.C archive sha256 and wasm target",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "extern service",
+            "@c_fn"
+          ],
+          "expectPath": "docs/guide/ffi.md",
+          "relevantPaths": [
+            "docs/guide/ffi.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|ui.app.run draw update Msg window and headless tests",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "ui.app.Runner",
+            "WinId"
+          ],
+          "expectPath": "docs/guide/ui.md",
+          "relevantPaths": [
+            "docs/guide/ui.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|blood profile lines alloc callers and @budget max_heap_allocs",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "step_budget_exceeded",
+            "max_heap_allocs"
+          ],
+          "expectPath": "docs/guide/perf.md",
+          "relevantPaths": [
+            "docs/guide/perf.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|blood bench Bencher samples hw compare rival overflow",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "bench_*",
+            "std.perf.Bencher"
+          ],
+          "expectPath": "docs/guide/perf.md",
+          "relevantPaths": [
+            "docs/guide/perf.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|naming lexicon avoid stutter Owner.Companion and suffixes",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "swap_remove",
+            "lexicon"
+          ],
+          "expectPath": "docs/guide/naming.md",
+          "relevantPaths": [
+            "docs/guide/naming.md"
+          ]
         },
         "ok": true,
         "recallAtK": 1,
         "reciprocalRank": 0.5
       },
       {
-        "key": "guide|common traps diagnostics",
+        "key": "guide|style guide prefer avoid idioms visibility and fluent config",
         "expectation": {
           "topK": 6,
           "mustInclude": [
-            "traps"
+            "Style and Idioms",
+            "with_confidence"
+          ],
+          "expectPath": "docs/guide/style.md",
+          "relevantPaths": [
+            "docs/guide/style.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 0.5
+      },
+      {
+        "key": "guide|reintentos con backoff y jitter para llamadas HTTP",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "jittered",
+            "capped"
+          ],
+          "expectPath": "docs/guide/resilience.md",
+          "relevantPaths": [
+            "docs/guide/resilience.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|como registrar logs estructurados y spans con std.Log",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "std.log.Field",
+            "Debug"
+          ],
+          "expectPath": "docs/guide/telemetry.md",
+          "relevantPaths": [
+            "docs/guide/telemetry.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|tipos lineales y ownership con to_owned y to_vec",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "to_vec",
+            "borrow"
+          ],
+          "expectPath": "docs/guide/ownership.md",
+          "relevantPaths": [
+            "docs/guide/ownership.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "compiler|compiler invariants canonical owner and Stage cache store_v2",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Stage<R>",
+            "PR review checklist"
+          ],
+          "expectPath": "docs/invariants.md",
+          "relevantPaths": [
+            "docs/invariants.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "compiler|bootstrap stage2 self-hosting compiler release seed PR",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "k2-stage2.sh",
+            "SDK_VERSION"
+          ],
+          "expectPath": "docs/releasing.md",
+          "relevantPaths": [
+            "docs/releasing.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 0.5
+      },
+      {
+        "key": "compiler|compiler-workflow finish gate blood-dev ratchet kaizen",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Finish gate",
+            "--read-only-store"
+          ],
+          "expectPath": "docs/compiler-workflow.md",
+          "relevantPaths": [
+            "docs/compiler-workflow.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 0.2
+      },
+      {
+        "key": "security|TLS audit onboarding wycheproof x509-limbo constant time gaps",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "tls-audit-onboarding",
+            "tls-limbo"
+          ],
+          "expectPath": "pkg/tls/tls-audit-onboarding.md",
+          "relevantPaths": [
+            "pkg/tls/tls-audit-onboarding.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 0.2
+      },
+      {
+        "key": "pkg|pkg/verify ReachTracker Model explore linearizable proof verdict",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Spec.explore",
+            "Arrival<A>"
+          ],
+          "expectPath": "pkg/verify/README.md",
+          "relevantPaths": [
+            "pkg/verify/README.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "ecosystem|Bloodshot first film camera lighting rendering setup",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Copper Relay",
+            "Scene3D.diffuser"
+          ],
+          "expectPath": "bloodshot/",
+          "relevantPaths": [
+            "bloodshot/"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "ecosystem|Switchblade launcher CLI MCP deep links hot reload",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "switchblade mcp",
+            "switchblade_hot"
+          ],
+          "expectPath": "switchblade/",
+          "relevantPaths": [
+            "switchblade/"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "ecosystem|Bleed design tool MCP server session RPC",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "325 RPC commands",
+            "bdp_"
+          ],
+          "expectPath": "bleed/",
+          "relevantPaths": [
+            "bleed/"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "ecosystem|Blood Web SSG SSR islands streaming live SPA",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "web.View<Msg>",
+            "blood-dom.js"
+          ],
+          "expectPath": "blood-web/",
+          "relevantPaths": [
+            "blood-web/"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "ecosystem|Thorn immutable package versions OCI binary cache recipes",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "JavaScript recipes",
+            "macOS 26+"
+          ],
+          "expectPath": "thorn/",
+          "relevantPaths": [
+            "thorn/"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "ecosystem|bpack OCI image Dockerfile namespaces build without daemon",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "BuildKit",
+            "container runtime"
+          ],
+          "expectPath": "bpack/",
+          "relevantPaths": [
+            "bpack/"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "ecosystem|Casket build isolation prototype not a security boundary",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "cooperative",
+            "Bubblewrap"
+          ],
+          "expectPath": "casket/",
+          "relevantPaths": [
+            "casket/"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "ecosystem|blood-benchmarks methodology results receipts rust c go zig",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "leaderboards",
+            "honest losses"
+          ],
+          "expectPath": "blood-benchmarks/",
+          "relevantPaths": [
+            "blood-benchmarks/"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "ecosystem|Blood Watch census latest.json repos.csv history",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "censo",
+            "blood-watch.kit-langton.workers.dev"
+          ],
+          "expectPath": "blood-watch/",
+          "relevantPaths": [
+            "blood-watch/"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 0.5
+      },
+      {
+        "key": "ecosystem|thorn-packages recipe registry search info versions",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "default registry",
+            "AGENTS.md"
+          ],
+          "expectPath": "thorn-packages/",
+          "relevantPaths": [
+            "thorn-packages/"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 0.5
+      },
+      {
+        "key": "ecosystem|blood-discord-bot Discord REST v10 MCP server http mode",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "zero-dependency",
+            "stdio"
+          ],
+          "expectPath": "blood-discord-bot/",
+          "relevantPaths": [
+            "blood-discord-bot/"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "ecosystem|awesome-blood community projects and learning resources",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Start Here",
+            "Learn syntax"
           ],
           "expectPath": null,
-          "relevantPaths": []
+          "relevantPaths": [
+            "awesome-blood/",
+            "hol-awesome-blood/",
+            "neiii-awesome-blood/"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "skill|pre-alpha warning unaudited crypto TLS and untrusted content router",
+        "expectation": {
+          "topK": 8,
+          "mustInclude": [
+            "ownership checker",
+            "backward compatibility"
+          ],
+          "expectPath": "skills/bloodlang/SKILL.md",
+          "relevantPaths": [
+            "skills/bloodlang/SKILL.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "community|bloodlings exercises and blood by example learning",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Tutorials and exercises",
+            "Awesome Blood"
+          ],
+          "expectPath": "knowledge/community/",
+          "relevantPaths": [
+            "knowledge/community/"
+          ]
         },
         "ok": true,
         "recallAtK": 1,
         "reciprocalRank": 0.333333
-      },
-      {
-        "key": "guide|upgrading rewrite toolchain",
-        "expectation": {
-          "topK": 6,
-          "mustInclude": [
-            "upgrading"
-          ],
-          "expectPath": null,
-          "relevantPaths": []
-        },
-        "ok": true,
-        "recallAtK": 1,
-        "reciprocalRank": 0.5
-      },
-      {
-        "key": "ecosystem|bloodshot first film setup",
-        "expectation": {
-          "topK": 6,
-          "mustInclude": [
-            "bloodshot"
-          ],
-          "expectPath": null,
-          "relevantPaths": []
-        },
-        "ok": true,
-        "recallAtK": 1,
-        "reciprocalRank": 1
-      },
-      {
-        "key": "ecosystem|switchblade mcp extensions docs",
-        "expectation": {
-          "topK": 6,
-          "mustInclude": [
-            "switchblade"
-          ],
-          "expectPath": null,
-          "relevantPaths": []
-        },
-        "ok": true,
-        "recallAtK": 1,
-        "reciprocalRank": 1
-      },
-      {
-        "key": "ecosystem|thorn registry recipes",
-        "expectation": {
-          "topK": 6,
-          "mustInclude": [
-            "thorn"
-          ],
-          "expectPath": null,
-          "relevantPaths": []
-        },
-        "ok": true,
-        "recallAtK": 1,
-        "reciprocalRank": 1
-      },
-      {
-        "key": "ecosystem|bpack dockerfile OCI",
-        "expectation": {
-          "topK": 6,
-          "mustInclude": [
-            "bpack"
-          ],
-          "expectPath": null,
-          "relevantPaths": []
-        },
-        "ok": true,
-        "recallAtK": 1,
-        "reciprocalRank": 1
-      },
-      {
-        "key": "ecosystem|blood web islands ssr",
-        "expectation": {
-          "topK": 6,
-          "mustInclude": [
-            "blood-web"
-          ],
-          "expectPath": null,
-          "relevantPaths": []
-        },
-        "ok": true,
-        "recallAtK": 1,
-        "reciprocalRank": 1
-      },
-      {
-        "key": "ecosystem|blood watch census repositories csv",
-        "expectation": {
-          "topK": 6,
-          "mustInclude": [
-            "blood-watch"
-          ],
-          "expectPath": null,
-          "relevantPaths": []
-        },
-        "ok": true,
-        "recallAtK": 1,
-        "reciprocalRank": 1
-      },
-      {
-        "key": "compiler|TLS audit onboarding wycheproof",
-        "expectation": {
-          "topK": 6,
-          "mustInclude": [
-            "tls"
-          ],
-          "expectPath": null,
-          "relevantPaths": []
-        },
-        "ok": true,
-        "recallAtK": 1,
-        "reciprocalRank": 1
-      },
-      {
-        "key": "compiler|compiler invariants canonical owner",
-        "expectation": {
-          "topK": 6,
-          "mustInclude": [
-            "invariant"
-          ],
-          "expectPath": null,
-          "relevantPaths": []
-        },
-        "ok": true,
-        "recallAtK": 1,
-        "reciprocalRank": 1
-      },
-      {
-        "key": "all|homebrew formula install",
-        "expectation": {
-          "topK": 6,
-          "mustInclude": [
-            "brew"
-          ],
-          "expectPath": null,
-          "relevantPaths": []
-        },
-        "ok": true,
-        "recallAtK": 1,
-        "reciprocalRank": 1
-      },
-      {
-        "key": "community|bloodlings exercises",
-        "expectation": {
-          "topK": 6,
-          "mustInclude": [
-            "bloodlings"
-          ],
-          "expectPath": null,
-          "relevantPaths": []
-        },
-        "ok": true,
-        "recallAtK": 1,
-        "reciprocalRank": 0.5
       }
     ]
   }

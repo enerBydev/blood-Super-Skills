@@ -305,6 +305,9 @@ describe('CLI contract: guide/read/route', () => {
 
 describe('CLI contract: eval flags (light)', () => {
   test('eval --json exposes schema and metrics and is deterministic', () => {
+    const routingCount = readJson(join(root, 'evals/routing.json')).cases.length;
+    const goldenCount = readJson(join(root, 'evals/golden-qa.json')).questions.length;
+    const evalTotal = routingCount + goldenCount;
     const res = runCli(['eval', '--json']);
     assert.equal(res.status, 0, res.stderr);
     assert.equal(res.stderr, '');
@@ -312,12 +315,12 @@ describe('CLI contract: eval flags (light)', () => {
     assert.equal(report.schema, 1);
     assert.equal(report.kind, 'bloodlang-eval-report');
     assert.equal(report.ok, true);
-    assert.equal(report.passed, 44);
+    assert.equal(report.passed, evalTotal);
     assert.equal(report.failed, 0);
-    assert.equal(report.total, 44);
+    assert.equal(report.total, evalTotal);
     assert.equal(report.passRate, 1);
-    assert.equal(report.routing.total, 24);
-    assert.equal(report.golden.total, 20);
+    assert.equal(report.routing.total, routingCount);
+    assert.equal(report.golden.total, goldenCount);
     assert.equal(report.metrics.routing.passRate, 1);
     assert.equal(typeof report.metrics.golden.recallAtK, 'number');
     assert.equal(typeof report.metrics.golden.mrr, 'number');
