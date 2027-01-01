@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+  cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -70,6 +70,7 @@ describe('read allowlist: shared lib and symlink jail', () => {
 
   test('resolveReadPath enforces lexical + realpath allowlist against symlinks in a temp root', (t) => {
     const base = mkdtempSync(join(tmpdir(), 'bloodlang-read-root-'));
+    const realBase = realpathSync(base);
     const outside = mkdtempSync(join(tmpdir(), 'bloodlang-read-outside-'));
     t.after(() => { rmSync(base, { recursive: true, force: true }); rmSync(outside, { recursive: true, force: true }); });
     writeRel(base, 'skills/a.md', '# skill\n');
@@ -86,13 +87,13 @@ describe('read allowlist: shared lib and symlink jail', () => {
     symlinkSync(join(outside, 'secret.txt'), join(base, 'knowledge', 'upstream', 'escape.md'));
     symlinkSync(join(outside, 'secret.txt'), join(base, 'root-link.md'));
 
-    assert.equal(resolveReadPath(base, 'skills/a.md'), join(base, 'skills', 'a.md'));
-    assert.equal(resolveReadPath(base, 'knowledge/PROVENANCE.md'), join(base, 'knowledge', 'PROVENANCE.md'));
-    assert.equal(resolveReadPath(base, 'knowledge/upstream/blood-core/docs/guide/ownership.md'), join(base, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide', 'ownership.md'));
-    assert.equal(resolveReadPath(base, 'knowledge/community/doc.md'), join(base, 'knowledge', 'community', 'doc.md'));
-    assert.equal(resolveReadPath(base, 'guide/ownership'), join(base, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide', 'ownership.md'));
-    assert.equal(resolveReadPath(base, 'guide/OWNERSHIP.md'), join(base, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide', 'ownership.md'));
-    assert.equal(resolveReadPath(base, 'skills/prov-link.md'), join(base, 'knowledge', 'PROVENANCE.md'));
+    assert.equal(resolveReadPath(base, 'skills/a.md'), join(realBase, 'skills', 'a.md'));
+    assert.equal(resolveReadPath(base, 'knowledge/PROVENANCE.md'), join(realBase, 'knowledge', 'PROVENANCE.md'));
+    assert.equal(resolveReadPath(base, 'knowledge/upstream/blood-core/docs/guide/ownership.md'), join(realBase, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide', 'ownership.md'));
+    assert.equal(resolveReadPath(base, 'knowledge/community/doc.md'), join(realBase, 'knowledge', 'community', 'doc.md'));
+    assert.equal(resolveReadPath(base, 'guide/ownership'), join(realBase, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide', 'ownership.md'));
+    assert.equal(resolveReadPath(base, 'guide/OWNERSHIP.md'), join(realBase, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide', 'ownership.md'));
+    assert.equal(resolveReadPath(base, 'skills/prov-link.md'), join(realBase, 'knowledge', 'PROVENANCE.md'));
 
     assert.throws(() => resolveReadPath(base, 'skills/file-link.md'), (e) => e instanceof BundlePathError && e.kind === 'forbidden' && /allowlist/.test(e.message));
     assert.throws(() => resolveReadPath(base, 'skills/dir-link/sources.json'), (e) => e instanceof BundlePathError && e.kind === 'forbidden');

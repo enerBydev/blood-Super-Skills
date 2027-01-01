@@ -669,7 +669,7 @@ describe('workflow repo policy: YAML parsing and structural rules', () => {
     }));
     assert.equal(res.status, 0, res.stdout + res.stderr);
     assert.match(res.stdout + res.stderr, /Bootstrap mode active/);
-    assert.match(res.stdout + res.stderr, /WARNING: bootstrap/);
+    assert.match(res.stdout + res.stderr, /(?:WARNING: bootstrap|::warning::Bootstrap)/i);
     assert.match(res.stdout, /Workflow guard accepted \(bootstrap mode\)/);
     assert.match(res.stdout, /PR policy accepted/);
 

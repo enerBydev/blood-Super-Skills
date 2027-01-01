@@ -395,7 +395,10 @@ function auditManifest(repoDir, repo, errors) {
 
 function auditSymlinks(repoDir, repo, errors) {
   const repoRoot = resolve(repoDir);
+  let repoRootReal = repoRoot;
+  try { repoRootReal = realpathSync(repoRoot); } catch { /* keep lexical root */ }
   const inside = (p) => p === repoRoot || p.startsWith(repoRoot + sep);
+  const insideReal = (p) => p === repoRootReal || p.startsWith(repoRootReal + sep);
   const walk = (abs, rel) => {
     for (const name of readdirSync(abs).sort()) {
       if (name === '.git') continue;
@@ -412,7 +415,7 @@ function auditSymlinks(repoDir, repo, errors) {
         } else {
           try {
             const real = realpathSync(childAbs);
-            if (!inside(real)) reason = 'resolves outside the repository';
+            if (!insideReal(real)) reason = 'resolves outside the repository';
           } catch {
             reason = 'broken target';
           }
