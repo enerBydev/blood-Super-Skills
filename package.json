@@ -20,6 +20,7 @@
     "index": "node tools/cli.mjs index",
     "build": "node tools/cli.mjs index",
     "validate": "node tools/cli.mjs validate",
+    "version:check": "node scripts/check-version.mjs",
     "verify": "node tools/cli.mjs verify",
     "scan": "node tools/cli.mjs scan",
     "scan:strict": "node tools/cli.mjs scan --strict",

@@ -26,6 +26,7 @@
       "scripts/audit-docs.mjs",
       "scripts/audit-files.mjs",
       "scripts/check-pr-policy.mjs",
+      "scripts/check-version.mjs",
       "tools/cli.mjs",
       "tools/evals.mjs",
       "tools/ingest.mjs",

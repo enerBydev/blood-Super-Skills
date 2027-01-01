@@ -1,0 +1,59 @@
+name: benchmark
+
+# Weekly benchmark measurement plus anti-regression check against the committed
+# baseline. Read-only repository permissions and no secrets.
+on:
+  schedule:
+    - cron: '15 5 * * 1' # Monday 05:15 UTC, weekly
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Measure benchmarks
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          node tools/cli.mjs bench --json --runs 5 --warmup 2 > reports/bench.json
+          node -e "const fs=require('fs'); const r=JSON.parse(fs.readFileSync('reports/bench.json','utf8')); if (r.ok !== true) { console.error('bench measurement JSON ok != true'); process.exit(1); } console.log('measured benchmarks: ' + Object.keys(r.benchmarks || {}).join(', '));"
+
+      - name: Check benchmark regression
+        run: |
+          set -euo pipefail
+          cli_status=0
+          node tools/cli.mjs bench --check --json --runs 5 --warmup 2 > reports/bench-check.json || cli_status=$?
+          json_status=0
+          node -e "const fs=require('fs'); let r; try { r=JSON.parse(fs.readFileSync('reports/bench-check.json','utf8')); } catch (e) { console.error('bench --check did not produce valid JSON: ' + e.message); process.exit(1); } const b=r.baseline||{}; console.log('bench check ok=' + r.ok + ' attempts=' + (b.attempts ?? '?')); if (!r.ok) { if (b.error) console.error('baseline error: ' + b.error); for (const f of b.failures || []) console.error('regression: ' + f); process.exit(1); } if (r.ok !== true) { console.error('bench check JSON ok != true'); process.exit(1); }" || json_status=$?
+          if [ "$cli_status" -ne 0 ] || [ "$json_status" -ne 0 ]; then
+            echo "::error::Benchmark regression or baseline check failed (cli exit ${cli_status}, json validation exit ${json_status}); see reports/bench-check.json artifact."
+            exit 1
+          fi
+
+      - name: Upload benchmark reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-reports
+          path: reports/bench*.json
+          if-no-files-found: warn
+          retention-days: 30

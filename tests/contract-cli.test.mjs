@@ -236,15 +236,22 @@ describe('CLI contract: guide/read/route', () => {
     }
   });
 
-  test('read rejects missing files, directories, traversal, absolute paths and symlink escapes', (t) => {
-    const missing = runCli(['read', 'no-such-file.md']);
+  test('read rejects missing allowed files, directories, disallowed paths, traversal, absolute paths and symlink escapes', (t) => {
+    const missing = runCli(['read', 'skills/no-such-file.md']);
     assert.equal(missing.status, 2);
-    assert.match(missing.stderr, /not found: no-such-file\.md/);
+    assert.match(missing.stderr, /not found: skills\/no-such-file\.md/);
     assert.equal(missing.stdout, '');
 
-    const dir = runCli(['read', 'tests']);
+    for (const disallowed of ['no-such-file.md', 'tests']) {
+      const res = runCli(['read', disallowed]);
+      assert.equal(res.status, 2, disallowed);
+      assert.equal(res.stdout, '', disallowed);
+      assert.match(res.stderr, /read allowlist/, disallowed);
+    }
+
+    const dir = runCli(['read', 'skills/bloodlang']);
     assert.equal(dir.status, 2);
-    assert.match(dir.stderr, /not found: tests/);
+    assert.match(dir.stderr, /not found: skills\/bloodlang/);
 
     for (const p of [
       '../../etc/passwd',
@@ -268,13 +275,22 @@ describe('CLI contract: guide/read/route', () => {
     const secret = join(outsideDir, 'secret.txt');
     writeFileSync(secret, 'CLI_SYMLINK_SECRET_TOKEN\n', 'utf8');
     const linkName = '.tmp-cli-symlink-' + process.pid + '-' + Date.now();
-    const linkPath = join(root, linkName);
+    const linkPath = join(root, 'skills', linkName);
     symlinkSync(secret, linkPath);
     t.after(() => rmSync(linkPath, { force: true }));
-    const escaped = runCli(['read', linkName]);
+    const escaped = runCli(['read', 'skills/' + linkName]);
     assert.equal(escaped.status, 2);
     assert.match(escaped.stderr, /escapes the knowledge root/);
     assert.ok(!escaped.stdout.includes('CLI_SYMLINK_SECRET_TOKEN'));
+
+    const rootLinkName = '.tmp-cli-root-symlink-' + process.pid + '-' + Date.now();
+    const rootLinkPath = join(root, rootLinkName);
+    symlinkSync(secret, rootLinkPath);
+    t.after(() => rmSync(rootLinkPath, { force: true }));
+    const deniedLink = runCli(['read', rootLinkName]);
+    assert.equal(deniedLink.status, 2);
+    assert.match(deniedLink.stderr, /read allowlist/);
+    assert.ok(!deniedLink.stdout.includes('CLI_SYMLINK_SECRET_TOKEN'));
   });
 
   test('route returns JSON and validates task bounds', () => {

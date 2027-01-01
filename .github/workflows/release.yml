@@ -1,0 +1,230 @@
+name: release
+
+# Creates the GitHub Release for an existing vX.Y.Z tag with the full gate,
+# npm tarball, SHA256SUMS and a deterministic SBOM JSON. It never creates tags
+# and never publishes to npm: tagging stays a human decision.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to release (vX.Y.Z); defaults to the tag ref or v<VERSION>'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          submodules: false
+          persist-credentials: false
+
+      - name: Resolve and verify release tag
+        id: tag
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-}"
+          if [ -z "$tag" ]; then
+            if [ "$REF_TYPE" = "tag" ]; then
+              tag="$REF_NAME"
+            else
+              version="$(tr -d '[:space:]' < VERSION)"
+              tag="v${version}"
+            fi
+          fi
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release tag: ${tag} (expected vX.Y.Z)"
+            exit 1
+          fi
+          if ! git rev-parse --verify --quiet "refs/tags/${tag}^{commit}" >/dev/null; then
+            echo "::error::Tag ${tag} does not exist; push the tag before running the release workflow."
+            exit 1
+          fi
+          git checkout --detach "refs/tags/${tag}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Initialize public docs submodule
+        run: git submodule update --init docs/public
+
+      - name: Check version coherence and tag
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: node scripts/check-version.mjs --tag "$TAG" --json
+
+      - name: Release gate
+        run: |
+          set -euo pipefail
+          npm test
+          node tools/cli.mjs validate
+          node tools/cli.mjs eval --check --holdout
+          node tools/cli.mjs index --check
+          node tools/cli.mjs verify
+          node tools/cli.mjs scan --strict
+          npm run audit:files
+          npm run docs:audit:public
+          npm run test:coverage
+          npm run package:smoke
+
+      - name: Build release artifacts (tarball, SHA256SUMS, deterministic SBOM)
+        id: artifacts
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          npm pack --json --pack-destination dist > "$RUNNER_TEMP/npm-pack.json"
+          TARBALL="$(PACK_JSON="$RUNNER_TEMP/npm-pack.json" node -e "const fs=require('fs'); const data=JSON.parse(fs.readFileSync(process.env.PACK_JSON,'utf8')); const info=Array.isArray(data) ? data[0] : (data['blood-super-skills'] || Object.values(data)[0]); if (!info || !info.filename) { console.error('could not read npm pack output'); process.exit(1); } process.stdout.write(info.filename);")"
+          if [ ! -f "dist/${TARBALL}" ]; then
+            echo "::error::npm pack did not produce dist/${TARBALL}"
+            exit 1
+          fi
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          SBOM="blood-super-skills-${VERSION}.sbom.json"
+          EXTRACT_DIR="$RUNNER_TEMP/sbom-extract"
+          rm -rf "$EXTRACT_DIR"
+          mkdir -p "$EXTRACT_DIR"
+          tar -xzf "dist/${TARBALL}" -C "$EXTRACT_DIR"
+          DIST_DIR="$PWD/dist" EXTRACT_DIR="$EXTRACT_DIR" TARBALL="$TARBALL" SBOM="$SBOM" VERSION="$VERSION" node --input-type=module - <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+          import { join, relative, sep } from 'node:path';
+
+          const distDir = process.env.DIST_DIR;
+          const pkgRoot = join(process.env.EXTRACT_DIR, 'package');
+          const tarball = process.env.TARBALL;
+          const sbomName = process.env.SBOM;
+          const version = process.env.VERSION;
+          const walk = (dir) => {
+            const out = [];
+            for (const name of readdirSync(dir).sort()) {
+              const abs = join(dir, name);
+              const st = statSync(abs);
+              if (st.isDirectory()) out.push(...walk(abs));
+              else if (st.isFile()) out.push(abs);
+            }
+            return out;
+          };
+          const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+          const archive = readFileSync(join(distDir, tarball));
+          const files = walk(pkgRoot).map((abs) => {
+            const rel = relative(pkgRoot, abs).split(sep).join('/');
+            const bytes = readFileSync(abs);
+            return { path: rel, sha256: sha256(bytes), bytes: bytes.length };
+          }).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+          const sbom = {
+            schema: 1,
+            bomFormat: 'blood-super-skills-sbom',
+            tool: { name: 'blood-super-skills-release', version },
+            package: { name: 'blood-super-skills', version },
+            archive: { file: tarball, sha256: sha256(archive), bytes: archive.length },
+            files,
+          };
+          writeFileSync(join(distDir, sbomName), JSON.stringify(sbom, null, 2) + '\n', 'utf8');
+          NODE
+          (cd dist && sha256sum "$TARBALL" "$SBOM" | LC_ALL=C sort -k2 > SHA256SUMS)
+          echo "tarball=${TARBALL}" >> "$GITHUB_OUTPUT"
+          echo "sbom=${SBOM}" >> "$GITHUB_OUTPUT"
+          ls -l dist
+
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          TAG="$TAG" NOTES_FILE="$PWD/dist/release-notes.md" node --input-type=module - <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const tag = process.env.TAG;
+          const version = tag.replace(/^v/, '');
+          const lines = readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/);
+          const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const headingRe = new RegExp('^##\\s+\\[?v?' + escaped + '\\]?(?=\\s|$)');
+          let start = -1;
+          for (let i = 0; i < lines.length; i++) {
+            if (headingRe.test(lines[i])) { start = i; break; }
+          }
+          if (start < 0) { console.error('CHANGELOG.md has no section for ' + version); process.exit(1); }
+          let end = lines.length;
+          for (let i = start + 1; i < lines.length; i++) {
+            if (/^##\s+/.test(lines[i])) { end = i; break; }
+          }
+          const body = lines.slice(start, end).join('\n').trim();
+          if (!body) { console.error('empty changelog section for ' + version); process.exit(1); }
+          writeFileSync(process.env.NOTES_FILE, body + '\n', 'utf8');
+          NODE
+
+      - name: Create GitHub Release and verify assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          TARBALL: ${{ steps.artifacts.outputs.tarball }}
+          SBOM: ${{ steps.artifacts.outputs.sbom }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; comparing existing assets against freshly generated artifacts."
+          else
+            gh release create "$TAG" \
+              "dist/${TARBALL}" \
+              dist/SHA256SUMS \
+              "dist/${SBOM}" \
+              --repo "$REPO" \
+              --title "$TAG" \
+              --notes-file dist/release-notes.md \
+              --verify-tag
+          fi
+          ASSETS="$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name')"
+          MISSING=0
+          for asset in "$TARBALL" SHA256SUMS "$SBOM"; do
+            if ! printf '%s\n' "$ASSETS" | grep -Fxq "$asset"; then
+              echo "::error::Release ${TAG} is missing asset ${asset}"
+              MISSING=1
+            fi
+          done
+          if [ "$MISSING" -ne 0 ]; then
+            exit 1
+          fi
+          VERIFY_DIR="$RUNNER_TEMP/release-verify"
+          rm -rf "$VERIFY_DIR"
+          mkdir -p "$VERIFY_DIR"
+          gh release download "$TAG" --repo "$REPO" --dir "$VERIFY_DIR" -p "$TARBALL" -p SHA256SUMS -p "$SBOM"
+          for spec in "dist/${TARBALL}:${TARBALL}" "dist/SHA256SUMS:SHA256SUMS" "dist/${SBOM}:${SBOM}"; do
+            local_path="${spec%%:*}"
+            asset_name="${spec#*:}"
+            if [ ! -f "$local_path" ] || [ ! -f "${VERIFY_DIR}/${asset_name}" ]; then
+              echo "::error::Release ${TAG} verification could not find local or downloaded file for ${asset_name}"
+              exit 1
+            fi
+            expected="$(sha256sum "$local_path" | awk '{print $1}')"
+            actual="$(sha256sum "${VERIFY_DIR}/${asset_name}" | awk '{print $1}')"
+            if [ "$expected" != "$actual" ]; then
+              echo "::error::Release ${TAG} asset ${asset_name} differs from freshly generated artifact (local ${expected}, remote ${actual})"
+              exit 1
+            fi
+            echo "verified ${asset_name} sha256 ${actual}"
+          done
+          (cd "$VERIFY_DIR" && sha256sum -c SHA256SUMS)
+          echo "Release ${TAG} verified: assets match freshly generated tarball, SHA256SUMS and SBOM."
+          gh release view "$TAG" --repo "$REPO" --json tagName,url,assets --jq '{tag: .tagName, url: .url, assets: [.assets[].name]}'
