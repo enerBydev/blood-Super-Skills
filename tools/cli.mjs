@@ -7,7 +7,7 @@ import { P, readJson, resolveBundlePath, BundlePathError } from './lib.mjs';
 import { loadIndex, search, SCOPE_NAMES } from '../mcp/search.mjs';
 import { buildIndex } from '../mcp/build-index.mjs';
 import { runIngest } from './ingest.mjs';
-import { routeTask, serve } from '../mcp/server.mjs';
+import { routeTask, serve, GUIDE_TOPIC_RE, GUIDE_TOPIC_MAX } from '../mcp/server.mjs';
 import { createObservability, redactArgv, resolveObservabilityDir, sanitizeText } from './lib/observability.mjs';
 import { validateBundle, checkIndex } from './observability/checks.mjs';
 import { evaluateCases, buildBaseline, writeBaseline, checkBaselines, BASELINE_FILES } from './evals.mjs';
@@ -59,7 +59,12 @@ function parseOptions({ booleans = [], values = [] } = {}) {
   const pos = [];
   for (let i = 0; i < rest.length; i++) {
     const tok = rest[i];
-    if (!tok.startsWith('--')) { pos.push(tok); continue; }
+    if (tok === '--') { pos.push(...rest.slice(i + 1)); break; }
+    if (!tok.startsWith('--')) {
+      if (tok.startsWith('-') && tok !== '-') return { error: `unknown flag: ${tok}` };
+      pos.push(tok);
+      continue;
+    }
     const eq = tok.indexOf('=');
     const name = eq >= 0 ? tok.slice(2, eq) : tok.slice(2);
     if (boolSet.has(name)) {
@@ -100,8 +105,9 @@ function help() {
 Usage:
   bloodlang status                         Bundle version, Blood release, counts
   bloodlang search <query...> [--scope s] [--limit n]
-  bloodlang guide [topic]                  Official blood guide card (or list)
-  bloodlang read <root-relative-path>      Read a bundled document
+  bloodlang guide [topic]                  Official blood guide card (or list; slug <=64 chars)
+  bloodlang read <root-relative-path> [--max-chars n]
+                                           Read a bundled document (CLI max-chars 1..60000; MCP 500..60000; truncation notice is additive)
   bloodlang route <task description...>    Deterministic skill router
   bloodlang index [--check]                Build BM25 index (or verify it is fresh)
   bloodlang sync                           Fetch + verify upstream, rebuild index (CI)
@@ -125,6 +131,7 @@ Eval flags: --json, --check (compare against evals/baseline*.json), --accept --n
 evals/baseline.json; refuses failing cases; add --holdout to also write evals/baseline-holdout.json),
 --override --reason "..." (documented exception for --check), --holdout (include evals/holdout.json
 when present; skipped with a note when absent).
+Option parsing: -- ends flag parsing (remaining tokens are positional); unknown -x/--x flags exit 2.
 Test option: monitor, bench, report, pipeline and eval accept --root <dir> to inspect a fixture bundle.`);
 }
 
@@ -172,7 +179,9 @@ function cmdGuide() {
   const o = parseOptions({ booleans: [], values: [] });
   if (o.error) usageError(o.error);
   if (o.pos.length > 1) usageError('guide accepts at most one topic');
-  const topic = o.pos[0] ?? 'list';
+  const topic = (o.pos[0] ?? 'list').trim().toLowerCase();
+  if (topic.length > GUIDE_TOPIC_MAX) usageError(`invalid topic: too long (max ${GUIDE_TOPIC_MAX} chars)`);
+  if (!GUIDE_TOPIC_RE.test(topic)) usageError(`invalid topic: use lowercase letters, digits and hyphens (max ${GUIDE_TOPIC_MAX} chars)`);
   const topics = readJson(join(P.root, 'shared', 'guide-topics.json')).topics;
   if (topic === 'list') {
     for (const [id, title] of topics) console.log(`${id.padEnd(13)} ${title}`);
@@ -261,6 +270,7 @@ function printEvalHuman(out, report) {
     else if (out.check.status === 'override') console.error(`baseline check: OVERRIDDEN (${out.check.overrideReason})`);
     else {
       console.error('baseline check: FAILED');
+      if (out.override?.rejected) console.error(`baseline check: override rejected: ${out.override.error}`);
       for (const r of out.check.regressions) console.error(`  - [${r.set}/${r.kind}] ${r.message}`);
     }
   }
@@ -319,10 +329,22 @@ function cmdEval() {
     exitCode = 0;
   } else if (o.flags.check) {
     const check = checkBaselines({ root, report, holdout: Boolean(o.flags.holdout) });
+    const reason = o.flags.override ? String(o.vals.reason).trim() : null;
+    const OVERRIDABLE_KINDS = new Set(['metric-regression', 'case-removed', 'case-changed', 'case-regressed', 'metric-missing']);
     let override = null;
+    let overrideRejected = null;
     if (!check.ok && o.flags.override) {
-      override = { active: true, reason: String(o.vals.reason).trim(), regressions: check.regressions };
-      out.override = override;
+      const blocked = check.regressions.filter((r) => !OVERRIDABLE_KINDS.has(r.kind));
+      if (blocked.length) {
+        const kinds = [...new Set(blocked.map((r) => `${r.set ?? 'baseline'}:${r.kind}`))];
+        overrideRejected = `--override cannot mask ${kinds.join(', ')}; fix or regenerate the baseline first`;
+      } else {
+        override = { active: true, reason, regressions: check.regressions };
+      }
+    }
+    if (override) out.override = override;
+    if (overrideRejected) {
+      out.override = { active: false, rejected: true, reason, error: overrideRejected, regressions: check.regressions };
     }
     if (!report.ok) exitCode = 1;
     else if (!check.ok && !override) exitCode = 1;
@@ -333,6 +355,7 @@ function cmdEval() {
       checks: check.checks,
       regressions: check.regressions,
       ...(override ? { overrideReason: override.reason } : {}),
+      ...(overrideRejected ? { overrideRejected } : {}),
     };
   }
   if (o.flags.json) console.log(JSON.stringify(out, null, 2));

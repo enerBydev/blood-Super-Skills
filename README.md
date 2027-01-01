@@ -111,7 +111,7 @@ node tools/cli.mjs sync && npm test && node tools/cli.mjs validate
 
 ```bash
 npm test                 # node:test: contratos CLI/MCP, búsqueda/router, determinismo, evals, cobertura, docs audit, gobernanza
-npm run test:coverage    # cobertura nativa Node (requiere Node ≥22; CI Node 24) con umbrales de shared/quality-baseline.json
+npm run test:coverage    # cobertura nativa Node (runtime/tests Node ≥20; cobertura requiere Node ≥22, CI Node 24) con umbrales de shared/quality-baseline.json
 npm run eval             # 24 rutas + 20 golden-QA (44/44 en el snapshot actual)
 npm run eval:check       # compara contra evals/baseline.json y falla ante cualquier regresión
 node tools/cli.mjs eval --json --holdout  # métricas reproducibles; holdout opcional (se omite con aviso si no existe)
@@ -123,9 +123,9 @@ npm run docs:audit       # federación docs: .gitmodules, manifiestos, enlaces y
 
 El índice es **determinista**: reconstruirlo produce secciones idénticas; el test de determinismo lo comprueba.
 
-El harness de evals (`tools/evals.mjs`) emite métricas por set (`total`, `passed`, `failed`, `passRate`, `recall@k` y `MRR` para QA), baseline versionado sin timestamps en `evals/baseline.json` (y `evals/baseline-holdout.json` cuando exista `evals/holdout.json`) y falla en `--check` ante regresiones de métricas, casos eliminados o expectativas cambiadas. `--accept --note "..."` actualiza el baseline solo si todos los casos pasan (`--holdout` añade también `evals/baseline-holdout.json`); `--override --reason "..."` documenta una excepción en `--check` sin ocultar fallos de casos. Schema QA: `mustInclude`, `expectPath`/`relevantPaths` (substring de ruta), `topK` (1..50, default 6).
+El harness de evals (`tools/evals.mjs`) emite métricas por set (`total`, `passed`, `failed`, `passRate`, `recall@k` y `MRR` para QA), baseline versionado sin timestamps en `evals/baseline.json` (schema 2 con recall@k/MRR por caso; `evals/baseline-holdout.json` cuando exista `evals/holdout.json`) y falla en `--check` ante regresiones de métricas/casos, casos eliminados, expectativas cambiadas o baselines corruptos/inconsistentes. Los sets routing/golden deben ser no vacíos; `evals/holdout.json` valida estrictamente sus campos y rechaza duplicados con golden. `--accept --note "..."` actualiza el baseline solo si todos los casos pasan (`--holdout` añade también `evals/baseline-holdout.json`); `--override --reason "..."` solo puede documentar regresiones de métricas/casos en un baseline válido y nunca oculta baselines ausentes/corruptos ni fallos de casos. Schema QA: `mustInclude`, `expectPath`/`relevantPaths` (substring de ruta), `topK` (1..50, default 6).
 
-La cobertura se mide con `npm run test:coverage` (Node ≥22) sobre `tools/**`, `mcp/**` y `scripts/audit-docs.mjs`, sin exclusiones de código; el baseline medido y los umbrales (líneas/ramas/funciones) viven en `shared/quality-baseline.json` sin timestamps, y `tests/coverage-gate.test.mjs` comprueba que el gate falla por debajo del umbral.
+La cobertura se mide con `npm run test:coverage` (Node ≥22; runtime/tests requieren Node ≥20) sobre `tools/**`, `mcp/**` y `scripts/**`, excluyendo explícitamente solo los entry scripts declarados con motivo en `shared/quality-baseline.json`: `tools/register-mcp.mjs`, `tools/smoke-mcp.mjs` y `scripts/run-coverage.mjs`. El baseline incluye la lista `instrumented` y los umbrales (líneas/ramas/funciones) sin timestamps; el runner falla cerrado si no mide archivos, si hay deriva de instrumentación o si `NODE_OPTIONS`/`NODE_V8_COVERAGE` intentan inyectar opciones de cobertura; `tests/coverage-gate.test.mjs` comprueba umbrales, exclusiones y consistencia (y se omite explícitamente en Node <22; `npm test` sigue siendo válido en Node ≥20).
 
 La documentación pública vive en el submódulo `docs/public` y la interna en el submódulo privado `docs/internal`; consulta [`docs/README.md`](docs/README.md) para inicialización, clasificación público/internal y actualización pin por commit.
 
@@ -172,7 +172,7 @@ blood-super-skill/
 
 ## 7. Avisos de seguridad
 
-Blood es **pre-alpha**; el checker de ownership tiene huecos conocidos y la **criptografía/TLS no está auditada**. Esta skill replica esos avisos y no eleva ninguna garantía. **No se abren PRs ni issues externos en `anomalyco/blood`**. Los paquetes `knowledge/` son datos estáticos; el servidor MCP y `bloodlang read` son locales y de solo lectura, solo leen archivos dentro del bundle (jail léxico + `realpath` que rechaza rutas absolutas, *path traversal*, backslashes y escapes por symlink) y validan los límites de entrada; la allowlist estricta de lectura está planificada para `v0.2.0` (#8 / ISS-006).
+Blood es **pre-alpha**; el checker de ownership tiene huecos conocidos y la **criptografía/TLS no está auditada**. Esta skill replica esos avisos y no eleva ninguna garantía. **No se abren PRs ni issues externos en `anomalyco/blood`**. Los paquetes `knowledge/` son datos estáticos; el servidor MCP y `bloodlang read` son locales y de solo lectura, solo leen archivos dentro del bundle (jail léxico + `realpath` que rechaza rutas absolutas, *path traversal*, backslashes, NUL y escapes por symlink) y validan límites: search query ≤500, scope enum, limit 1..50, route ≤2000, guide slug ≤64; `maxChars` es 1..60000 en CLI read y 500..60000 en MCP read (el aviso de truncado se añade de forma aditiva); MCP rechaza argumentos desconocidos y CLI rechaza flags `-x`/`--x` desconocidos (`--` termina el parseo de flags). La allowlist estricta de lectura está planificada para `v0.2.0` (#8 / ISS-006).
 
 ## Licencia
 

@@ -185,15 +185,51 @@ describe('eval harness: metrics and schema', () => {
       [{ q: 'x', expectPath: '' }, /expectPath must be a non-empty string/],
       [{ q: 'x', relevantPaths: [42] }, /relevantPaths must be an array/],
     ]) {
-      setJson(dir, 'evals/routing.json', { cases: [] });
+      setJson(dir, 'evals/routing.json', { cases: [{ task: 'make a film in bloodshot', expect: 'bloodlang-ecosystem' }] });
       setJson(dir, 'evals/golden-qa.json', { questions: [question] });
       assert.throws(() => evaluateCases({ root: dir }), pattern, JSON.stringify(question));
     }
+
+    const emptyRouting = makeFixture(t, { routing: [] });
+    assert.throws(() => evaluateCases({ root: emptyRouting }), /at least one routing case required/);
+    const emptyGolden = makeFixture(t, { questions: [] });
+    assert.throws(() => evaluateCases({ root: emptyGolden }), /at least one question required/);
 
     const emptyHoldout = makeFixture(t, { holdout: { note: 'empty' } });
     assert.throws(() => evaluateCases({ root: emptyHoldout, holdout: true }), /no routing cases or questions found/);
     const badHoldout = makeFixture(t, { holdout: '{ bad json' });
     assert.throws(() => evaluateCases({ root: badHoldout, holdout: true }), /invalid JSON in evals\/holdout\.json/);
+
+    for (const [payload, pattern] of [
+      [{ routing: 'bad' }, /routing must be an array/],
+      [{ routing: 'bad', questions: [{ q: 'effects needs fails', scope: 'guide', mustInclude: ['effects'] }] }, /routing must be an array/],
+      [{ routing: { cases: 'bad' } }, /routing must be an array/],
+      [{ questions: { q: 'x' } }, /questions must be an array/],
+      [{ golden: 'bad' }, /golden must be an array/],
+      [{ golden: { questions: 'bad' } }, /golden must be an array/],
+      [{ qa: 'bad' }, /qa must be an array/],
+      [{ cases: 'bad' }, /cases must be an array/],
+      [{ cases: [{ foo: 1 }] }, /neither a routing case nor a question/],
+      [{ cases: [{ task: 'x', q: 'y' }] }, /mixes routing and question fields/],
+      [{ routing: [{ task: 'x' }] }, /expect must be a non-empty string/],
+      [{ questions: [{ q: 'x', topK: 0 }] }, /topK must be an integer/],
+    ]) {
+      const bad = makeFixture(t, { holdout: payload });
+      assert.throws(() => evaluateCases({ root: bad, holdout: true }), pattern, JSON.stringify(payload));
+    }
+
+    const dupRoutingHoldout = makeFixture(t, {
+      holdout: { routing: [{ task: 'make a film in bloodshot', expect: 'bloodlang-ecosystem' }] },
+    });
+    assert.throws(() => evaluateCases({ root: dupRoutingHoldout, holdout: true }), /duplicate routing case\(s\) from golden/);
+    const dupQuestionHoldout = makeFixture(t, {
+      holdout: { questions: [{ q: 'ownership borrows views', scope: 'guide', mustInclude: ['ownership'] }] },
+    });
+    assert.throws(() => evaluateCases({ root: dupQuestionHoldout, holdout: true }), /duplicate question\(s\) from golden/);
+    const distinctScopeHoldout = makeFixture(t, {
+      holdout: { questions: [{ q: 'ownership borrows views', scope: 'all', mustInclude: ['ownership'] }] },
+    });
+    assert.equal(evaluateCases({ root: distinctScopeHoldout, holdout: true }).holdout.passed, 1);
   });
 
   test('evaluateBundle keeps backward-compatible shape', (t) => {
@@ -219,7 +255,7 @@ describe('eval harness: baselines', () => {
     const dir = makeFixture(t);
     const report = evaluateCases({ root: dir });
     const baseline = buildBaseline(report, { setName: 'golden', note: 'fixture baseline v1' });
-    assert.equal(baseline.schema, 1);
+    assert.equal(baseline.schema, 2);
     assert.equal(baseline.kind, 'bloodlang-eval-baseline');
     assert.equal(baseline.set, 'golden');
     assert.equal(baseline.note, 'fixture baseline v1');
@@ -234,8 +270,14 @@ describe('eval harness: baselines', () => {
     assert.deepEqual(baseline.cases.golden[0].expectation, {
       topK: 6, mustInclude: ['ownership'], expectPath: null, relevantPaths: [],
     });
+    assert.equal(baseline.cases.golden[0].recallAtK, 1);
+    assert.equal(baseline.cases.golden[0].reciprocalRank, 1);
 
     assert.throws(() => buildBaseline(report, { setName: 'golden' }), /note is required/);
+    const emptyRoutingReport = { ...report, routing: { ...report.routing, total: 0, cases: [] }, metrics: { ...report.metrics } };
+    assert.throws(() => buildBaseline(emptyRoutingReport, { setName: 'golden', note: 'x' }), /non-empty routing and golden/);
+    const emptyHoldoutReport = { ...report, holdout: { present: true, skipped: false, routing: { total: 0, cases: [], metrics: {} }, golden: { total: 0, cases: [], metrics: {} }, metrics: { overall: { total: 0, passed: 0, failed: 0, passRate: 0 } } } };
+    assert.throws(() => buildBaseline(emptyHoldoutReport, { setName: 'holdout', note: 'x' }), /at least one case/);
     assert.throws(() => buildBaseline(report, { setName: 'golden', note: '   ' }), /note is required/);
     assert.throws(() => buildBaseline(report, { setName: 'golden', note: 'x'.repeat(501) }), /note too long/);
     assert.throws(() => buildBaseline(report, { setName: 'holdout', note: 'x' }), /holdout set is not present/);
@@ -263,7 +305,7 @@ describe('eval harness: baselines', () => {
     const report = evaluateCases({ root: dir });
     const base = buildBaseline(report, { setName: 'golden', note: 'fixture baseline v1' });
     assert.deepEqual(validateBaseline(base), []);
-    assert.ok(validateBaseline({ ...base, schema: 2 }).length > 0);
+    assert.ok(validateBaseline({ ...base, schema: 1 }).length > 0);
     assert.ok(validateBaseline({ ...base, kind: 'other' }).length > 0);
     assert.ok(validateBaseline({ ...base, set: 'other' }).length > 0);
     assert.ok(validateBaseline({ ...base, note: '  ' }).length > 0);
@@ -286,10 +328,41 @@ describe('eval harness: baselines', () => {
     const badCase = JSON.parse(JSON.stringify(base));
     badCase.cases.routing[0] = { key: true, ok: 'yes' };
     assert.ok(validateBaseline(badCase).some((e) => /malformed/.test(e)));
+
+    const recallTamper = JSON.parse(JSON.stringify(base));
+    recallTamper.metrics.golden.recallAtK = 0;
+    recallTamper.metrics.overall.recallAtK = 0;
+    assert.ok(validateBaseline(recallTamper).some((e) => /recallAtK inconsistent with cases/.test(e)));
+    const mrrTamper = JSON.parse(JSON.stringify(base));
+    mrrTamper.metrics.golden.mrr = 0;
+    mrrTamper.metrics.overall.mrr = 0;
+    assert.ok(validateBaseline(mrrTamper).some((e) => /mrr inconsistent with cases/.test(e)));
+    const caseRecallTamper = JSON.parse(JSON.stringify(base));
+    caseRecallTamper.cases.golden[0].recallAtK = 0;
+    assert.ok(validateBaseline(caseRecallTamper).some((e) => /inconsistent with cases/.test(e)));
+    const badRecallCase = JSON.parse(JSON.stringify(base));
+    badRecallCase.cases.golden[0].recallAtK = 'high';
+    assert.ok(validateBaseline(badRecallCase).some((e) => /missing recallAtK\/reciprocalRank/.test(e)));
+    const missingRecall = JSON.parse(JSON.stringify(base));
+    delete missingRecall.cases.golden[0].reciprocalRank;
+    assert.ok(validateBaseline(missingRecall).some((e) => /missing recallAtK\/reciprocalRank/.test(e)));
+
+    const emptyBaseline = JSON.parse(JSON.stringify(base));
+    emptyBaseline.cases.routing = [];
+    emptyBaseline.metrics.routing = { total: 0, passed: 0, failed: 0, passRate: 0 };
+    emptyBaseline.cases.golden = [];
+    emptyBaseline.metrics.golden = { total: 0, passed: 0, failed: 0, passRate: 0, recallAtK: 0, mrr: 0 };
+    emptyBaseline.metrics.overall = { total: 0, passed: 0, failed: 0, passRate: 0 };
+    assert.ok(validateBaseline(emptyBaseline).some((e) => /non-empty routing/.test(e)));
+    assert.ok(validateBaseline(emptyBaseline).some((e) => /non-empty golden/.test(e)));
   });
 
   test('compareBaseline accepts identical runs and rejects metric/case/expectation regressions', (t) => {
     const dir = makeFixture(t, {
+      routing: [
+        { task: 'make a film in bloodshot', expect: 'bloodlang-ecosystem' },
+        { task: 'explain ownership borrows', expect: 'bloodlang-language' },
+      ],
       questions: [
         { q: 'ownership borrows views', scope: 'guide', mustInclude: ['ownership'] },
         { q: 'effects needs fails', scope: 'guide', mustInclude: ['effects'] },
@@ -328,8 +401,17 @@ describe('eval harness: baselines', () => {
     assert.equal(regWeak.ok, false);
     assert.ok(regWeak.regressions.some((r) => r.kind === 'case-changed' && /expectation changed/.test(r.message)));
 
+    // per-case recall/MRR regression is detected even when pass/fail is unchanged
+    const lowerRecall = JSON.parse(JSON.stringify(report));
+    lowerRecall.golden.cases[0].recallAtK = 0.5;
+    lowerRecall.golden.cases[0].reciprocalRank = 0.5;
+    const regRecall = compareBaseline(base, lowerRecall, { setName: 'golden' });
+    assert.equal(regRecall.ok, false);
+    assert.ok(regRecall.regressions.some((r) => r.kind === 'case-regressed' && /recallAtK regressed/.test(r.message)));
+    assert.ok(regRecall.regressions.some((r) => r.kind === 'case-regressed' && /MRR regressed/.test(r.message)));
+
     // removing a case is a regression
-    setJson(dir, 'evals/routing.json', { cases: [] });
+    setJson(dir, 'evals/routing.json', { cases: [{ task: 'explain ownership borrows', expect: 'bloodlang-language' }] });
     setJson(dir, 'evals/golden-qa.json', {
       questions: [
         { q: 'ownership borrows views', scope: 'guide', mustInclude: ['ownership'] },
@@ -447,6 +529,18 @@ describe('eval harness: CLI flow', () => {
     assert.equal(beforeHuman.status, 1);
     assert.match(beforeHuman.stderr, /baseline check: FAILED/);
 
+    const overrideMissing = runEval(['--root', dir, '--check', '--override', '--reason', 'should not mask missing baseline', '--json']);
+    assert.equal(overrideMissing.status, 1, 'override must not mask a missing baseline');
+    const overrideMissingJson = JSON.parse(overrideMissing.stdout);
+    assert.equal(overrideMissingJson.check.status, 'failed');
+    assert.equal(overrideMissingJson.override.active, false);
+    assert.equal(overrideMissingJson.override.rejected, true);
+    assert.match(overrideMissingJson.override.error, /cannot mask/);
+    assert.match(overrideMissingJson.check.overrideRejected, /cannot mask/);
+    const overrideMissingHuman = runEval(['--root', dir, '--check', '--override', '--reason', 'should not mask missing baseline']);
+    assert.equal(overrideMissingHuman.status, 1);
+    assert.match(overrideMissingHuman.stderr, /override rejected/);
+
     for (const args of [
       ['--root', dir, '--accept'],
       ['--root', dir, '--accept', '--note', '   '],
@@ -510,10 +604,42 @@ describe('eval harness: CLI flow', () => {
     assert.ok(JSON.parse(tamperedMetrics.stdout).check.regressions.some((r) => r.kind === 'baseline-invalid'));
 
     writeFileSync(baselinePath, raw, 'utf8');
+    const recallTampered = JSON.parse(JSON.stringify(base));
+    recallTampered.metrics.golden.recallAtK = 0;
+    recallTampered.metrics.golden.mrr = 0;
+    recallTampered.metrics.overall.recallAtK = 0;
+    recallTampered.metrics.overall.mrr = 0;
+    writeFileSync(baselinePath, JSON.stringify(recallTampered, null, 2) + '\n', 'utf8');
+    const tamperedRecall = runEval(['--root', dir, '--check', '--json']);
+    assert.equal(tamperedRecall.status, 1);
+    assert.ok(JSON.parse(tamperedRecall.stdout).check.regressions.some((r) => r.kind === 'baseline-invalid' && /recallAtK|mrr/.test(r.message)));
+    const overrideTampered = runEval(['--root', dir, '--check', '--override', '--reason', 'should not mask tampered baseline', '--json']);
+    assert.equal(overrideTampered.status, 1);
+    assert.equal(JSON.parse(overrideTampered.stdout).override.rejected, true);
+
+    writeFileSync(baselinePath, raw, 'utf8');
     writeFileSync(baselinePath, '{ bad json', 'utf8');
     const corrupted = runEval(['--root', dir, '--check', '--json']);
     assert.equal(corrupted.status, 1);
     assert.ok(JSON.parse(corrupted.stdout).check.regressions.some((r) => /invalid baseline/.test(r.message)));
+    const overrideCorrupt = runEval(['--root', dir, '--check', '--override', '--reason', 'should not mask corrupt baseline', '--json']);
+    assert.equal(overrideCorrupt.status, 1);
+    assert.equal(JSON.parse(overrideCorrupt.stdout).override.rejected, true);
+  });
+
+  test('empty golden/routing sets fail eval and are never accepted', (t) => {
+    for (const [opts, pattern] of [
+      [{ routing: [] }, /at least one routing case required/],
+      [{ questions: [] }, /at least one question required/],
+    ]) {
+      const dir = makeFixture(t, opts);
+      const res = runEval(['--root', dir, '--json']);
+      assert.equal(res.status, 1);
+      assert.match(res.stderr, pattern);
+      const accept = runEval(['--root', dir, '--accept', '--note', 'empty set baseline']);
+      assert.equal(accept.status, 1);
+      assert.equal(existsSync(join(dir, BASELINE_FILES.golden)), false);
+    }
   });
 
   test('accept refuses failing eval cases and does not write a baseline', (t) => {
@@ -534,14 +660,19 @@ describe('eval harness: CLI flow', () => {
   });
 
   test('regressions fail --check, --override documents exceptions, override never hides case failures', (t) => {
-    const dir = makeFixture(t);
+    const dir = makeFixture(t, {
+      routing: [
+        { task: 'make a film in bloodshot', expect: 'bloodlang-ecosystem' },
+        { task: 'explain ownership borrows', expect: 'bloodlang-language' },
+      ],
+    });
     const accept = runEval(['--root', dir, '--accept', '--note', 'fixture baseline']);
     assert.equal(accept.status, 0, accept.stderr);
     const baselinePath = join(dir, BASELINE_FILES.golden);
     const originalBaseline = readFileSync(baselinePath, 'utf8');
 
     // baseline regression without failing current cases: retire a routing case
-    setJson(dir, 'evals/routing.json', { cases: [] });
+    setJson(dir, 'evals/routing.json', { cases: [{ task: 'explain ownership borrows', expect: 'bloodlang-language' }] });
     const regressed = runEval(['--root', dir, '--check', '--json']);
     assert.equal(regressed.status, 1);
     const regJson = JSON.parse(regressed.stdout);

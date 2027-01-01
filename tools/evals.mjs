@@ -6,7 +6,7 @@ import { loadIndex, search, SCOPE_NAMES } from '../mcp/search.mjs';
 import { routeTask } from '../mcp/server.mjs';
 
 export const EVAL_SCHEMA = 1;
-export const BASELINE_SCHEMA = 1;
+export const BASELINE_SCHEMA = 2;
 export const DEFAULT_TOP_K = 6;
 export const MAX_TOP_K = 50;
 export const BASELINE_FILES = { golden: 'evals/baseline.json', holdout: 'evals/baseline-holdout.json' };
@@ -69,20 +69,45 @@ function validateQuestions(raw, label) {
 }
 
 function normalizeHoldout(doc) {
-  const routingRaw = Array.isArray(doc.routing) ? doc.routing
-    : Array.isArray(doc.routing?.cases) ? doc.routing.cases
-    : Array.isArray(doc.cases) ? doc.cases.filter((c) => isPlainObject(c) && typeof c.task === 'string')
-    : [];
-  const goldenRaw = Array.isArray(doc.questions) ? doc.questions
-    : Array.isArray(doc.golden) ? doc.golden
-    : Array.isArray(doc.golden?.questions) ? doc.golden.questions
-    : Array.isArray(doc.qa) ? doc.qa
-    : Array.isArray(doc.cases) ? doc.cases.filter((c) => isPlainObject(c) && typeof c.q === 'string')
-    : [];
-  if (!routingRaw.length && !goldenRaw.length) fail('evals/holdout.json: no routing cases or questions found');
+  const label = 'evals/holdout.json';
+  const has = (key) => Object.prototype.hasOwnProperty.call(doc, key);
+  const routingRaw = [];
+  const goldenRaw = [];
+  if (has('routing')) {
+    if (Array.isArray(doc.routing)) routingRaw.push(...doc.routing);
+    else if (isPlainObject(doc.routing) && Array.isArray(doc.routing.cases)) routingRaw.push(...doc.routing.cases);
+    else fail(`${label}: routing must be an array or {cases: [...]}`);
+  }
+  if (has('questions')) {
+    if (!Array.isArray(doc.questions)) fail(`${label}: questions must be an array`);
+    goldenRaw.push(...doc.questions);
+  }
+  if (has('golden')) {
+    if (Array.isArray(doc.golden)) goldenRaw.push(...doc.golden);
+    else if (isPlainObject(doc.golden) && Array.isArray(doc.golden.questions)) goldenRaw.push(...doc.golden.questions);
+    else fail(`${label}: golden must be an array or {questions: [...]}`);
+  }
+  if (has('qa')) {
+    if (!Array.isArray(doc.qa)) fail(`${label}: qa must be an array`);
+    goldenRaw.push(...doc.qa);
+  }
+  if (has('cases')) {
+    if (!Array.isArray(doc.cases)) fail(`${label}: cases must be an array`);
+    for (let i = 0; i < doc.cases.length; i++) {
+      const c = doc.cases[i];
+      if (!isPlainObject(c)) fail(`${label}: cases[${i}] must be an object`);
+      const isRouting = 'task' in c || 'expect' in c;
+      const isGolden = 'q' in c || 'mustInclude' in c || 'expectPath' in c || 'relevantPaths' in c || 'topK' in c || 'scope' in c;
+      if (isRouting && isGolden) fail(`${label}: cases[${i}] mixes routing and question fields`);
+      if (isRouting) routingRaw.push(c);
+      else if (isGolden) goldenRaw.push(c);
+      else fail(`${label}: cases[${i}] is neither a routing case nor a question`);
+    }
+  }
+  if (!routingRaw.length && !goldenRaw.length) fail(`${label}: no routing cases or questions found`);
   return {
-    routing: validateRoutingCases(routingRaw, 'evals/holdout.json'),
-    golden: validateQuestions(goldenRaw, 'evals/holdout.json'),
+    routing: validateRoutingCases(routingRaw, label),
+    golden: validateQuestions(goldenRaw, label),
   };
 }
 
@@ -94,13 +119,23 @@ export function loadEvalSets({ root = P.root, holdout = false } = {}) {
   if (!isPlainObject(goldenDoc)) fail('evals/golden-qa.json: expected an object');
   const routing = validateRoutingCases(routingDoc.cases, 'evals/routing.json');
   const golden = validateQuestions(goldenDoc.questions, 'evals/golden-qa.json');
+  if (!routing.length) fail('evals/routing.json: at least one routing case required');
+  if (!golden.length) fail('evals/golden-qa.json: at least one question required');
   let holdoutSet = null;
   if (holdout) {
     const holdoutPath = join(evalsDir, 'holdout.json');
     if (existsSync(holdoutPath)) {
       const doc = readJsonFile(holdoutPath, 'evals/holdout.json');
       if (!isPlainObject(doc)) fail('evals/holdout.json: expected an object');
-      holdoutSet = { present: true, ...normalizeHoldout(doc) };
+      const normalized = normalizeHoldout(doc);
+      if (normalized.routing.length + normalized.golden.length === 0) fail('evals/holdout.json: at least one routing case or question required');
+      const goldenTasks = new Set(routing.map((c) => c.task));
+      const duplicateRouting = normalized.routing.filter((c) => goldenTasks.has(c.task)).map((c) => c.task);
+      if (duplicateRouting.length) fail(`evals/holdout.json: duplicate routing case(s) from golden: ${duplicateRouting.join(', ')}`);
+      const goldenKeys = new Set(golden.map((q) => `${q.scope}|${q.q}`));
+      const duplicateQuestions = normalized.golden.filter((q) => goldenKeys.has(`${q.scope}|${q.q}`)).map((q) => q.q);
+      if (duplicateQuestions.length) fail(`evals/holdout.json: duplicate question(s) from golden: ${duplicateQuestions.join(', ')}`);
+      holdoutSet = { present: true, ...normalized };
     } else {
       holdoutSet = { present: false, skipped: true, reason: 'evals/holdout.json not present', routing: [], golden: [] };
     }
@@ -286,6 +321,11 @@ export function buildBaseline(report, { setName = 'golden', note } = {}) {
   } else throw new Error(`unknown baseline set: ${setName}`);
   const routing = source.routing;
   const golden = source.golden;
+  if (!routing || !golden) throw new Error('source report is missing routing/golden sets');
+  if (setName === 'golden' && (routing.total === 0 || golden.total === 0)) {
+    throw new Error('golden baseline requires non-empty routing and golden sets');
+  }
+  if (setName === 'holdout' && routing.total + golden.total === 0) throw new Error('holdout baseline requires at least one case');
   const overall = source.metrics?.overall ?? overallMetrics([routing, golden]);
   return {
     schema: BASELINE_SCHEMA,
@@ -310,6 +350,8 @@ export function buildBaseline(report, { setName = 'golden', note } = {}) {
         key: c.key,
         expectation: { topK: c.topK, mustInclude: c.mustInclude, expectPath: c.expectPath, relevantPaths: c.relevantPaths },
         ok: c.ok,
+        recallAtK: c.recallAtK,
+        reciprocalRank: c.reciprocalRank,
       })),
     },
   };
@@ -367,8 +409,13 @@ export function validateBaseline(baseline) {
       if (keys.has(c.key)) errors.push(`baseline cases.${setName} has duplicate key: ${c.key}`);
       keys.add(c.key);
       if (setName === 'routing' && typeof c.expect !== 'string') errors.push(`baseline routing case missing expect: ${c.key}`);
-      if (setName === 'golden' && (!isPlainObject(c.expectation) || !Array.isArray(c.expectation.mustInclude) || !Array.isArray(c.expectation.relevantPaths))) {
-        errors.push(`baseline golden case missing expectation: ${c.key}`);
+      if (setName === 'golden') {
+        if (!isPlainObject(c.expectation) || !Array.isArray(c.expectation.mustInclude) || !Array.isArray(c.expectation.relevantPaths)) {
+          errors.push(`baseline golden case missing expectation: ${c.key}`);
+        }
+        if (!isFiniteUnit(c.recallAtK) || !isFiniteUnit(c.reciprocalRank)) {
+          errors.push(`baseline golden case missing recallAtK/reciprocalRank: ${c.key}`);
+        }
       }
     }
     const passed = cases.filter((c) => c && c.ok === true).length;
@@ -381,13 +428,19 @@ export function validateBaseline(baseline) {
     if (typeof metric.recallAtK === 'number' && !isFiniteUnit(metric.recallAtK)) errors.push(`baseline metrics.${setName}.recallAtK out of range`);
     if (typeof metric.mrr === 'number' && !isFiniteUnit(metric.mrr)) errors.push(`baseline metrics.${setName}.mrr out of range`);
   }
+  const routingCases = Array.isArray(baseline.cases.routing) ? baseline.cases.routing : [];
+  const goldenCases = Array.isArray(baseline.cases.golden) ? baseline.cases.golden : [];
+  if (baseline.set === 'golden') {
+    if (routingCases.length === 0) errors.push('golden baseline requires non-empty routing cases');
+    if (goldenCases.length === 0) errors.push('golden baseline requires non-empty golden questions');
+  }
   const overall = baseline.metrics.overall;
   if (!isPlainObject(overall)) errors.push('baseline metrics.overall missing');
   else {
-    const rt = Array.isArray(baseline.cases.routing) ? baseline.cases.routing.length : 0;
-    const gt = Array.isArray(baseline.cases.golden) ? baseline.cases.golden.length : 0;
-    const rp = Array.isArray(baseline.cases.routing) ? baseline.cases.routing.filter((c) => c && c.ok === true).length : 0;
-    const gp = Array.isArray(baseline.cases.golden) ? baseline.cases.golden.filter((c) => c && c.ok === true).length : 0;
+    const rt = routingCases.length;
+    const gt = goldenCases.length;
+    const rp = routingCases.filter((c) => c && c.ok === true).length;
+    const gp = goldenCases.filter((c) => c && c.ok === true).length;
     const total = rt + gt;
     const passed = rp + gp;
     if (overall.total !== total) errors.push(`baseline metrics.overall.total (${overall.total}) != cases (${total})`);
@@ -396,6 +449,22 @@ export function validateBaseline(baseline) {
     if (typeof overall.passRate !== 'number' || !close(overall.passRate, ratio(passed, total))) errors.push('baseline metrics.overall.passRate inconsistent with cases');
     if (typeof overall.recallAtK === 'number' && !isFiniteUnit(overall.recallAtK)) errors.push('baseline metrics.overall.recallAtK out of range');
     if (typeof overall.mrr === 'number' && !isFiniteUnit(overall.mrr)) errors.push('baseline metrics.overall.mrr out of range');
+    if (baseline.set === 'holdout' && total === 0) errors.push('holdout baseline requires at least one case');
+  }
+  if (goldenCases.length > 0 && goldenCases.every((c) => isFiniteUnit(c.recallAtK) && isFiniteUnit(c.reciprocalRank))) {
+    const expectedRecall = round6(goldenCases.reduce((n, c) => n + c.recallAtK, 0) / goldenCases.length);
+    const expectedMrr = round6(goldenCases.reduce((n, c) => n + c.reciprocalRank, 0) / goldenCases.length);
+    const goldenMetric = baseline.metrics.golden;
+    if (!isPlainObject(goldenMetric) || typeof goldenMetric.recallAtK !== 'number' || !close(goldenMetric.recallAtK, expectedRecall)) {
+      errors.push('baseline metrics.golden.recallAtK inconsistent with cases');
+    }
+    if (!isPlainObject(goldenMetric) || typeof goldenMetric.mrr !== 'number' || !close(goldenMetric.mrr, expectedMrr)) {
+      errors.push('baseline metrics.golden.mrr inconsistent with cases');
+    }
+    if (isPlainObject(overall)) {
+      if (typeof overall.recallAtK !== 'number' || !close(overall.recallAtK, expectedRecall)) errors.push('baseline metrics.overall.recallAtK inconsistent with cases');
+      if (typeof overall.mrr !== 'number' || !close(overall.mrr, expectedMrr)) errors.push('baseline metrics.overall.mrr inconsistent with cases');
+    }
   }
   return errors;
 }
@@ -473,6 +542,12 @@ export function compareBaseline(baseline, report, { setName = 'golden' } = {}) {
       push('case-changed', `golden expectation changed for "${b.key}"`);
     }
     if (b.ok === true && c.ok !== true) push('case-regressed', `golden case regressed: "${b.key}"`);
+    if (typeof c.recallAtK !== 'number' || c.recallAtK < b.recallAtK - 1e-6) {
+      push('case-regressed', `golden case recallAtK regressed: "${b.key}" (${b.recallAtK} -> ${c.recallAtK})`);
+    }
+    if (typeof c.reciprocalRank !== 'number' || c.reciprocalRank < b.reciprocalRank - 1e-6) {
+      push('case-regressed', `golden case MRR regressed: "${b.key}" (${b.reciprocalRank} -> ${c.reciprocalRank})`);
+    }
   }
   return { ok: regressions.length === 0, setName, regressions };
 }

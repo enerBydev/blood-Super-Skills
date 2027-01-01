@@ -1,8 +1,8 @@
 {
-  "schema": 1,
+  "schema": 2,
   "kind": "bloodlang-eval-baseline",
   "set": "golden",
-  "note": "initial baseline: 24 routing + 20 golden QA, 44/44 (ISS-004)",
+  "note": "round-2 baseline: per-case recall@k/MRR schema 2; 24 routing + 20 golden QA, 44/44 (ISS-004)",
   "metrics": {
     "routing": {
       "total": 24,
@@ -161,7 +161,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "guide|typed effects needs fails provide",
@@ -173,7 +175,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "guide|concurrency tasks race channels",
@@ -185,7 +189,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "guide|ffi c abi export wasm",
@@ -197,7 +203,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "guide|blood test property seeds shrink",
@@ -209,7 +217,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "guide|package manifest caps grants",
@@ -221,7 +231,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "guide|native ui tui terminal",
@@ -233,7 +245,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "guide|performance profile simd budget",
@@ -245,7 +259,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 0.5
       },
       {
         "key": "guide|common traps diagnostics",
@@ -257,7 +273,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 0.333333
       },
       {
         "key": "guide|upgrading rewrite toolchain",
@@ -269,7 +287,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 0.5
       },
       {
         "key": "ecosystem|bloodshot first film setup",
@@ -281,7 +301,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "ecosystem|switchblade mcp extensions docs",
@@ -293,7 +315,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "ecosystem|thorn registry recipes",
@@ -305,7 +329,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "ecosystem|bpack dockerfile OCI",
@@ -317,7 +343,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "ecosystem|blood web islands ssr",
@@ -329,7 +357,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "ecosystem|blood watch census repositories csv",
@@ -341,7 +371,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "compiler|TLS audit onboarding wycheproof",
@@ -353,7 +385,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "compiler|compiler invariants canonical owner",
@@ -365,7 +399,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "all|homebrew formula install",
@@ -377,7 +413,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
       },
       {
         "key": "community|bloodlings exercises",
@@ -389,7 +427,9 @@
           "expectPath": null,
           "relevantPaths": []
         },
-        "ok": true
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 0.5
       }
     ]
   }

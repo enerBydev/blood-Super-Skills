@@ -92,16 +92,25 @@ describe('MCP contract: protocol basics', () => {
     assert.deepEqual(searchSchema.required, ['query']);
     assert.equal(searchSchema.properties.limit.minimum, 1);
     assert.equal(searchSchema.properties.limit.maximum, 50);
+    assert.equal(searchSchema.properties.query.maxLength, 500);
     assert.ok(searchSchema.properties.scope.enum.includes('guide'));
-    const readSchema = list.result.tools.find((t) => t.name === 'bloodlang_read').inputSchema;
+    const readSchema = byName.get('bloodlang_read');
     assert.equal(readSchema.properties.maxChars.minimum, 500);
     assert.equal(readSchema.properties.maxChars.maximum, 60000);
+    assert.match(readSchema.properties.maxChars.description, /appended/);
+    assert.equal(byName.get('bloodlang_guide').properties.topic.maxLength, 64);
+    assert.equal(byName.get('bloodlang_route').properties.task.maxLength, 2000);
 
     assert.equal(await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
     assert.equal(await rpc({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } }), null);
     assert.equal(await rpc({ jsonrpc: '2.0', method: 'ping' }), null);
     assert.equal(await rpc({ jsonrpc: '2.0', method: 'no/such/notification' }), null);
     assert.equal(await rpc({ jsonrpc: '2.0', id: null, method: 'ping' }), null);
+
+    const initializedWithId = await rpc({ jsonrpc: '2.0', id: 'n-init', method: 'notifications/initialized' });
+    assert.deepEqual(initializedWithId, { jsonrpc: '2.0', id: 'n-init', result: {} });
+    const cancelledWithId = await rpc({ jsonrpc: '2.0', id: 21, method: 'notifications/cancelled', params: { requestId: 1 } });
+    assert.deepEqual(cancelledWithId, { jsonrpc: '2.0', id: 21, result: {} });
   });
 
   test('invalid requests return -32600 with safe id handling', async () => {
@@ -207,6 +216,7 @@ describe('MCP contract: tool validation', () => {
     assert.ok(truncated.content.startsWith(original.slice(0, 500)));
     assert.match(truncated.content, /truncated at 500 chars/);
     assert.equal(truncated.chars, truncated.content.length);
+    assert.ok(truncated.content.length > 500, 'truncation notice is appended additively beyond maxChars');
     const max = await toolJson('bloodlang_read', { path: rel, maxChars: 60000 });
     assert.equal(max.content, original);
     const lowerBoundary = await toolJson('bloodlang_read', { path: rel, maxChars: 500 });
@@ -282,8 +292,16 @@ describe('MCP contract: tool validation', () => {
     assert.match(card.content, /ownership|borrow/i);
     const upper = await toolJson('bloodlang_guide', { topic: 'OWNERSHIP' });
     assert.equal(upper.content, card.content);
-    const hyphenless = await toolJson('bloodlang_guide', { topic: 'ownership' });
-    assert.equal(hyphenless.content, card.content);
+    // Real hyphen normalization: compacted slugs that match a canonical topic id resolve to that card.
+    const hyphenated = await toolJson('bloodlang_guide', { topic: 'owner-ship' });
+    assert.equal(hyphenated.content, card.content);
+    const hyphenatedUpper = await toolJson('bloodlang_guide', { topic: 'OWNER-SHIP' });
+    assert.equal(hyphenatedUpper.content, card.content);
+
+    const sixtyFour = await expectToolError('bloodlang_guide', { topic: 'a'.repeat(64) });
+    assert.match(sixtyFour.message, /unknown guide topic/);
+    await expectToolError('bloodlang_guide', { topic: 'a'.repeat(65) }, /topic too long \(max 64 chars\)/);
+    await expectToolError('bloodlang_guide', { topic: 'Bad Topic!' }, /invalid guide topic/);
 
     for (const args of [
       {}, { topic: '' }, { topic: '   ' }, { topic: 42 }, { topic: null }, { topic: [] },
@@ -293,6 +311,21 @@ describe('MCP contract: tool validation', () => {
       await expectToolError('bloodlang_guide', args);
     }
     await expectToolError('bloodlang_guide', { topic: 'definitely-not-a-topic' }, /unknown guide topic/);
+  });
+
+  test('unknown arguments are rejected for every tool', async () => {
+    for (const [name, args] of [
+      ['bloodlang_search', { query: 'ownership', extra: 1 }],
+      ['bloodlang_read', { path: 'skills/bloodlang/SKILL.md', extra: 1 }],
+      ['bloodlang_guide', { topic: 'list', extra: 1 }],
+      ['bloodlang_route', { task: 'make a film in bloodshot', extra: 1 }],
+      ['bloodlang_status', { extra: 1 }],
+      ['bloodlang_status', { query: 'ownership' }],
+    ]) {
+      await expectToolError(name, args, /unknown argument\(s\)/);
+    }
+    const valid = await toolJson('bloodlang_status', {});
+    assert.equal(valid.server.name, 'bloodlang');
   });
 });
 
@@ -377,16 +410,18 @@ describe('MCP contract: stdio transport', () => {
       '{"jsonrpc":"2.0","id":1,"method":"ping"}',
       '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"bloodlang_search","arguments":{"query":""}}}',
       '{"jsonrpc":"2.0","id":3,"method":"ping"}',
+      '{"jsonrpc":"2.0","id":4,"method":"notifications/initialized"}',
     ]);
     assert.equal(child.status, 0, child.stderr);
     assert.equal(child.stderr, '');
     const lines = child.stdout.split('\n').filter(Boolean);
-    assert.equal(lines.length, 4);
+    assert.equal(lines.length, 5);
     const parsed = lines.map((l) => JSON.parse(l));
     assert.equal(parsed[0].error.code, -32700);
     assert.deepEqual(parsed[1].result, {});
     assert.equal(parsed[2].error.code, -32602);
     assert.deepEqual(parsed[3].result, {});
     assert.equal(parsed[3].id, 3);
+    assert.deepEqual(parsed[4], { jsonrpc: '2.0', id: 4, result: {} });
   });
 });

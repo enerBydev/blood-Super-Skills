@@ -1,35 +1,93 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { P, readJson } from '../tools/lib.mjs';
 
 const root = P.root;
 const script = join(root, 'scripts', 'run-coverage.mjs');
 const baselineFile = join(root, 'shared', 'quality-baseline.json');
+const nodeMajor = Number(process.versions.node.split('.')[0]);
+const COVERAGE_SKIP = nodeMajor >= 22 ? false : 'coverage gate requires Node >=22 (found ' + process.versions.node + ')';
 
-function runCoverage(args) {
+function runCoverage(args, env = {}) {
   return spawnSync(process.execPath, [script, ...args], {
     cwd: root,
-    env: process.env,
+    env: { ...process.env, ...env },
     encoding: 'utf8',
     timeout: 120000,
   });
 }
 
+function listFiles(dir) {
+  const out = [];
+  const stack = [dir];
+  while (stack.length) {
+    const cur = stack.pop();
+    for (const name of readdirSync(cur)) {
+      const abs = join(cur, name);
+      const st = statSync(abs);
+      if (st.isDirectory()) stack.push(abs);
+      else if (st.isFile()) out.push(relative(root, abs).split(sep).join('/'));
+    }
+  }
+  return out;
+}
+
+function makeFixtureBaseline(dir, name, overrides = {}, thresholds = { lines: 1, branches: 1, functions: 1 }) {
+  const copy = JSON.parse(JSON.stringify(readJson(baselineFile)));
+  copy.coverage.include = ['tests/fixtures/coverage-gate/src.mjs'];
+  copy.coverage.exclude = [];
+  copy.coverage.excludeReasons = {};
+  copy.coverage.instrumented = ['tests/fixtures/coverage-gate/src.mjs'];
+  copy.coverage.thresholds = thresholds;
+  for (const [key, value] of Object.entries(overrides)) copy.coverage[key] = value;
+  const file = join(dir, name);
+  writeFileSync(file, JSON.stringify(copy, null, 2) + '\n', 'utf8');
+  return file;
+}
+
 describe('coverage gate', () => {
-  test('shared/quality-baseline.json records real measured counts and non-trivial thresholds', () => {
+  test('shared/quality-baseline.json records real measured counts, exclusions and consistency', () => {
     const baseline = readJson(baselineFile);
     assert.equal(baseline.schema, 1);
     assert.equal(baseline.kind, 'bloodlang-quality-baseline');
-    assert.ok(/\d/.test(readFileSync(baselineFile, 'utf8')));
-    assert.ok(!/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(readFileSync(baselineFile, 'utf8')), 'baseline must not contain timestamps');
+    const rawBaseline = readFileSync(baselineFile, 'utf8');
+    assert.ok(/\d/.test(rawBaseline));
+    assert.ok(!/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(rawBaseline), 'baseline must not contain timestamps');
     const cov = baseline.coverage;
     assert.equal(cov.nodeMinMajor, 22);
-    assert.deepEqual(cov.include, ['tools/**', 'mcp/**', 'scripts/audit-docs.mjs']);
-    assert.deepEqual(cov.exclude, []);
+    assert.deepEqual(cov.include, ['tools/**', 'mcp/**', 'scripts/**']);
+    const excluded = ['scripts/run-coverage.mjs', 'tools/register-mcp.mjs', 'tools/smoke-mcp.mjs'];
+    assert.deepEqual([...cov.exclude].sort(), excluded);
+    for (const item of excluded) {
+      assert.equal(typeof cov.excludeReasons[item], 'string', 'missing reason for ' + item);
+      assert.ok(cov.excludeReasons[item].trim().length > 10, 'reason too short for ' + item);
+    }
+    assert.ok(Array.isArray(cov.instrumented) && cov.instrumented.length > 0);
+    assert.equal(new Set(cov.instrumented).size, cov.instrumented.length, 'instrumented entries must be unique');
+    assert.deepEqual(cov.instrumented, [...cov.instrumented].sort(), 'instrumented list must be sorted');
+
+    // Static consistency: every source file under include globs is either instrumented or a declared exclusion.
+    const matched = new Set();
+    for (const pattern of cov.include) {
+      if (pattern.endsWith('/**')) {
+        const baseDir = join(root, pattern.slice(0, -3));
+        assert.ok(existsSync(baseDir), 'include base missing: ' + pattern);
+        for (const file of listFiles(baseDir)) if (/\.(mjs|js|cjs)$/.test(file)) matched.add(file);
+      } else if (existsSync(join(root, pattern))) {
+        matched.add(pattern);
+      } else {
+        assert.fail('include pattern matches no file: ' + pattern);
+      }
+    }
+    const expectedInstrumented = [...matched].filter((f) => !excluded.includes(f)).sort();
+    assert.deepEqual(cov.instrumented, expectedInstrumented, 'files under include globs missing from report must be declared exclusions');
+    for (const item of cov.exclude) assert.ok(matched.has(item), 'excluded path must match include globs: ' + item);
+    for (const item of cov.instrumented) assert.ok(existsSync(join(root, item)), 'instrumented file missing: ' + item);
+
     for (const metric of ['lines', 'branches', 'functions']) {
       const m = cov.measured[metric];
       assert.ok(Number.isInteger(m.covered) && Number.isInteger(m.total) && m.total > 0, metric);
@@ -50,45 +108,79 @@ describe('coverage gate', () => {
     assert.ok(!pkg.dependencies && !pkg.devDependencies, 'zero npm dependencies');
   });
 
-  test('script fails when coverage is below thresholds and passes when thresholds are met', (t) => {
+  test('script fails when coverage is below thresholds and passes when thresholds are met', { skip: COVERAGE_SKIP }, (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'bloodlang-cov-gate-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
-    const base = readJson(baselineFile);
-    const makeBaseline = (name, thresholds) => {
-      const copy = JSON.parse(JSON.stringify(base));
-      copy.coverage.include = ['tests/fixtures/coverage-gate/src.mjs'];
-      copy.coverage.thresholds = thresholds;
-      const file = join(dir, name);
-      writeFileSync(file, JSON.stringify(copy, null, 2) + '\n', 'utf8');
-      return file;
-    };
     const args = (file) => ['--baseline', file, '--test', 'tests/fixtures/coverage-gate/sample.test.mjs'];
 
-    const high = runCoverage(args(makeBaseline('high.json', { lines: 100, branches: 100, functions: 100 })));
+    const high = runCoverage(args(makeFixtureBaseline(dir, 'high.json', {}, { lines: 100, branches: 100, functions: 100 })));
     assert.equal(high.status, 1, high.stdout + high.stderr);
     assert.match(high.stdout + high.stderr, /line coverage does not meet threshold of 100%/);
     assert.match(high.stdout + high.stderr, /function coverage does not meet threshold of 100%/);
 
-    const linesOnly = runCoverage(args(makeBaseline('lines.json', { lines: 100, branches: 0, functions: 0 })));
+    const linesOnly = runCoverage(args(makeFixtureBaseline(dir, 'lines.json', {}, { lines: 100, branches: 0, functions: 0 })));
     assert.equal(linesOnly.status, 1);
     assert.match(linesOnly.stdout + linesOnly.stderr, /line coverage does not meet threshold of 100%/);
 
-    const branchesOnly = runCoverage(args(makeBaseline('branches.json', { lines: 0, branches: 100, functions: 0 })));
+    const branchesOnly = runCoverage(args(makeFixtureBaseline(dir, 'branches.json', {}, { lines: 0, branches: 100, functions: 0 })));
     assert.equal(branchesOnly.status, 1);
     assert.match(branchesOnly.stdout + branchesOnly.stderr, /branch coverage does not meet threshold of 100%/);
 
-    const functionsOnly = runCoverage(args(makeBaseline('functions.json', { lines: 0, branches: 0, functions: 100 })));
+    const functionsOnly = runCoverage(args(makeFixtureBaseline(dir, 'functions.json', {}, { lines: 0, branches: 0, functions: 100 })));
     assert.equal(functionsOnly.status, 1);
     assert.match(functionsOnly.stdout + functionsOnly.stderr, /function coverage does not meet threshold of 100%/);
 
-    const low = runCoverage(args(makeBaseline('low.json', { lines: 1, branches: 1, functions: 1 })));
+    const low = runCoverage(args(makeFixtureBaseline(dir, 'low.json')));
     assert.equal(low.status, 0, low.stdout + low.stderr);
-    assert.match(low.stdout, /✔ add adds/);
-    assert.match(low.stdout, /start of coverage report/);
-    assert.match(low.stdout, /src\.mjs/);
+    const lowOutput = low.stdout + low.stderr;
+    assert.match(lowOutput, /add adds/);
+    assert.match(lowOutput, /classify positive/);
+    assert.match(lowOutput, /start of coverage report/);
+    assert.match(lowOutput, /src\.mjs/);
   });
 
-  test('script validates baseline, args and usage', (t) => {
+  test('script fails closed on empty matches, env injection and instrumentation drift', { skip: COVERAGE_SKIP }, (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-cov-failclosed-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const args = (file) => ['--baseline', file, '--test', 'tests/fixtures/coverage-gate/sample.test.mjs'];
+
+    const emptyMatches = runCoverage(args(makeFixtureBaseline(dir, 'empty.json', {
+      include: ['tools/does-not-exist-*.mjs'], instrumented: [],
+    }, { lines: 99, branches: 99, functions: 99 })));
+    assert.equal(emptyMatches.status, 1, 'empty include matches must never pass at 100%');
+    assert.match(emptyMatches.stdout + emptyMatches.stderr, /no runtime source files were measured/);
+
+    const allExcluded = runCoverage(args(makeFixtureBaseline(dir, 'excluded.json', {
+      exclude: ['tests/fixtures/coverage-gate/src.mjs'],
+      excludeReasons: { 'tests/fixtures/coverage-gate/src.mjs': 'fixture exclusion test' },
+      instrumented: [],
+    }, { lines: 99, branches: 99, functions: 99 })));
+    assert.equal(allExcluded.status, 1);
+
+    const drift = runCoverage(args(makeFixtureBaseline(dir, 'drift.json', {
+      instrumented: ['tests/fixtures/coverage-gate/other.mjs'],
+    })));
+    assert.equal(drift.status, 1);
+    assert.match(drift.stdout + drift.stderr, /instrumentation baseline mismatch/);
+
+    const undeclared = runCoverage(args(makeFixtureBaseline(dir, 'undeclared.json', {
+      instrumented: [],
+    })));
+    assert.equal(undeclared.status, 1);
+    assert.match(undeclared.stdout + undeclared.stderr, /not declared instrumented/);
+
+    const v8Dir = join(dir, 'v8');
+    const sanitized = runCoverage(args(makeFixtureBaseline(dir, 'sanitized.json')), {
+      NODE_OPTIONS: '--test-coverage-exclude=**',
+      NODE_V8_COVERAGE: v8Dir,
+    });
+    assert.equal(sanitized.status, 0, sanitized.stdout + sanitized.stderr);
+    const sanitizedOutput = sanitized.stdout + sanitized.stderr;
+    assert.match(sanitizedOutput, /add adds/);
+    assert.match(sanitizedOutput, /src\.mjs/);
+  });
+
+  test('script validates baseline, exclusions, args and usage', { skip: COVERAGE_SKIP }, (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'bloodlang-cov-config-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const base = readJson(baselineFile);
@@ -124,6 +216,24 @@ describe('coverage gate', () => {
     const badInclude = JSON.parse(JSON.stringify(base));
     badInclude.coverage.include = [];
     assert.equal(runCoverage(['--baseline', write('include.json', badInclude)]).status, 1);
+
+    const badExcludeType = JSON.parse(JSON.stringify(base));
+    badExcludeType.coverage.exclude = 'tools/register-mcp.mjs';
+    const excludeTypeRes = runCoverage(['--baseline', write('exclude-type.json', badExcludeType)]);
+    assert.equal(excludeTypeRes.status, 1);
+    assert.match(excludeTypeRes.stderr, /coverage\.exclude/);
+
+    const missingReason = JSON.parse(JSON.stringify(base));
+    delete missingReason.coverage.excludeReasons['tools/smoke-mcp.mjs'];
+    const reasonRes = runCoverage(['--baseline', write('reason.json', missingReason)]);
+    assert.equal(reasonRes.status, 1);
+    assert.match(reasonRes.stderr, /missing exclude reason/);
+
+    const badInstrumented = JSON.parse(JSON.stringify(base));
+    badInstrumented.coverage.instrumented = ['tools/cli.mjs', 'tools/cli.mjs'];
+    const instRes = runCoverage(['--baseline', write('instrumented.json', badInstrumented)]);
+    assert.equal(instRes.status, 1);
+    assert.match(instRes.stderr, /duplicates/);
 
     assert.equal(runCoverage(['--bogus']).status, 2);
     assert.match(runCoverage(['--bogus']).stderr, /unknown argument/);

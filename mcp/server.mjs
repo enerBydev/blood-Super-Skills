@@ -17,19 +17,19 @@ const TOPICS = readJson(join(P.root, 'shared', 'guide-topics.json')).topics;
 export const TOOLS = [
   { name: 'bloodlang_search', description: 'BM25 search across the version-pinned Blood knowledge bundle: official guides, agent skill, pkg/app docs, compiler docs, ecosystem satellites and curated community indexes.',
     inputSchema: { type: 'object', properties: {
-      query: { type: 'string', description: 'Search terms, e.g. "ownership view clone" or "bloodshot first film".' },
+      query: { type: 'string', maxLength: 500, description: 'Search terms, e.g. "ownership view clone" or "bloodshot first film".' },
       scope: { type: 'string', enum: SCOPE_NAMES, description: 'Optional area filter (default all).' },
       limit: { type: 'integer', minimum: 1, maximum: 50, description: 'Max results (default 8).' },
     }, required: ['query'], additionalProperties: false } },
   { name: 'bloodlang_read', description: 'Read a knowledge/skill document by root-relative path (paths come from bloodlang_search results).',
     inputSchema: { type: 'object', properties: {
-      path: { type: 'string', description: 'e.g. knowledge/upstream/blood-core/docs/guide/ownership.md' },
-      maxChars: { type: 'integer', minimum: 500, maximum: 60000 },
+      path: { type: 'string', maxLength: 512, description: 'e.g. knowledge/upstream/blood-core/docs/guide/ownership.md' },
+      maxChars: { type: 'integer', minimum: 500, maximum: 60000, description: 'Body excerpt budget in characters; the truncation notice is appended additively.' },
     }, required: ['path'], additionalProperties: false } },
   { name: 'bloodlang_guide', description: 'Return one official `blood guide` card by topic, or the topic list.',
-    inputSchema: { type: 'object', properties: { topic: { type: 'string', description: 'language|ownership|effects|bytes|packages|concurrency|testing|ui|perf|ffi|style|naming|traps|upgrading|list' } }, required: ['topic'], additionalProperties: false } },
+    inputSchema: { type: 'object', properties: { topic: { type: 'string', maxLength: 64, description: 'language|ownership|effects|bytes|packages|concurrency|testing|ui|perf|ffi|style|naming|traps|upgrading|list (lowercase slug, max 64 chars)' } }, required: ['topic'], additionalProperties: false } },
   { name: 'bloodlang_route', description: 'Deterministically route a Blood-related task description to the correct interconnected skill.',
-    inputSchema: { type: 'object', properties: { task: { type: 'string' } }, required: ['task'], additionalProperties: false } },
+    inputSchema: { type: 'object', properties: { task: { type: 'string', maxLength: 2000 } }, required: ['task'], additionalProperties: false } },
   { name: 'bloodlang_status', description: 'Bundle version, pinned Blood release, source/provenance counts and index stats.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
 ];
@@ -56,7 +56,8 @@ export function routeTask(task) {
   return best;
 }
 
-const GUIDE_TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
+export const GUIDE_TOPIC_MAX = 64;
+export const GUIDE_TOPIC_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const READ_MAX_CHARS_MIN = 500;
 const READ_MAX_CHARS_MAX = 60000;
 const SEARCH_QUERY_MAX = 500;
@@ -88,9 +89,9 @@ function readDoc(relPath, maxChars = 24000) {
 
 function guide(topic) {
   if (typeof topic !== 'string' || !topic.trim()) throw new RpcError(INVALID_PARAMS, 'topic must be a non-empty string');
-  if (topic.length > 64) throw new RpcError(INVALID_PARAMS, 'topic too long (max 64 chars)');
+  if (topic.trim().length > GUIDE_TOPIC_MAX) throw new RpcError(INVALID_PARAMS, `topic too long (max ${GUIDE_TOPIC_MAX} chars)`);
   const t = topic.toLowerCase().trim();
-  if (!GUIDE_TOPIC_RE.test(t)) throw new RpcError(INVALID_PARAMS, 'invalid guide topic');
+  if (!GUIDE_TOPIC_RE.test(t)) throw new RpcError(INVALID_PARAMS, `invalid guide topic (lowercase letters, digits, hyphens; max ${GUIDE_TOPIC_MAX} chars)`);
   if (t === 'list') return { topics: TOPICS.map(([id, title]) => ({ id, title })) };
   const found = TOPICS.find(([id]) => id === t || id.replace(/-/g, '') === t.replace(/-/g, ''));
   if (found) return readDoc(`knowledge/upstream/blood-core/docs/guide/${found[0]}.md`, 30000);
@@ -153,8 +154,16 @@ const TOOL_ARG_KEYS = {
   bloodlang_status: [],
 };
 
+function assertAllowedArgs(name, a) {
+  const allowed = TOOL_ARG_KEYS[name];
+  if (!Array.isArray(allowed)) return; // unknown tools fall through to the default error
+  const unknown = Object.keys(a).filter((key) => !allowed.includes(key));
+  if (unknown.length) throw new RpcError(INVALID_PARAMS, `unknown argument(s) for ${name}`);
+}
+
 async function dispatchTool(name, a) {
   if (!a || typeof a !== 'object' || Array.isArray(a)) throw new RpcError(INVALID_PARAMS, 'arguments must be an object');
+  assertAllowedArgs(name, a);
   switch (name) {
     case 'bloodlang_search': {
       if (typeof a.query !== 'string' || !a.query.trim()) throw new RpcError(INVALID_PARAMS, 'query must be a non-empty string');
@@ -272,7 +281,9 @@ export async function handleMessage(message, options = {}) {
       }
       case 'notifications/initialized':
       case 'notifications/cancelled':
-        return null;
+        if (isNotification) return null;
+        result = {};
+        break;
       case 'ping':
         validateParamsObject(params);
         result = {};

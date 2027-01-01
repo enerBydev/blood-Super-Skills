@@ -53,6 +53,8 @@ describe('CLI contract: status/help/index/validate', () => {
       assert.match(res.stdout, /--holdout/);
       assert.match(res.stdout, /bloodlang search/);
       assert.match(res.stdout, /Scopes: all, guide/);
+      assert.match(res.stdout, /--max-chars/);
+      assert.match(res.stdout, /Option parsing: -- ends flag parsing/);
     }
   });
 
@@ -141,12 +143,14 @@ describe('CLI contract: search', () => {
       ['search', 'ownership', '--limit', '-1'],
       ['search', 'ownership', '--limit'],
       ['search', 'ownership', '--bogus'],
+      ['search', 'ownership', '-x'],
       ['search', 'a'.repeat(501)],
     ]) {
       const res = runCli(args);
       assert.equal(res.status, 2, args.join(' ') + ' -> ' + res.status + ' ' + res.stderr);
       assert.notEqual(res.stderr, '', args.join(' '));
     }
+    assert.match(runCli(['search', 'ownership', '-x']).stderr, /unknown flag: -x/);
     assert.match(runCli(['search', 'ownership', '--scope', 'bogus']).stderr, /bad scope: bogus/);
     assert.match(runCli(['search', 'ownership', '--limit', '0']).stderr, /invalid --limit/);
     assert.match(runCli(['search', 'a'.repeat(501)]).stderr, /query too long/);
@@ -168,10 +172,19 @@ describe('CLI contract: guide/read/route', () => {
     assert.match(card.stdout, /ownership|borrow/i);
     const expected = readFileSync(join(root, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide', 'ownership.md'), 'utf8');
     assert.equal(card.stdout, expected);
+    const upper = runCli(['guide', 'OWNERSHIP']);
+    assert.equal(upper.status, 0, upper.stderr);
+    assert.equal(upper.stdout, expected);
 
     const unknown = runCli(['guide', 'no-such-topic']);
     assert.equal(unknown.status, 2);
     assert.match(unknown.stderr, /unknown topic: no-such-topic/);
+    const tooLong = runCli(['guide', 'a'.repeat(65)]);
+    assert.equal(tooLong.status, 2);
+    assert.match(tooLong.stderr, /too long \(max 64 chars\)/);
+    const badSlug = runCli(['guide', 'Bad Topic!']);
+    assert.equal(badSlug.status, 2);
+    assert.match(badSlug.stderr, /invalid topic/);
     const traversal = runCli(['guide', '../etc/passwd']);
     assert.equal(traversal.status, 2);
     const extra = runCli(['guide', 'ownership', 'extra']);
@@ -180,6 +193,9 @@ describe('CLI contract: guide/read/route', () => {
     const flag = runCli(['guide', '--json']);
     assert.equal(flag.status, 2);
     assert.match(flag.stderr, /unknown flag/);
+    const dash = runCli(['guide', '-x']);
+    assert.equal(dash.status, 2);
+    assert.match(dash.stderr, /unknown flag: -x/);
   });
 
   test('read returns file content, truncates, and rejects bad args', () => {
@@ -189,13 +205,23 @@ describe('CLI contract: guide/read/route', () => {
     assert.equal(res.stdout, readFileSync(join(root, rel), 'utf8'));
     assert.equal(res.stderr, '');
 
+    const original = readFileSync(join(root, rel), 'utf8');
     const truncated = runCli(['read', rel, '--max-chars', '20']);
     assert.equal(truncated.status, 0, truncated.stderr);
-    assert.ok(truncated.stdout.startsWith('---\n'));
+    assert.ok(truncated.stdout.startsWith(original.slice(0, 20)));
     assert.ok(truncated.stdout.includes('…[truncated]'));
+    assert.ok(truncated.stdout.length > 20, 'truncation notice is additive beyond --max-chars');
     assert.ok(truncated.stdout.length < 60);
+    const oneChar = runCli(['read', rel, '--max-chars', '1']);
+    assert.equal(oneChar.status, 0, oneChar.stderr);
+    assert.ok(oneChar.stdout.startsWith('-'));
+    assert.ok(oneChar.stdout.includes('…[truncated]'));
+    const full = runCli(['read', rel, '--max-chars', '60000']);
+    assert.equal(full.status, 0, full.stderr);
+    assert.equal(full.stdout, original);
 
     for (const args of [
+      ['read', '-x'],
       ['read'],
       ['read', rel, 'extra'],
       ['read', rel, '--bogus'],
@@ -265,7 +291,11 @@ describe('CLI contract: guide/read/route', () => {
     const multiple = runCli(['route', 'make', 'a', 'film', 'in', 'bloodshot']);
     assert.equal(JSON.parse(multiple.stdout).skill, 'bloodlang-ecosystem');
 
-    for (const args of [['route'], ['route', '   '], ['route', 'x'.repeat(2001)], ['route', '--bogus', 'x']]) {
+    const literalDash = runCli(['route', '--', '-x']);
+    assert.equal(literalDash.status, 0, literalDash.stderr);
+    assert.equal(JSON.parse(literalDash.stdout).skill, 'bloodlang');
+
+    for (const args of [['route'], ['route', '   '], ['route', 'x'.repeat(2001)], ['route', '--bogus', 'x'], ['route', '-x', 'film']]) {
       const bad = runCli(args);
       assert.equal(bad.status, 2, args.join(' ').slice(0, 60));
       assert.notEqual(bad.stderr, '');

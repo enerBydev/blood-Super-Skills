@@ -183,15 +183,55 @@ describe('search edges', () => {
     assert.throws(() => loadIndex(badJson), /cannot read index/);
 
     const badShape = join(dir, 'shape.json');
-    writeFileSync(badShape, JSON.stringify({ sections: 'nope', terms: {} }), 'utf8');
-    assert.throws(() => loadIndex(badShape), /invalid index at/);
-    writeFileSync(badShape, JSON.stringify({ sections: [], terms: null }), 'utf8');
-    assert.throws(() => loadIndex(badShape), /invalid index at/);
+    const section = { id: 0, path: 'skills/x.md', section: 'X', content: 'alpha beta', length: 2 };
+    for (const malformed of [
+      { sections: 'nope', terms: {} },
+      { sections: [], terms: null },
+      { sections: [], terms: [] },
+      { sections: null, terms: {} },
+      { sections: [null], terms: {} },
+      { sections: [{ ...section, path: '' }], terms: {} },
+      { sections: [{ ...section, path: 42 }], terms: {} },
+      { sections: [{ ...section, section: 42 }], terms: {} },
+      { sections: [{ ...section, content: null }], terms: {} },
+      { sections: [{ ...section, length: 0 }], terms: {} },
+      { sections: [{ ...section, length: '2' }], terms: {} },
+      { sections: [{ ...section, id: 1 }], terms: {} },
+      { sections: [section], terms: { alpha: 'bad' } },
+      { sections: [section], terms: { alpha: [] } },
+      { sections: [section], terms: { alpha: [[0]] } },
+      { sections: [section], terms: { alpha: [[99, 1]] } },
+      { sections: [section], terms: { alpha: [[-1, 1]] } },
+      { sections: [section], terms: { alpha: [[0.5, 1]] } },
+      { sections: [section], terms: { alpha: [[0, 0]] } },
+      { sections: [section], terms: { alpha: [[0, 1.5]] } },
+      { sections: [section], terms: { alpha: [[0, 1], [0, 2]] } },
+      { sections: [section], terms: { alpha: [[1, 1], [0, 1]] } },
+      { sections: [section], terms: { alpha: [[0, 1], [2, 1]] } },
+      { sections: [section], terms: { alpha: [[0, 1]] }, avgLength: -1 },
+      { sections: [section], terms: { alpha: [[0, 1]] }, k1: 'x' },
+      { sections: [section], terms: { alpha: [[0, 1]] }, b: null },
+    ]) {
+      writeFileSync(badShape, JSON.stringify(malformed), 'utf8');
+      assert.throws(() => loadIndex(badShape), /invalid index at/, JSON.stringify(malformed));
+    }
 
     const good = join(dir, 'good.json');
     writeFileSync(good, JSON.stringify({ sections: [], terms: {} }), 'utf8');
     assert.deepEqual(loadIndex(good).sections, []);
     assert.deepEqual(search('ownership', { index: loadIndex(good) }), []);
+
+    const valid = join(dir, 'valid.json');
+    writeFileSync(valid, JSON.stringify({ version: 1, k1: 1.2, b: 0.75, avgLength: 2, sections: [section], terms: { alpha: [[0, 1]] } }), 'utf8');
+    const loaded = loadIndex(valid);
+    assert.equal(loaded.sections.length, 1);
+    assert.equal(search('alpha', { index: loaded })[0].path, 'skills/x.md');
+
+    assert.throws(() => search('alpha', { index: { sections: null, terms: {} } }), /invalid index/);
+    assert.throws(() => search('alpha', { index: { sections: [], terms: null } }), /invalid index/);
+    assert.deepEqual(search('alpha', { index: { sections: [section], terms: { alpha: 'bad' } } }), []);
+    assert.deepEqual(search('alpha', { index: { sections: [section], terms: { alpha: [[99, 1]] } } }), []);
+    assert.deepEqual(search('alpha', { index: { sections: [null], terms: { alpha: [[0, 1]] } } }), []);
   });
 
   test('unicode content is indexed and searchable by ASCII terms', (t) => {

@@ -1206,7 +1206,9 @@ describe('MCP instrumentation', () => {
     assert.deepEqual(responses.map((r) => r.id), [1, 2, 3, 4]);
     assert.equal(responses[0].error.code, -32602);
     assert.ok(!responses[0].error.message.includes('not-a-scope'));
-    assert.ok(responses[1].result);
+    assert.equal(responses[1].error.code, -32602);
+    assert.match(responses[1].error.message, /unknown argument/);
+    assert.equal(responses[1].result, undefined);
     assert.equal(responses[2].error.code, -32602);
     assert.equal(JSON.parse(responses[3].result.content[0].text).scope, 'all', 'search without scope keeps default all');
 
@@ -1216,14 +1218,15 @@ describe('MCP instrumentation', () => {
     const spans = files.flatMap((n) => readJsonl(join(traceDir, n)));
     const searchSpans = spans.filter((s) => s.name === 'tool.bloodlang_search');
     assert.equal(searchSpans.length, 3);
-    const invalidSpan = searchSpans.find((s) => s.status === 'error');
+    const invalidSpan = searchSpans.find((s) => s.status === 'error' && typeof s.attrs.args.scope === 'string' && s.attrs.args.scope.startsWith('[redacted'));
     assert.ok(invalidSpan);
     assert.match(invalidSpan.attrs.args.query, /^\[redacted /);
     assert.match(invalidSpan.attrs.args.scope, /^\[redacted /);
     assert.ok(!JSON.stringify(invalidSpan.attrs.args).includes('not-a-scope'));
     const extraSpan = searchSpans.find((s) => s.attrs.args.limit === 2);
     assert.ok(extraSpan);
-    assert.equal(extraSpan.status, 'ok');
+    assert.equal(extraSpan.status, 'error');
+    assert.equal(extraSpan.error.includes('unknown argument'), true);
     assert.equal(extraSpan.attrs.args.scope, 'guide');
     assert.match(extraSpan.attrs.args.query, /^\[redacted /);
     assert.equal(extraSpan.attrs.args.name, undefined);
