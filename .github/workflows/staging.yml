@@ -1,0 +1,90 @@
+name: staging
+
+# Release-candidate gate for the temporary staging branch.
+# staging is created on demand from develop by the maintainer/orchestrator
+# (git switch -c staging origin/develop && git push origin staging) and is
+# deleted after promotion. It never receives feature commits or feature PRs.
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-candidate:
+    name: release-candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Initialize public docs submodule (HTTPS, public only)
+        run: git submodule update --init docs/public
+
+      - name: Unit + MCP tests
+        run: npm test
+
+      - name: Validate bundle, skills and routing
+        run: node tools/cli.mjs validate
+
+      - name: Evals (routing + golden QA + holdout) against baseline
+        run: node tools/cli.mjs eval --check --holdout
+
+      - name: Index freshness
+        run: node tools/cli.mjs index --check
+
+      - name: Verify upstream provenance
+        run: node tools/cli.mjs verify
+
+      - name: Scan untrusted knowledge (strict)
+        run: node tools/cli.mjs scan --strict
+
+      - name: Audit file manifest
+        run: npm run audit:files
+
+      - name: Audit public docs
+        run: npm run docs:audit:public
+
+      # scripts/check-version.mjs is delivered by the release-engineering
+      # automation issue; run it when present so this gate works before/after.
+      - name: Version consistency check (when available)
+        run: |
+          if [ -f scripts/check-version.mjs ]; then
+            node scripts/check-version.mjs
+          else
+            echo "scripts/check-version.mjs not present; skipping version check."
+          fi
+
+      - name: Package smoke (tarball + extracted CLI/MCP)
+        run: npm run package:smoke
+
+      - name: Pack tarball and generate SHA256SUMS
+        run: |
+          rm -rf dist
+          mkdir -p dist
+          npm pack --pack-destination dist
+          (cd dist && sha256sum -- *.tgz > SHA256SUMS && sha256sum --check SHA256SUMS && cat SHA256SUMS)
+
+      - name: Upload release candidate artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-candidate
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

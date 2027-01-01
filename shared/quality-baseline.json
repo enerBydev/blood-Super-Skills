@@ -25,6 +25,7 @@
       "mcp/server.mjs",
       "scripts/audit-docs.mjs",
       "scripts/audit-files.mjs",
+      "scripts/check-pr-policy.mjs",
       "tools/cli.mjs",
       "tools/evals.mjs",
       "tools/ingest.mjs",

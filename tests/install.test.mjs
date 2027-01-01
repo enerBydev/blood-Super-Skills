@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, readdirSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, readdirSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -272,6 +272,28 @@ describe('install.sh hardening (temp HOME)', () => {
       assert.ok(JSON.parse(readFileSync(claude, 'utf8')).mcpServers.bloodlang);
       assert.ok(readFileSync(codex, 'utf8').includes('[mcp_servers.bloodlang]'));
       assert.ok(JSON.parse(readFileSync(cursor, 'utf8')).mcpServers.bloodlang);
+      assertSkillLinks(join(home, '.config', 'opencode', 'skills'));
+    });
+  });
+
+  test('install.sh resolves symlinked repo dir without readlink -f (BSD/macOS readlink)', { skip: skipNoBash || process.platform === 'win32' ? 'requires POSIX bash/readlink' : false }, () => {
+    const readlinkProbe = spawnSync('bash', ['-c', 'command -v readlink'], { encoding: 'utf8' });
+    if (readlinkProbe.status !== 0 || !readlinkProbe.stdout.trim()) return;
+    const realReadlink = readlinkProbe.stdout.trim();
+    withTempHome(({ home, env }) => {
+      const fakeBin = join(home, 'fake-bin');
+      mkdirSync(fakeBin, { recursive: true });
+      const fakeReadlink = join(fakeBin, 'readlink');
+      writeFileSync(fakeReadlink, '#!/bin/sh\nfor arg in "$@"; do case "$arg" in -f|--canonicalize*) echo "readlink: illegal option -- f" >&2; exit 1;; esac; done\nexec "' + realReadlink + '" "$@"\n', 'utf8');
+      chmodSync(fakeReadlink, 0o755);
+      const linkDir = join(home, 'repo-link-no-f');
+      symlinkSync(P.root, linkDir, 'dir');
+      const res = spawnSync('bash', [join(linkDir, 'install.sh'), '--harness', 'opencode', '--no-bin'], {
+        env: { ...env, PATH: fakeBin + ':' + env.PATH },
+        encoding: 'utf8',
+        cwd: home,
+      });
+      assert.equal(res.status, 0, res.stderr || res.stdout);
       assertSkillLinks(join(home, '.config', 'opencode', 'skills'));
     });
   });

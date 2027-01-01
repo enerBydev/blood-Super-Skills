@@ -13,7 +13,10 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `.github/ISSUE_TEMPLATE/issue.md` | Issue template with Contexto, Alcance, Entregables, Aceptación and Evidencia sections. | `node --test tests/governance.test.mjs` |
 | `.github/pull_request_template.md` | Pull request template with summary, linked issue, docs and checklist sections. | `node --test tests/governance.test.mjs` |
 | `.github/workflows/blood-sync.yml` | Scheduled GitHub Actions workflow syncing upstream knowledge and opening a review PR. | `node --test tests/repo-file-integrity.test.mjs` |
-| `.github/workflows/ci.yml` | CI workflow running node tests, validation, evals and index freshness checks. | `node --test tests/repo-file-integrity.test.mjs` |
+| `.github/workflows/ci.yml` | Integral CI matrix (Node 20/22/24 + macOS 22), coverage, package, docs and bench jobs with pinned actions. | `node --test tests/repo-policy.test.mjs` |
+| `.github/workflows/pr-policy.yml` | Workflow enforcing PR title, issue link and branch topology with read-only permissions. | `node --test tests/repo-policy.test.mjs` |
+| `.github/workflows/staging.yml` | Release-candidate gate workflow for the temporary staging branch running full checks and packaging. | `node --test tests/repo-policy.test.mjs` |
+| `.github/workflows/sync-main-to-develop.yml` | Release-triggered workflow opening the main-to-develop back-merge pull request when main is ahead. | `node --test tests/repo-policy.test.mjs` |
 | `.gitignore` | Git ignore rules for node_modules, coverage, reports, .bloodlang and logs. | `node --test tests/repo-file-integrity.test.mjs` |
 | `.gitmodules` | Submodule definitions for docs/public (HTTPS) and docs/internal (SSH). | `node --test tests/repo-file-integrity.test.mjs` |
 | `.mcp.json` | Claude plugin MCP server configuration launching mcp/server.mjs via CLAUDE_PLUGIN_ROOT. | `node --test tests/repo-file-integrity.test.mjs` |
@@ -54,6 +57,7 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `mcp/server.mjs` | Zero-dependency JSON-RPC MCP server with five tools, strict validation and read allowlist jail. | `node --test tests/contract-mcp.test.mjs tests/read-allowlist.test.mjs` |
 | `package.json` | Node package metadata, bin entries, scripts, files allowlist, engines >=20 and zero dependencies. | `node --test tests/coverage-gate.test.mjs tests/package.test.mjs` |
 | `scripts/audit-docs.mjs` | Documentation federation auditor validating submodules, manifests, relative links and unfinished-marker prose. | `node --test tests/docs-audit.test.mjs` |
+| `scripts/check-pr-policy.mjs` | Zero-dependency PR policy checker validating Conventional Commits titles, issue links and branch topology. | `node --test tests/pr-policy.test.mjs` |
 | `scripts/audit-files.mjs` | Root file manifest auditor validating git coverage, upstream lock coherence, regular-file lstat, exclusions and runnable verification commands. | `node --test tests/file-manifest.test.mjs` |
 | `scripts/run-coverage.mjs` | Node built-in coverage gate runner enforcing baseline thresholds and instrumentation drift checks. | `node --test tests/coverage-gate.test.mjs` |
 | `shared/bench-baseline.json` | Anti-regression latency budget baseline for search, route, index load and MCP message benches. | `node --test tests/observability.test.mjs` |
@@ -90,7 +94,9 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `tests/provenance.test.mjs` | Tests for provenance SHA verification, tamper/missing/extra/symlink detection and coherence. | `node --test tests/provenance.test.mjs` |
 | `tests/read-allowlist.test.mjs` | MCP/CLI read allowlist, symlink jail bypasses, bounds and help/sync/mcp flag tests. | `node --test tests/read-allowlist.test.mjs` |
 | `tests/register-mcp.test.mjs` | Tests for register-mcp four harnesses, backups, dry-run, JSONC/TOML and malformed configs. | `node --test tests/register-mcp.test.mjs` |
+| `tests/pr-policy.test.mjs` | Fixture and API tests for the PR policy checker accepting valid branch flows and rejecting violations. | `node --test tests/pr-policy.test.mjs` |
 | `tests/repo-file-integrity.test.mjs` | Tests for LICENSE, .gitignore, workflow YAML/triggers/scripts, .gitmodules, adapters, PROVENANCE and entrypoint integrity. | `node --test tests/repo-file-integrity.test.mjs` |
+| `tests/repo-policy.test.mjs` | Static and parsed YAML policy tests over every workflow file covering triggers, permissions, concurrency and pins. | `node --test tests/repo-policy.test.mjs` |
 | `tests/router-edge.test.mjs` | Edge tests for deterministic keyword router boundaries and defaults. | `node --test tests/router-edge.test.mjs` |
 | `tests/scan.test.mjs` | Tests for every scan rule, SHA-pinned allowlist freshness, strict mode and scan CLI. | `node --test tests/scan.test.mjs` |
 | `tests/search-edge.test.mjs` | Edge tests for tokenizer, index validation and scoped BM25 search behavior. | `node --test tests/search-edge.test.mjs` |

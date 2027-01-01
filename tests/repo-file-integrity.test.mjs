@@ -81,13 +81,17 @@ function checkWorkflowText(name, text, required) {
 
 const REQUIRED_WORKFLOWS = {
   '.github/workflows/ci.yml': [
-    'branches: [main, dev]',
+    'branches: [main, develop]',
     'pull_request:',
-    'node-version: \'22\'',
-    'node --test tests/*.test.mjs',
+    'node-version: ${{ matrix.node }}',
+    'npm test',
     'node tools/cli.mjs validate',
-    'node tools/cli.mjs eval',
+    'node tools/cli.mjs eval --check --holdout',
     'node tools/cli.mjs index --check',
+    'node tools/cli.mjs verify',
+    'node tools/cli.mjs scan --strict',
+    'npm run audit:files',
+    'npm run docs:audit:public',
   ],
   '.github/workflows/blood-sync.yml': [
     'schedule:',
