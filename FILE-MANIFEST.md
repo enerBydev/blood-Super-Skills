@@ -2,7 +2,7 @@
 
 Scope: every file tracked in the main repository (rooted at this repo) must have exactly one row below, verified against `git ls-files` by `node scripts/audit-files.mjs` (npm script `audit:files`).
 
-Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream snapshot files across 16 sources). They are not hand-maintained here; they are inventoried per source and per git blob SHA-1 in `shared/source-lock.json` and verified by `node tools/cli.mjs verify` (`npm run verify`). No other tracked path is excluded; `docs/public` and `docs/internal` appear below as gitlink entries. Verification commands must start with `node`, `npm`, `git`, `bash` or `sh` (or exact `npm test`), must not be trivial version/help/true/echo probes, and must reference at least one existing repository path (`node --test` only existing `.test.mjs`; `node --check` exactly one existing file); `npm run audit:files` also rejects tracked files replaced by directories/symlinks (except uninitialized gitlink directories) and checks that tracked `knowledge/upstream/**` paths match `shared/source-lock.json` exactly.
+Excluded from this manifest: `knowledge/upstream/**` (the 525 verified upstream snapshot files across 16 sources). They are not hand-maintained here; they are inventoried per source and per git blob SHA-1 in `shared/source-lock.json` and verified by `node tools/cli.mjs verify` (`npm run verify`). No other tracked path is excluded; `docs/public` and `docs/internal` appear below as gitlink entries. Verification commands must start with `node`, `npm`, `git`, `bash` or `sh` (or exact `npm test`), must not be trivial version/help/true/echo probes, and must reference at least one existing repository path (`node --test` only existing `.test.mjs`; `node --check` exactly one existing file); `npm run audit:files` also rejects tracked files replaced by directories/symlinks (except uninitialized gitlink directories) and checks that tracked `knowledge/upstream/**` paths match `shared/source-lock.json` exactly.
 
 | Path | Purpose | Verification |
 | --- | --- | --- |
@@ -12,13 +12,13 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `.gitattributes` | Git attributes marking text line endings and binary file extensions. | `node --test tests/governance.test.mjs` |
 | `.github/ISSUE_TEMPLATE/issue.md` | Issue template with Contexto, Alcance, Entregables, Aceptación and Evidencia sections. | `node --test tests/governance.test.mjs` |
 | `.github/pull_request_template.md` | Pull request template with summary, linked issue, docs and checklist sections. | `node --test tests/governance.test.mjs` |
-| `.github/workflows/blood-sync.yml` | Scheduled GitHub Actions workflow syncing upstream knowledge and opening a review PR. | `node --test tests/repo-file-integrity.test.mjs` |
+| `.github/workflows/blood-sync.yml` | Scheduled GitHub Actions workflow syncing/healing knowledge, opening a review PR and dispatching checks plus best-effort auto-merge. | `node --test tests/automation-policy.test.mjs tests/repo-file-integrity.test.mjs` |
 | `.github/workflows/ci.yml` | Integral CI matrix (Node 20/22/24 + macOS 22), coverage, package, docs and bench jobs with pinned actions. | `node --test tests/repo-policy.test.mjs` |
-| `.github/workflows/pr-policy.yml` | Workflow enforcing PR title, issue link and branch topology with read-only permissions. | `node --test tests/repo-policy.test.mjs` |
+| `.github/workflows/pr-policy.yml` | Workflow enforcing PR title, issue link and branch topology with read-only permissions, including workflow_dispatch pr_number mode. | `node --test tests/repo-policy.test.mjs` |
 | `.github/workflows/staging.yml` | Release-candidate gate workflow for the temporary staging branch running full checks and packaging. | `node --test tests/repo-policy.test.mjs` |
 | `.github/workflows/sync-main-to-develop.yml` | Release-triggered workflow opening the main-to-develop back-merge pull request when main is ahead. | `node --test tests/repo-policy.test.mjs` |
 | `.github/dependabot.yml` | Dependabot v2 configuration for grouped weekly npm and GitHub Actions updates. | `node --test tests/automation-policy.test.mjs` |
-| `.github/workflows/monitor.yml` | Daily freshness monitor workflow running monitor --fail-on-stale and opening staleness issues. | `node --test tests/automation-policy.test.mjs` |
+| `.github/workflows/monitor.yml` | Daily freshness monitor workflow running monitor --fail-on-stale, upstream core release check and staleness issues. | `node --test tests/automation-policy.test.mjs` |
 | `.github/workflows/benchmark.yml` | Weekly benchmark workflow measuring latency and enforcing bench --check against the baseline. | `node --test tests/automation-policy.test.mjs` |
 | `.github/workflows/docs.yml` | Public documentation audit and GitHub Pages build/deploy workflow (public submodule only). | `node --test tests/automation-policy.test.mjs` |
 | `.github/workflows/codeql.yml` | CodeQL javascript-typescript security analysis workflow. | `node --test tests/automation-policy.test.mjs` |
@@ -57,7 +57,7 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `install.sh` | Hardened offline installer/uninstaller managing six skill symlinks per harness, CLI link and MCP output. | `node --test tests/install-uninstall.test.mjs tests/install.test.mjs` |
 | `knowledge/PROVENANCE.md` | Human-readable provenance report of ingested sources, tree SHAs, counts and live sources. | `node --test tests/repo-file-integrity.test.mjs` |
 | `knowledge/_meta/advisories.json` | Captured GitHub security advisories for anomalyco/blood used by the bundle. | `node tools/cli.mjs verify` |
-| `knowledge/_meta/releases.json` | Captured GitHub release metadata and notes including the pinned Blood v0.0.28 release. | `node tools/cli.mjs verify` |
+| `knowledge/_meta/releases.json` | Captured GitHub release metadata and notes including the pinned Blood v0.0.30 release. | `node tools/cli.mjs verify` |
 | `knowledge/community/2026-12-30-ecosystem-sources-dossier.md` | Dated human research dossier mapping Blood ecosystem sources, advisories and projects. | `node tools/cli.mjs scan --strict` |
 | `knowledge/manifest.json` | Bundle manifest recording version, generatedAt, bloodLatest, counts and per-source snapshots. | `node tools/cli.mjs validate` |
 | `knowledge/search-index.json` | Deterministic generated BM25 section index committed for offline CLI and MCP search. | `node tools/cli.mjs index --check` |
@@ -67,6 +67,7 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `package.json` | Node package metadata, bin entries, scripts, files allowlist, engines >=20 and zero dependencies. | `node --test tests/coverage-gate.test.mjs tests/package.test.mjs` |
 | `scripts/audit-docs.mjs` | Documentation federation auditor validating submodules, manifests, relative links and unfinished-marker prose. | `node --test tests/docs-audit.test.mjs` |
 | `scripts/check-pr-policy.mjs` | Zero-dependency PR policy checker validating Conventional Commits titles, issue links and branch topology. | `node --test tests/pr-policy.test.mjs` |
+| `scripts/check-upstream-release.mjs` | Compares the latest upstream Blood core release tag with manifest bloodLatest for monitor freshness. | `node --test tests/autonomy-sync.test.mjs` |
 | `scripts/check-version.mjs` | Zero-dependency version/changelog/tag consistency checker for release gates. | `node --test tests/automation-policy.test.mjs` |
 | `scripts/audit-files.mjs` | Root file manifest auditor validating git coverage, upstream lock coherence, regular-file lstat, exclusions and runnable verification commands. | `node --test tests/file-manifest.test.mjs` |
 | `scripts/run-coverage.mjs` | Node built-in coverage gate runner enforcing baseline thresholds and instrumentation drift checks. | `node --test tests/coverage-gate.test.mjs` |
@@ -85,6 +86,7 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `skills/bloodlang/SKILL.es.md` | Spanish entry router skill redirecting to the canonical English bloodlang skills. | `node --test tests/skill.test.mjs` |
 | `skills/bloodlang/SKILL.md` | Primary BloodLang SuperSkill router with retrieval protocol, routing table and caveats. | `node --test tests/skill.test.mjs` |
 | `tests/automation-policy.test.mjs` | Policy and fixture tests for automation, security, release workflows and check-version. | `node --test tests/automation-policy.test.mjs` |
+| `tests/autonomy-sync.test.mjs` | Tests for core release filtering/pagination, scan allowlist auto-heal and upstream release freshness check. | `node --test tests/autonomy-sync.test.mjs` |
 | `tests/contract-cli.test.mjs` | Contract tests for CLI commands, bounds, flags, help, status, index, validate and route. | `node --test tests/contract-cli.test.mjs` |
 | `tests/contract-mcp.test.mjs` | Contract tests for MCP JSON-RPC validation, tool schemas, read jail and limits. | `node --test tests/contract-mcp.test.mjs` |
 | `tests/coverage-gate.test.mjs` | Tests for coverage gate baseline consistency, thresholds, exclusions and fail-closed behavior. | `node --test tests/coverage-gate.test.mjs` |
@@ -116,7 +118,7 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `tests/smoke-mcp.test.mjs` | Tests for smoke stdout purity parser, full handshake, stray stdout/stderr and timeout failures. | `node --test tests/smoke-mcp.test.mjs` |
 | `tools/cli.mjs` | Zero-dependency CLI dispatching status, search, allowlisted read, doctor, verify, scan, eval and observability. | `node --test tests/contract-cli.test.mjs tests/doctor.test.mjs tests/read-allowlist.test.mjs` |
 | `tools/evals.mjs` | Deterministic eval harness computing routing/golden metrics and validating baselines. | `node --test tests/eval-harness.test.mjs` |
-| `tools/ingest.mjs` | Upstream sync that downloads sources, verifies blob SHAs and regenerates lock, manifest and provenance. | `node --test tests/repo-file-integrity.test.mjs` |
+| `tools/ingest.mjs` | Upstream sync that downloads sources, verifies blob SHAs, filters core vX.Y.Z releases and regenerates lock, manifest and provenance. | `node --test tests/autonomy-sync.test.mjs tests/repo-file-integrity.test.mjs` |
 | `tools/lib.mjs` | Shared utilities for paths, read allowlist realpath jail, frontmatter, tokenization, git blob SHA and fetching. | `node --test tests/search-edge.test.mjs tests/read-allowlist.test.mjs` |
 | `tools/lib/observability.mjs` | Observability core for runs, spans, JSONL traces, metrics, redaction and sanitization. | `node --test tests/observability.test.mjs` |
 | `tools/observability/bench.mjs` | Latency benchmark harness with p50/p95 metrics and anti-regression baseline checks. | `node --test tests/observability.test.mjs` |
@@ -128,4 +130,5 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `tools/provenance.mjs` | Full provenance verifier for per-file git blob SHA-1, top-level upstream entries, safe source ids, metadata arrays and lock/source/manifest coherence. | `node --test tests/provenance.test.mjs` |
 | `tools/register-mcp.mjs` | Idempotent MCP registration helper for OpenCode, Codex, Claude and Cursor with backups and dry-run. | `node --test tests/register-mcp.test.mjs` |
 | `tools/scan.mjs` | Untrusted-content scanner with normalized injection/homoglyph matching, global secret redaction, remote-exec/continuation rules, fail-closed roots and SHA allowlist. | `node --test tests/scan.test.mjs` |
+| `tools/sync-heal.mjs` | Auto-heals shared/scan-allowlist.json by re-pinning existing findings and removing obsolete entries without auto-allowing new findings. | `node --test tests/autonomy-sync.test.mjs` |
 | `tools/smoke-mcp.mjs` | Real stdio smoke test with full handshake, strict stdout purity, empty stderr and clean close checks. | `node --test tests/smoke-mcp.test.mjs` |

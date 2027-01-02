@@ -6,7 +6,7 @@
     "repository": "https://github.com/anomalyco/blood",
     "website": "https://blood-lang.org",
     "defaultBranch": "dev",
-    "latestReleaseApi": "https://api.github.com/repos/anomalyco/blood/releases?per_page=30",
+    "latestReleaseApi": "https://api.github.com/repos/anomalyco/blood/releases?per_page=100",
     "advisoriesApi": "https://api.github.com/repos/anomalyco/blood/security-advisories?per_page=100",
     "releasesAtom": "https://github.com/anomalyco/blood/releases.atom",
     "commitsAtom": "https://github.com/anomalyco/blood/commits/dev.atom",

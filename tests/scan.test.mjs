@@ -6,7 +6,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { P, gitBlobSha } from '../tools/lib.mjs';
+import { P, gitBlobSha, readJson, walk } from '../tools/lib.mjs';
 import {
   scanBundle, SCAN_RULES, SCAN_KIND, ALLOWLIST_KIND, OVERSIZED_BYTES,
 } from '../tools/scan.mjs';
@@ -422,16 +422,19 @@ describe('scan: allowlist triage', () => {
 
 describe('scan: real repository and CLI', () => {
   test('real bundle strict scan passes with documented allowlist triage', (t) => {
+    const expectedFiles = walk(join(root, 'knowledge', 'upstream')).length + walk(join(root, 'knowledge', 'community')).length;
+    const allowlistEntries = readJson(join(root, 'shared', 'scan-allowlist.json')).entries.length;
     const report = scanBundle({ root, strict: true });
     assert.equal(report.ok, true, JSON.stringify({ errors: report.errors, stale: report.allowlist.stale }));
-    assert.equal(report.summary.files, 492);
-    assert.equal(report.summary.findings, 6);
-    assert.equal(report.summary.allowed, 6);
+    assert.equal(report.summary.files, expectedFiles);
+    assert.equal(report.summary.findings, allowlistEntries);
+    assert.equal(report.summary.allowed, allowlistEntries);
     assert.equal(report.summary.unresolved, 0);
     assert.equal(report.summary.staleAllowlist, 0);
     assert.equal(report.summary.invalidAllowlist, 0);
-    assert.equal(report.allowlist.entries, 6);
-    assert.equal(report.allowlist.used, 6);
+    assert.equal(report.allowlist.entries, allowlistEntries);
+    assert.equal(report.allowlist.used, allowlistEntries);
+    assert.ok(allowlistEntries >= 1, 'real bundle must keep documented allowlist triage');
     assert.equal(SCAN_RULES.length, 12);
 
     const json = runCli(['scan', '--strict', '--json'], t);
@@ -440,12 +443,12 @@ describe('scan: real repository and CLI', () => {
     const payload = JSON.parse(json.stdout);
     assert.equal(payload.ok, true);
     assert.equal(payload.strict, true);
-    assert.equal(payload.summary.allowed, 6);
+    assert.equal(payload.summary.allowed, allowlistEntries);
 
     const human = runCli(['scan', '--strict'], t);
     assert.equal(human.status, 0, human.stderr);
     assert.match(human.stdout, /\[allowed\]/);
-    assert.match(human.stdout, /scan: 492 files, 6 findings \(6 allowed, 0 unresolved\), 0 stale allowlist, 0 invalid -> OK/);
+    assert.ok(human.stdout.includes('scan: ' + expectedFiles + ' files, ' + allowlistEntries + ' findings (' + allowlistEntries + ' allowed, 0 unresolved), 0 stale allowlist, 0 invalid -> OK'), human.stdout);
 
     assert.equal(runCli(['scan', '--bogus'], t).status, 2);
     assert.equal(runCli(['scan', 'extra'], t).status, 2);

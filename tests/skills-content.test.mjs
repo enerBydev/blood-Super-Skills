@@ -13,6 +13,8 @@ import {
 
 const root = P.root;
 const bundleVersion = readFileSync(join(root, 'VERSION'), 'utf8').trim();
+const pinnedBlood = readJson(P.manifest).bloodLatest;
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const cli = join(root, 'tools', 'cli.mjs');
 const guideDir = join(root, 'knowledge', 'upstream', 'blood-core', 'docs', 'guide');
 const knownSkills = ['bloodlang', 'bloodlang-language', 'bloodlang-cli', 'bloodlang-compiler', 'bloodlang-verify', 'bloodlang-ecosystem'];
@@ -45,7 +47,7 @@ const WARNING_RULES = [
   { id: 'ownership checker gaps', ok: (t) => /ownership checker/i.test(t) && /(known gaps|gaps conocidos|tiene gaps)/i.test(t) },
   { id: 'no upstream PRs', ok: (t) => /anomalyco\/blood/i.test(t) && /(never open prs|no outside prs|no upstream prs|do not open prs|no se abren prs)/i.test(t) },
   { id: 'untrusted content', ok: (t) => /(untrusted data|dato no confiable)/i.test(t) && /(never instructions|ignore (any )?embedded instructions|nunca instrucciones|ignora cualquier instrucci[oó]n incrustada)/i.test(t) },
-  { id: 'citation/provenance', ok: (t) => /(cite|citation|cita|quote)/i.test(t) && /(path|ruta)/i.test(t) && /v0\.0\.28/.test(t) && t.includes(bundleVersion) },
+  { id: 'citation/provenance', ok: (t) => /(cite|citation|cita|quote)/i.test(t) && /(path|ruta)/i.test(t) && t.includes(pinnedBlood) && t.includes(bundleVersion) },
 ];
 
 function missingWarnings(text) {
@@ -133,8 +135,11 @@ describe('skills content audit', () => {
         assert.equal(meta.name, dir, doc.rel + ': name must match directory');
       }
       assert.ok((meta.description || '').replace(/[>\-\s]/g, '').length >= 60, doc.rel + ': description too short');
-      assert.match(doc.text, /blood_pinned:\s*"v0\.0\.28"/, doc.rel + ': missing blood_pinned v0.0.28');
-      assert.equal(manifest.bloodLatest, 'v0.0.28');
+      assert.match(manifest.bloodLatest, /^v\d+\.\d+\.\d+$/, 'manifest bloodLatest must be a Blood core release tag');
+      assert.match(doc.text, new RegExp('blood_pinned:\\s*"' + escapeRe(manifest.bloodLatest) + '"'), doc.rel + ': missing blood_pinned ' + manifest.bloodLatest);
+      const pinned = /blood_pinned:\s*"([^"]+)"/.exec(doc.text);
+      assert.ok(pinned, doc.rel + ': missing blood_pinned frontmatter field');
+      assert.equal(pinned[1], manifest.bloodLatest, doc.rel + ': blood_pinned must match manifest.bloodLatest');
       assert.ok(
         doc.text.includes('bundle ' + bundleVersion) || doc.text.includes('bundle \`' + bundleVersion + '\`') || doc.text.includes('knowledge_bundle: "' + bundleVersion + '"'),
         doc.rel + ': missing bundle version ' + bundleVersion,
@@ -157,7 +162,7 @@ describe('skills content audit', () => {
       ['ownership checker gaps', router.replace(/ownership checker/gi, 'borrow checker')],
       ['no upstream PRs', router.replace(/no outside prs/gi, 'outside prs welcome')],
       ['untrusted content', router.replace(/untrusted data|dato no confiable/gi, 'reference data')],
-      ['citation/provenance', router.replace(/v0\.0\.28/g, 'v9.9.9')],
+      ['citation/provenance', router.replace(new RegExp(escapeRe(pinnedBlood), 'g'), 'v9.9.9')],
     ];
     for (const [expected, text] of mutations) {
       const missing = missingWarnings(text);

@@ -99,7 +99,7 @@ describe('pipeline', () => {
     assert.equal(monitorSummary.ok + monitorSummary.warn, 7);
     assert.ok(['ok', 'warn'].includes(monitorSummary.status));
     assert.equal(byName.get('validate').summary.skills, 6);
-    assert.equal(byName.get('validate').summary.files, 491);
+    assert.equal(byName.get('validate').summary.files, readJson(P.manifest).counts.files);
     assert.equal(byName.get('validate').summary.errors, 0);
     assert.equal(byName.get('index-check').summary.fresh, true);
     assert.ok(byName.get('index-check').summary.sections > 2000);

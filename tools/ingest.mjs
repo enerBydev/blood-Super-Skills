@@ -13,8 +13,39 @@ import {
 const API = 'https://api.github.com';
 const RAW = 'https://raw.githubusercontent.com';
 const MD = /\.mdx?$/i;
+export const CORE_RELEASE_TAG_RE = /^v\d+\.\d+\.\d+$/;
+export const RELEASES_PER_PAGE = 100;
+export const RELEASES_MAX_PAGES = 10;
 
 function log(...a) { console.log('[ingest]', ...a); }
+
+/** Core Blood releases use plain vX.Y.Z tags; satellite repos use prefixed tags (bwc-*, btoml-*, ...). */
+export function isCoreReleaseTag(tag) {
+  return typeof tag === 'string' && CORE_RELEASE_TAG_RE.test(tag);
+}
+
+export function filterCoreReleases(releases) {
+  if (!Array.isArray(releases)) return [];
+  return releases.filter((r) => r && typeof r === 'object' && isCoreReleaseTag(r.tag_name));
+}
+
+/** Fetch all core Blood releases (paginated, newest first) from the GitHub releases API. */
+export async function fetchCoreReleases({
+  fetchJsonFn = fetchJson,
+  api = API,
+  repo = 'anomalyco/blood',
+  perPage = RELEASES_PER_PAGE,
+  maxPages = RELEASES_MAX_PAGES,
+} = {}) {
+  const all = [];
+  for (let page = 1; page <= maxPages; page++) {
+    const batch = await fetchJsonFn(`${api}/repos/${repo}/releases?per_page=${perPage}&page=${page}`);
+    if (!Array.isArray(batch)) throw new Error('releases response is not an array');
+    all.push(...batch);
+    if (batch.length < perPage) break;
+  }
+  return filterCoreReleases(all);
+}
 
 function selectEntries(source, tree) {
   const out = [];
@@ -136,7 +167,9 @@ export async function runIngest() {
   let releases = [];
   let advisories = [];
   try {
-    releases = await fetchJson(`${API}/repos/anomalyco/blood/releases?per_page=30`);
+    // Only core Blood releases (vX.Y.Z) are captured; upstream also publishes
+    // satellite releases (bwc-*, btoml-*, ...) that sort first in the API.
+    releases = await fetchCoreReleases();
     // Strip volatile per-asset download counters so the meta file only changes
     // when release metadata/notes/assets actually change (avoids noisy sync PRs).
     const stableReleases = releases.map((r) => ({

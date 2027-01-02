@@ -144,7 +144,7 @@ describe('bloodlang doctor --json', () => {
 
     const partial = tempDir(t, 'bloodlang-doctor-partial-');
     writeRel(partial, 'package.json', JSON.stringify({ name: 'x', version: '0.1.0' }));
-    writeRel(partial, 'knowledge/manifest.json', JSON.stringify({ bloodLatest: 'v0.0.28', counts: {} }));
+    writeRel(partial, 'knowledge/manifest.json', JSON.stringify({ bloodLatest: 'v0.0.30', counts: {} }));
     writeRel(partial, 'shared/source-lock.json', JSON.stringify({ schema: 1, sources: {} }));
     const partialRes = runDoctor(['--json', '--root', partial], { home: tempDir(t, 'bloodlang-doctor-h3-') });
     assert.equal(partialRes.status, 1);
@@ -161,8 +161,8 @@ describe('bloodlang doctor --json', () => {
     const makeRoot = () => {
       const dir = tempDir(t, 'bloodlang-doctor-skills-');
       writeRel(dir, 'package.json', JSON.stringify({ name: 'fixture', version: '0.1.0' }));
-      writeRel(dir, 'knowledge/manifest.json', JSON.stringify({ bloodLatest: 'v0.0.28', counts: {} }));
-      writeRel(dir, 'shared/source-lock.json', JSON.stringify({ schema: 1, bloodLatest: 'v0.0.28', sources: { demo: { id: 'demo', repo: 'org/demo', branch: 'main', treeSha: 'a'.repeat(40), fileCount: 0, bytes: 0, files: [] } } }));
+      writeRel(dir, 'knowledge/manifest.json', JSON.stringify({ bloodLatest: 'v0.0.30', counts: {} }));
+      writeRel(dir, 'shared/source-lock.json', JSON.stringify({ schema: 1, bloodLatest: 'v0.0.30', sources: { demo: { id: 'demo', repo: 'org/demo', branch: 'main', treeSha: 'a'.repeat(40), fileCount: 0, bytes: 0, files: [] } } }));
       writeRel(dir, 'shared/sources.json', JSON.stringify({ sources: [{ id: 'demo', repo: 'org/demo', branch: 'main' }] }));
       return dir;
     };

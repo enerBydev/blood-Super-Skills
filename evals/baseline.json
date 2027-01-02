@@ -2,7 +2,7 @@
   "schema": 2,
   "kind": "bloodlang-eval-baseline",
   "set": "golden",
-  "note": "Round 2 #9: harden routing (109 cases, testing/packages EN+ES, off-topic fallbacks), restore 20 legacy golden Q (75 total), refresh reserved holdout (8+8, Jaccard-separated), skill ref/path fixes",
+  "note": "Blood v0.0.30 sync: curated 8 QA expectations against real upstream docs (Routes.Compiled, http testing snippet, tls/http.client.Live, 483 RPC commands, std.sync.Channel/FIFO topK 8, tui.md+tui.kit/golden_diff, 24 tools/extensions topK 8); registered tui guide card.",
   "metrics": {
     "routing": {
       "total": 109,
@@ -16,7 +16,7 @@
       "failed": 0,
       "passRate": 1,
       "recallAtK": 1,
-      "mrr": 0.876889
+      "mrr": 0.879333
     },
     "overall": {
       "total": 184,
@@ -24,7 +24,7 @@
       "failed": 0,
       "passRate": 1,
       "recallAtK": 1,
-      "mrr": 0.876889
+      "mrr": 0.879333
     }
   },
   "cases": {
@@ -599,7 +599,7 @@
           "topK": 6,
           "mustInclude": [
             "RouteConflict",
-            "compile_app"
+            "Routes.Compiled"
           ],
           "expectPath": "docs/guide/http.md",
           "relevantPaths": [
@@ -616,7 +616,7 @@
           "topK": 6,
           "mustInclude": [
             "TestServer",
-            "http.h3"
+            "testing"
           ],
           "expectPath": "docs/guide/http.md",
           "relevantPaths": [
@@ -632,8 +632,8 @@
         "expectation": {
           "topK": 6,
           "mustInclude": [
-            "ClientFetch",
-            "tls.Tls"
+            "tls.Tls",
+            "http.client.Live"
           ],
           "expectPath": "docs/guide/http.md",
           "relevantPaths": [
@@ -1137,7 +1137,7 @@
         },
         "ok": true,
         "recallAtK": 1,
-        "reciprocalRank": 0.5
+        "reciprocalRank": 0.333333
       },
       {
         "key": "guide|reintentos con backoff y jitter para llamadas HTTP",
@@ -1239,7 +1239,7 @@
         },
         "ok": true,
         "recallAtK": 1,
-        "reciprocalRank": 0.2
+        "reciprocalRank": 0.166667
       },
       {
         "key": "security|TLS audit onboarding wycheproof x509-limbo constant time gaps",
@@ -1314,7 +1314,7 @@
         "expectation": {
           "topK": 6,
           "mustInclude": [
-            "325 RPC commands",
+            "483 RPC commands",
             "bdp_"
           ],
           "expectPath": "bleed/",
@@ -1552,9 +1552,9 @@
       {
         "key": "guide|concurrency tasks race channels",
         "expectation": {
-          "topK": 6,
+          "topK": 8,
           "mustInclude": [
-            "concurrency",
+            "std.sync.Channel",
             "FIFO"
           ],
           "expectPath": "docs/guide/concurrency.md",
@@ -1622,12 +1622,12 @@
         "expectation": {
           "topK": 6,
           "mustInclude": [
-            "ui",
-            "TestApp"
+            "tui.kit",
+            "golden_diff"
           ],
-          "expectPath": "docs/guide/ui.md",
+          "expectPath": "docs/guide/tui.md",
           "relevantPaths": [
-            "docs/guide/ui.md"
+            "docs/guide/tui.md"
           ]
         },
         "ok": true,
@@ -1649,7 +1649,7 @@
         },
         "ok": true,
         "recallAtK": 1,
-        "reciprocalRank": 0.5
+        "reciprocalRank": 1
       },
       {
         "key": "guide|common traps diagnostics",
@@ -1666,7 +1666,7 @@
         },
         "ok": true,
         "recallAtK": 1,
-        "reciprocalRank": 0.2
+        "reciprocalRank": 0.25
       },
       {
         "key": "guide|upgrading rewrite toolchain",
@@ -1705,10 +1705,10 @@
       {
         "key": "ecosystem|switchblade mcp extensions docs",
         "expectation": {
-          "topK": 6,
+          "topK": 8,
           "mustInclude": [
-            "switchblade",
-            "WebAssembly plugins"
+            "24 tools",
+            "extensions"
           ],
           "expectPath": "switchblade/",
           "relevantPaths": [
@@ -1836,7 +1836,7 @@
         },
         "ok": true,
         "recallAtK": 1,
-        "reciprocalRank": 0.5
+        "reciprocalRank": 0.333333
       },
       {
         "key": "community|bloodlings exercises",

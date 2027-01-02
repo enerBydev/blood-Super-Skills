@@ -6,7 +6,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { P, gitBlobSha } from '../tools/lib.mjs';
+import { P, gitBlobSha, readJson } from '../tools/lib.mjs';
 import { verifyProvenance, PROVENANCE_KIND } from '../tools/provenance.mjs';
 import { validateBundle } from '../tools/observability/checks.mjs';
 
@@ -96,39 +96,51 @@ function runCli(args, t) {
 
 describe('provenance: real repository', () => {
   test('real bundle passes full verification and validate integration', () => {
+    const manifest = readJson(P.manifest);
+    const lock = readJson(P.lock);
+    const expectedSources = Object.keys(lock.sources).length;
+    const expectedFiles = manifest.counts.files;
+    const expectedBytes = manifest.counts.bytes;
+    const bloodCoreFiles = lock.sources['blood-core'].fileCount;
     const report = verifyProvenance({ root });
     assert.equal(report.kind, PROVENANCE_KIND);
     assert.equal(report.ok, true, JSON.stringify(report.errors));
-    assert.equal(report.summary.sources, 16);
-    assert.equal(report.summary.filesLocked, 491);
-    assert.equal(report.summary.filesVerified, 491);
+    assert.equal(report.summary.sources, expectedSources);
+    assert.equal(report.summary.filesLocked, expectedFiles);
+    assert.equal(report.summary.filesVerified, expectedFiles);
     assert.equal(report.summary.missing, 0);
     assert.equal(report.summary.modified, 0);
     assert.equal(report.summary.extra, 0);
-    assert.equal(report.summary.bytesVerified, 4562846);
+    assert.equal(report.summary.bytesVerified, expectedBytes);
     assert.equal(report.errors.length, 0);
     const validation = validateBundle({ root });
     assert.equal(validation.ok, true, JSON.stringify(validation.errors));
-    assert.equal(validation.sourceCount, 16);
-    assert.equal(validation.fileCount, 491);
+    assert.equal(validation.sourceCount, expectedSources);
+    assert.equal(validation.fileCount, expectedFiles);
   });
 
   test('real CLI verify supports text, JSON, --source and rejects bad usage', (t) => {
+    const manifest = readJson(P.manifest);
+    const lock = readJson(P.lock);
+    const expectedSources = Object.keys(lock.sources).length;
+    const expectedFiles = manifest.counts.files;
+    const expectedBytes = manifest.counts.bytes;
+    const bloodCoreFiles = lock.sources['blood-core'].fileCount;
     const text = runCli(['verify'], t);
     assert.equal(text.status, 0, text.stderr);
-    assert.match(text.stdout, /verified 16 sources, 491\/491 files, 4562846 bytes/);
+    assert.ok(text.stdout.includes(`verified ${expectedSources} sources, ${expectedFiles}/${expectedFiles} files, ${expectedBytes} bytes`), text.stdout);
     const json = runCli(['verify', '--json'], t);
     assert.equal(json.status, 0, json.stderr);
     assert.equal(json.stderr, '');
     const report = JSON.parse(json.stdout);
     assert.equal(report.ok, true);
-    assert.equal(report.summary.filesVerified, 491);
+    assert.equal(report.summary.filesVerified, expectedFiles);
     const filtered = runCli(['verify', '--source', 'blood-core', '--json'], t);
     assert.equal(filtered.status, 0, filtered.stderr);
     const filteredReport = JSON.parse(filtered.stdout);
     assert.equal(filteredReport.source, 'blood-core');
     assert.equal(filteredReport.summary.sources, 1);
-    assert.equal(filteredReport.summary.filesVerified, 308);
+    assert.equal(filteredReport.summary.filesVerified, bloodCoreFiles);
     const unknown = runCli(['verify', '--source', 'no-such-source', '--json'], t);
     assert.equal(unknown.status, 1);
     assert.match(JSON.parse(unknown.stdout).errors.join('\n'), /unknown source: no-such-source/);

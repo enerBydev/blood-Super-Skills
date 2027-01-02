@@ -1,8 +1,9 @@
 name: knowledge-monitor
 
-# Daily freshness and bundle health check. Only issues: write is granted so the
-# workflow can open or update the staleness issue; repository contents stay
-# read-only and no optional secrets are referenced.
+# Daily freshness, bundle health and upstream Blood core release check. Only
+# issues: write is granted so the workflow can open or update the staleness
+# issue; repository contents stay read-only and no optional secrets are
+# referenced beyond the built-in GITHUB_TOKEN.
 on:
   schedule:
     - cron: '0 7 * * *' # daily 07:00 UTC
@@ -44,19 +45,35 @@ jobs:
           cat reports/monitor.json
           exit "$status"
 
+      - name: Check upstream Blood core release
+        id: upstream
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          gh api "repos/anomalyco/blood/releases?per_page=100" --paginate --slurp > reports/upstream-releases.json
+          node scripts/check-upstream-release.mjs --releases reports/upstream-releases.json --manifest knowledge/manifest.json --json > reports/upstream-release.json
+          cat reports/upstream-release.json
+          behind="$(node -e "const fs=require('fs'); const r=JSON.parse(fs.readFileSync('reports/upstream-release.json','utf8')); process.stdout.write(r.behind ? 'true' : 'false')")"
+          echo "behind=${behind}" >> "$GITHUB_OUTPUT"
+
       - name: Open or update staleness issue
-        if: steps.freshness.outcome == 'failure'
+        if: steps.freshness.outcome == 'failure' || steps.upstream.outcome == 'failure' || steps.upstream.outputs.behind == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
           DETAIL="$(node -e "const fs=require('fs'); try { const r=JSON.parse(fs.readFileSync('reports/monitor.json','utf8')); const f=(r.checks||[]).find((c)=>c.id==='freshness'); const s=r.summary||{}; process.stdout.write((f && f.detail ? f.detail : 'no freshness detail') + '; summary ok=' + (s.ok ?? '?') + ' warn=' + (s.warn ?? '?') + ' fail=' + (s.fail ?? '?')); } catch { process.stdout.write('monitor report unreadable'); }" || true)"
+          UPSTREAM="$(node -e "const fs=require('fs'); try { const r=JSON.parse(fs.readFileSync('reports/upstream-release.json','utf8')); process.stdout.write('latest core release ' + (r.latestCore || '?') + ' vs manifest ' + (r.manifestBloodLatest || '?') + ' (behind=' + (r.behind ? 'yes' : 'no') + ')'); } catch { process.stdout.write('upstream core release check failed or report unreadable'); }" || true)"
           BODY="$(printf '%s\n' \
-            "The scheduled knowledge freshness monitor failed (max age: 14 days)." \
+            "The scheduled knowledge monitor failed (max age: 14 days; freshness or upstream Blood core release drift)." \
             "" \
             "- Workflow run: ${RUN_URL}" \
             "- Freshness: ${DETAIL}" \
+            "- Upstream core release: ${UPSTREAM}" \
             "" \
             "The full JSON report is attached to the run as the monitor-report artifact." \
             "Refresh the bundle with the blood-knowledge-sync workflow and review its PR (fetched content is untrusted data).")"
@@ -74,12 +91,14 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: monitor-report
-          path: reports/monitor.json
+          path: |
+            reports/monitor.json
+            reports/upstream-release.json
           if-no-files-found: warn
           retention-days: 30
 
       - name: Fail run when stale
-        if: steps.freshness.outcome == 'failure'
+        if: steps.freshness.outcome == 'failure' || steps.upstream.outcome == 'failure' || steps.upstream.outputs.behind == 'true'
         run: |
-          echo "::error::Knowledge bundle freshness monitor failed; see the staleness issue and monitor-report artifact."
+          echo "::error::Knowledge bundle freshness or upstream Blood core release monitor failed; see the staleness issue and monitor-report artifact."
           exit 1

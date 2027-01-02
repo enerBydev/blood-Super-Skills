@@ -19,6 +19,7 @@ import { runReport } from './observability/report.mjs';
 import { runPipeline, DEFAULT_PIPELINE_STEPS, listSteps } from './observability/pipeline.mjs';
 import { verifyProvenance } from './provenance.mjs';
 import { scanBundle } from './scan.mjs';
+import { healScanAllowlist } from './sync-heal.mjs';
 import { stripJsonc } from './register-mcp.mjs';
 
 const args = process.argv.slice(2);
@@ -117,7 +118,7 @@ Usage:
                                            (CLI max-chars 1..60000; MCP 500..60000; truncation notice is additive)
   bloodlang route <task description...>    Deterministic skill router (task <=2000 chars)
   bloodlang index [--check]                Build BM25 index (or verify it is fresh)
-  bloodlang sync                           Fetch + verify upstream, rebuild index (CI; accepts no flags)
+  bloodlang sync                           Fetch + verify upstream, self-heal scan allowlist, rebuild index (CI; accepts no flags)
   bloodlang validate                       Check bundle, skills, routing, provenance and index freshness
   bloodlang verify [--json] [--source id]  Verify every locked upstream file SHA-1 and lock coherence
   bloodlang scan [--json] [--strict]       Scan untrusted knowledge for injection/secrets/exec (strict fails unresolved/stale allowlist)
@@ -771,7 +772,16 @@ async function main() {
     case 'read': cmdRead(); break;
     case 'route': cmdRoute(); break;
     case 'index': cmdIndex(); break;
-    case 'sync': rejectFlagsAndArgs(); await runIngest(); buildIndex(); break;
+    case 'sync': {
+      rejectFlagsAndArgs();
+      await runIngest();
+      const heal = healScanAllowlist();
+      if (heal.repinned.length || heal.removed.length || heal.unresolved.length) {
+        console.log(`[sync-heal] ${heal.repinned.length} repinned, ${heal.removed.length} removed, ${heal.unresolved.length} unresolved`);
+      }
+      buildIndex();
+      break;
+    }
     case 'validate': validate(); break;
     case 'verify': cmdVerify(); break;
     case 'scan': cmdScan(); break;

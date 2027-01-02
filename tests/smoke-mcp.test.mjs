@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { P } from '../tools/lib.mjs';
+import { P, readJson } from '../tools/lib.mjs';
 import {
   EXPECTED_TOOLS, validateStdoutLine, validateStdoutLines, runSmoke,
 } from '../tools/smoke-mcp.mjs';
@@ -87,7 +87,8 @@ describe('smoke-mcp: full handshake and failure detection', () => {
       assert.equal(res.stderr, '');
       assert.match(res.stdout, /^MCP STDIO SMOKE OK$/m);
       assert.match(res.stdout, /tools: bloodlang_search, bloodlang_read, bloodlang_guide, bloodlang_route, bloodlang_status/);
-      assert.match(res.stdout, /guide topics: 17/);
+      const guideTopicCount = readJson(join(root, 'shared', 'guide-topics.json')).topics.length;
+      assert.ok(res.stdout.includes('guide topics: ' + guideTopicCount + ' |'), res.stdout);
     } finally {
       rmSync(obs, { recursive: true, force: true });
     }
