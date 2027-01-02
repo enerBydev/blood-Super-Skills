@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "bloodlang-quality-baseline",
-  "note": "Measured with Node built-in test coverage over the full node:test suite (tests/*.test.mjs; docs submodules uninitialized, 13 docs/governance skips). Includes source under tools/**, mcp/** and scripts/**. Explicitly excluded entry scripts (declared with reasons below): tools/register-mcp.mjs, tools/smoke-mcp.mjs, scripts/run-coverage.mjs. Every other source file matching the include globs must appear in instrumented (22 files, including tools/sync-heal.mjs and scripts/check-upstream-release.mjs); the coverage gate fails closed on empty matches, missing/unexpected instrumented files, or count mismatches. Thresholds are rounded down from the measured baseline with an honest margin (<=5 points): stored counts come from the baseline-setting measured run for #30 (7016/7516 lines = 93.35%, 2509/2982 branches = 84.14%, 508/531 functions = 95.67%); branches threshold raised 79 -> 80 to keep the margin within 5 points after the measured baseline update. Runtime/tests require Node >=20; coverage requires Node >=22 and CI runs Node 24. No timestamps.",
+  "note": "Measured with Node built-in test coverage over the full node:test suite (tests/*.test.mjs; docs submodules uninitialized, 13 docs/governance skips). Includes source under tools/**, mcp/** and scripts/**. Explicitly excluded entry scripts (declared with reasons below): tools/register-mcp.mjs, tools/smoke-mcp.mjs, scripts/run-coverage.mjs. Every other source file matching the include globs must appear in instrumented (22 files, including tools/sync-heal.mjs and scripts/check-upstream-release.mjs); the coverage gate fails closed on empty matches, missing/unexpected instrumented files, or count mismatches. Thresholds 90/80/92 leave an honest margin <=5 points over the measured baseline (last measured run after merging #30+#32: 7240/7745 lines = 93.48%, 2618/3098 branches = 84.51%, 524/547 functions = 95.80%; percentages vary slightly with run/load, gates remain well above thresholds). Runtime/tests require Node >=20; coverage requires Node >=22 and CI runs Node 24. No timestamps.",
   "coverage": {
     "nodeMinMajor": 22,
     "include": [
@@ -45,19 +45,19 @@
     ],
     "measured": {
       "lines": {
-        "percent": 93.35,
-        "covered": 7016,
-        "total": 7516
+        "percent": 93.48,
+        "covered": 7240,
+        "total": 7745
       },
       "branches": {
-        "percent": 84.14,
-        "covered": 2509,
-        "total": 2982
+        "percent": 84.51,
+        "covered": 2618,
+        "total": 3098
       },
       "functions": {
-        "percent": 95.67,
-        "covered": 508,
-        "total": 531
+        "percent": 95.8,
+        "covered": 524,
+        "total": 547
       }
     },
     "thresholds": {

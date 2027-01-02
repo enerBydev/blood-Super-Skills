@@ -24,7 +24,7 @@ cd blood-Super-Skills
 ./install.sh --uninstall          # eliminar solo symlinks gestionados (idempotente)
 ```
 
-El instalador es offline, portable con bash 3.2, crea **symlinks** a `skills/bloodlang*` y enlaza `bloodlang` en `$BLOODLANG_BIN_DIR` (default `$HOME/.local/bin`). Respeta `HOME`, `XDG_CONFIG_HOME` y `BLOODLANG_BIN_DIR`; nunca sobrescribe archivos/directorios existentes ni symlinks ajenos sin `--force`. `--mcp` no puede combinarse con `--project` (exit 2) y registra OpenCode, Codex, Claude y Cursor con backups `.bak-bloodlang*`, soporte JSON/JSONC, bloque TOML gestionado en Codex con validación estructural fail-closed y `--dry-run`. Detalle por harness en [`docs/public/HARNESSES.md`](docs/public/HARNESSES.md).
+El instalador es offline, portable con bash 3.2, crea **symlinks** a `skills/bloodlang*` y enlaza `bloodlang` en `$BLOODLANG_BIN_DIR` (default `$HOME/.local/bin`). Respeta `HOME`, `XDG_CONFIG_HOME` y `BLOODLANG_BIN_DIR`; nunca sobrescribe archivos/directorios existentes ni symlinks ajenos sin `--force`. `--mcp` no puede combinarse con `--project` (exit 2) y registra OpenCode, Codex, Claude y Cursor con backups `.bak-bloodlang*`, soporte JSON/JSONC, bloque TOML gestionado en Codex con parser TOML fail-closed y `--dry-run`. Detalle por harness en [`docs/public/HARNESSES.md`](docs/public/HARNESSES.md).
 
 ### Diagnóstico y uso directo del CLI
 
@@ -127,8 +127,8 @@ node tools/cli.mjs sync && npm test && node tools/cli.mjs validate
 ## 4. Verificación, calidad y observabilidad
 
 ```bash
-npm test                 # 367 tests con ambos submódulos (354+13 skips sin ellos; 360+7 public-only)
-npm run test:coverage    # cobertura nativa Node >=22: umbrales 90/79/92 sobre 20 archivos instrumentados
+npm test                 # 376 tests con ambos submódulos (363+13 skips sin ellos; 369+7 public-only)
+npm run test:coverage    # cobertura nativa Node >=22: umbrales 90/80/92 sobre 20 archivos instrumentados
 npm run eval:check:holdout  # golden 109 routing + 75 QA (MRR 0.876889) + holdout 16 (MRR 1)
 node tools/cli.mjs validate
 node tools/cli.mjs verify              # 491/491 archivos, 16 fuentes, 4,562,846 bytes
@@ -147,7 +147,7 @@ node scripts/check-version.mjs --tag v0.2.0 --json
 ```
 
 - **5 pilares de observabilidad** (documentados con comandos y salidas reales en [`docs/public/OBSERVABILITY.md`](docs/public/OBSERVABILITY.md)): **Monitorear** (`monitor`), **Medir** (`bench`, `eval`, cobertura), **Trazar** (`trace`, JSONL fuera del paquete en `$BLOODLANG_OBSERVABILITY_DIR` o `os.tmpdir()/bloodlang-observability`, redacción), **Observar** (`report`, `pipeline`, `doctor`), **Testear** (suites, CI matriz, baselines). El report es byte-idéntico entre ejecuciones; `warn` sale 0 y `fail` sale 1.
-- **Cobertura:** `shared/quality-baseline.json` fija umbrales 90/79/92 sobre `tools/**`, `mcp/**`, `scripts/**` con 3 entry scripts excluidos y declarados; las ejecuciones completas observadas se sitúan en ~93,4–93,6% líneas / ~84,4–84,7% ramas / ~95,8% funciones según ejecución y carga (baseline almacenado y umbrales sin cambios); el runner falla cerrado ante vacío/deriva/inyección de entorno.
+- **Cobertura:** `shared/quality-baseline.json` fija umbrales 90/80/92 sobre `tools/**`, `mcp/**`, `scripts/**` con 3 entry scripts excluidos y declarados; las ejecuciones completas observadas se sitúan en ~93,4–93,6% líneas / ~84,4–84,7% ramas / ~95,8% funciones según ejecución y carga (baseline almacenado refrescado tras #32); el runner falla cerrado ante vacío/deriva/inyección de entorno.
 - **Evals:** baselines schema 2 con `recallAtK`/`reciprocalRank` por caso en `evals/baseline.json` y `evals/baseline-holdout.json`; `--accept --note` solo con casos verdes; `--override --reason` no oculta baselines ausentes/corruptos ni casos fallidos.
 - **Benchmarks:** `shared/bench-baseline.json` con budgets max(8× referencia, floor), batches search ×10 / route ×50 y hasta 3 intentos en `--check`; CI `bench` y workflow semanal con artefactos.
 - **Docs federadas:** pública en `docs/public` (HTTPS) e interna en `docs/internal` (SSH); ver [`docs/README.md`](docs/README.md). La documentación pública está indexada en [`docs/public/README.md`](docs/public/README.md) (requisitos, arquitectura, API, testing, observabilidad, harnesses, procedencia, release, guías, versionado y ADR-0001..ADR-0011).

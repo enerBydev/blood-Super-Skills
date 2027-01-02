@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `blood-sync.yml` gains `actions: write`, dispatches `ci.yml` and `pr-policy.yml` (new `workflow_dispatch.pr_number` resolver via `gh api` event JSON and trusted base checkout) and attempts best-effort squash auto-merge with warnings (#30).
 - Curated Blood `v0.0.30` knowledge snapshot (525 files, 16 sources): updated 8 QA expectations against real upstream docs, registered the `tui` guide card, refreshed the SHA-pinned allowlist (7 benign entries) and rebuilt index/baselines; tests derive snapshot version/counts dynamically (#30).
+- Security residual hardening after `v0.2.0` (#32): sanitizer, scanner wrappers/Unicode, strict TOML parser, structured unreadable-file provenance errors; thresholds 90/80/92 after raising branch floor to 80.
 
 ### Fixed
 
