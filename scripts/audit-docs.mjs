@@ -532,7 +532,7 @@ export function auditDocs(root, options = {}) {
     auditRepo(rootAbs, 'docs/internal', errors);
     audited.push('docs/internal');
   } else if (requireInternal) {
-    addError(errors, 'docs/internal', 'repo-missing', 'docs/internal is required but not initialized (run: git submodule update --init docs/internal)');
+    addError(errors, 'docs/internal', 'repo-missing', 'docs/internal is required but not initialized (run: git -c submodule.docs/internal.update=checkout submodule update --init docs/internal)');
   } else {
     skipped.push('docs/internal');
   }

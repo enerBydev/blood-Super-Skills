@@ -13,9 +13,12 @@ const auditScript = join(repoRoot, 'scripts', 'audit-docs.mjs');
 const GITMODULES = `[submodule "docs/public"]
 \tpath = docs/public
 \turl = https://github.com/enerBydev/blood-Super-Skills-docs.git
+\tbranch = main
 [submodule "docs/internal"]
 \tpath = docs/internal
 \turl = git@github.com:enerBydev/blood-Super-Skills-docs-internal.git
+\tbranch = main
+\tupdate = none
 `;
 
 const PUBLIC_DOCS = {
@@ -466,9 +469,12 @@ describe('docs audit: federation structure', () => {
         '[Submodule "docs/public"]',
         '\tPATH = "docs/public"',
         '\tURL = https://github.com/enerBydev/blood-Super-Skills-docs.git # public docs',
+        '\tBRANCH = main',
         '[SUBMODULE "docs/internal"]',
         '\tpath = docs/internal ; private docs',
         '\turl = "git@github.com:enerBydev/blood-Super-Skills-docs-internal.git" # ssh',
+        '\tbranch = main',
+        '\tupdate = none ; skipped by recursive clones',
         '',
       ].join('\n'));
       const report = auditDocs(root, { publicOnly: true });
@@ -592,8 +598,8 @@ describe('docs audit: CLI usage and parsing', () => {
     });
   });
 
-  test('parseGitmodules handles quoted values and comments', () => {
-    const parsed = parseGitmodules(`# comment\n[submodule "docs/public"]\n\tpath = "docs/public"\n\turl = "https://example.com/docs.git"\n[submodule "docs/internal"]\n\tpath = docs/internal\n\turl = git@example.com:docs.git\n`);
+  test('parseGitmodules handles quoted values, comments and branch/update keys', () => {
+    const parsed = parseGitmodules(`# comment\n[submodule "docs/public"]\n\tpath = "docs/public"\n\turl = "https://example.com/docs.git"\n\tbranch = main\n[submodule "docs/internal"]\n\tpath = docs/internal\n\turl = git@example.com:docs.git\n\tbranch = main\n\tupdate = none\n`);
     assert.deepEqual(parsed.map((s) => [s.name, s.path, s.url]), [
       ['docs/public', 'docs/public', 'https://example.com/docs.git'],
       ['docs/internal', 'docs/internal', 'git@example.com:docs.git'],

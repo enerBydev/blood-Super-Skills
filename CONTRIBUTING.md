@@ -40,7 +40,7 @@ Lee primero [README.md](README.md), [SECURITY.md](SECURITY.md) y
    ```bash
    git worktree add ../blood-Super-Skills-worktrees/issue-<n>-<slug> -b issue-<n>-<slug> origin/develop
    cd ../blood-Super-Skills-worktrees/issue-<n>-<slug>
-   git submodule update --init --recursive   # o solo docs/public si no tienes SSH a docs/internal
+   git submodule update --init docs/public    # docs/internal se salta en clones recursivos (update = none); ver docs/README.md
    ```
 3. Si tocas docs, crea la rama homónima en cada submódulo desde `main` y commitea allí primero.
 4. Implementa cambios quirúrgicos solo del alcance del issue; no toques archivos de otros issues.
@@ -50,7 +50,7 @@ Lee primero [README.md](README.md), [SECURITY.md](SECURITY.md) y
 ## Comandos de verificación
 
 ```bash
-npm test                               # 367 tests con ambos submódulos (HTTP docs)
+npm test                               # 369 tests con ambos submódulos (docs/public + override docs/internal)
 npm run test:coverage                  # cobertura nativa Node >=22, umbrales 90/79/92
 node tools/cli.mjs validate            # bundle, skills, routing, guías, verify, índice
 node tools/cli.mjs eval --check --holdout  # golden 109+75 + holdout 16 contra baselines

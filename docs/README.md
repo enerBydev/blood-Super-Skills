@@ -34,34 +34,42 @@ Never commit secrets, credentials or internal-only program details to
 
 ## Initialization
 
+`.gitmodules` declares `branch = main` for both docs submodules and
+`update = none` for `docs/internal`. Recursive clones — including
+`git clone --recurse-submodules`, `git clone --recurse-submodules --shallow-submodules`
+(as used by Dependabot), and `git submodule update --init --recursive` — skip
+`docs/internal` by policy, so they never fail on private SSH access and leave
+the superproject clean.
+
 Public documentation is served over HTTPS and needs no credentials:
 
 ```bash
 git submodule update --init docs/public
 ```
 
-Internal documentation requires SSH access to the private repository:
+Internal documentation requires SSH access to the private repository. Because
+of `update = none`, initialize it explicitly by overriding the update policy
+for that command:
 
 ```bash
-git submodule update --init docs/internal
+git -c submodule.docs/internal.update=checkout submodule update --init docs/internal
 ```
 
-Both can be initialized explicitly in one command:
+To initialize both explicitly, override the policy and list both paths:
 
 ```bash
-git submodule update --init docs/public docs/internal
+git -c submodule.docs/internal.update=checkout submodule update --init docs/public docs/internal
 ```
 
-> Warning: `git clone --recurse-submodules` and `git submodule update --init --recursive`
-> also initialize the private internal repository. If SSH authentication for
-> `docs/internal` fails, the command can abort before or while checking out the
-> public documentation. Public-only clones and CI should initialize `docs/public`
-> explicitly with `git submodule update --init docs/public`.
+Public-only clones and CI should initialize `docs/public` explicitly with
+`git submodule update --init docs/public`.
 
 ## Updating (pin by commit)
 
 The superproject pins each docs repository to an exact commit through its gitlink;
-submodule contents are never edited directly from this repository's commits.
+both docs submodules declare branch `main` in `.gitmodules` (`docs/internal` also
+declares `update = none`), but submodule contents are never edited directly from
+this repository's commits.
 
 Update order:
 
@@ -130,6 +138,11 @@ same way.
   underscore-delimited uppercase variants (a marker followed by `_ITEM`, for
   example) are flagged, while lowercase prose (`todo`), pluralized uppercase
   forms, marker words followed by a digit and words such as `mastodon` are not.
+
+The repository integrity tests additionally assert `branch = main` on both docs
+submodules, `update = none` on `docs/internal`, and that a recursive clone with
+`update = none` skips an unreachable private-like submodule while leaving the
+superproject clean.
 
 By default `docs/public` is required and `docs/internal` is audited only when
 initialized. `--require-internal` makes a missing `docs/internal` a failure;
