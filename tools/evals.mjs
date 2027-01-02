@@ -31,6 +31,14 @@ function normalizeRoutingTask(task) {
   return String(task).trim().replace(/\s+/g, ' ');
 }
 
+function normalizeQuestionText(text) {
+  return String(text).trim().replace(/\s+/g, ' ');
+}
+
+function questionKey(q) {
+  return `${q.scope}|${normalizeQuestionText(q.q)}`;
+}
+
 function validateRoutingCases(raw, label) {
   if (!Array.isArray(raw)) fail(`${label}: expected an array of routing cases`);
   const seen = new Set();
@@ -66,7 +74,7 @@ function validateQuestions(raw, label) {
       fail(`${label}: question ${i} relevantPaths must be an array of non-empty strings`);
     }
     const paths = [...new Set([...(expectPath ? [expectPath] : []), ...relevantPaths])];
-    const key = `${scope}|${q.q.trim()}`;
+    const key = `${scope}|${normalizeQuestionText(q.q)}`;
     if (seen.has(key)) fail(`${label}: duplicate question: ${q.q}`);
     seen.add(key);
     return { q: q.q, scope, topK, mustInclude: [...mustInclude], expectPath, relevantPaths: paths };
@@ -137,8 +145,8 @@ export function loadEvalSets({ root = P.root, holdout = false } = {}) {
       const goldenTasks = new Set(routing.map((c) => normalizeRoutingTask(c.task)));
       const duplicateRouting = normalized.routing.filter((c) => goldenTasks.has(normalizeRoutingTask(c.task))).map((c) => c.task);
       if (duplicateRouting.length) fail(`evals/holdout.json: duplicate routing case(s) from golden: ${duplicateRouting.join(', ')}`);
-      const goldenKeys = new Set(golden.map((q) => `${q.scope}|${q.q.trim()}`));
-      const duplicateQuestions = normalized.golden.filter((q) => goldenKeys.has(`${q.scope}|${q.q.trim()}`)).map((q) => q.q);
+      const goldenKeys = new Set(golden.map((q) => questionKey(q)));
+      const duplicateQuestions = normalized.golden.filter((q) => goldenKeys.has(questionKey(q))).map((q) => q.q);
       if (duplicateQuestions.length) fail(`evals/holdout.json: duplicate question(s) from golden: ${duplicateQuestions.join(', ')}`);
       holdoutSet = { present: true, ...normalized };
     } else {
@@ -167,7 +175,7 @@ function runRoutingCases(cases, suite = 'routing') {
 }
 
 function pathMatches(hitPath, pattern) { return hitPath === pattern || hitPath.includes(pattern); }
-function goldenKey(q) { return `${q.scope}|${String(q.q).trim()}`; }
+function goldenKey(q) { return questionKey(q); }
 
 function evaluateQuestion(q, idx, sourceIndex) {
   const hits = search(q.q, { limit: q.topK, scope: q.scope, index: idx });

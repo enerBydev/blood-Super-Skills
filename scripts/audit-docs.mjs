@@ -227,12 +227,15 @@ function stripBlockquotes(line) {
 // top level, or 4 columns beyond a list item's content indentation) and
 // indented code inside blockquotes are blanked, while nested list items and
 // list continuations remain prose so links/placeholders there are audited.
+// Indented code cannot interrupt a paragraph, so 4-space/tab continuation
+// lines immediately following paragraph prose stay prose; an unindented ATX
+// heading terminates any open list.
 export function stripMarkdownNonProse(text) {
   const lines = text.split(/\r?\n/);
   const out = [];
-  const states = new Map(); // blockquote depth -> { lists, fence, prevBlank }
+  const states = new Map(); // blockquote depth -> { lists, fence, prevBlank, paragraph }
   const stateFor = (depth) => {
-    if (!states.has(depth)) states.set(depth, { lists: [], fence: null, prevBlank: false });
+    if (!states.has(depth)) states.set(depth, { lists: [], fence: null, prevBlank: false, paragraph: false });
     return states.get(depth);
   };
   for (const rawLine of lines) {
@@ -243,38 +246,50 @@ export function stripMarkdownNonProse(text) {
       const close = /^(`{3,}|~{3,})\s*$/.exec(trimmed);
       if (close && close[1][0] === state.fence.char && close[1].length >= state.fence.len) state.fence = null;
       out.push('');
+      state.prevBlank = false;
+      state.paragraph = false;
       continue;
     }
     if (trimmed === '') {
       out.push('');
       state.prevBlank = true;
+      state.paragraph = false;
       continue;
     }
     const { cols, idx } = indentColumns(rest);
     const content = rest.slice(idx);
+    const isAtxHeading = cols <= 3 && /^#{1,6}(?:[ \t]|$)/.test(content);
     if (state.lists.length) {
       const top = state.lists[state.lists.length - 1];
-      if (cols < top.contentIndent && state.prevBlank) state.lists = [];
+      // A blank line followed by a less-indented block, or an unindented ATX
+      // heading even without a blank line, terminates the list.
+      if ((state.prevBlank || isAtxHeading) && cols < top.contentIndent) state.lists = [];
     }
+    const inParagraph = state.paragraph && !state.prevBlank;
     let isCode = false;
-    if (state.lists.length) {
-      const top = state.lists[state.lists.length - 1];
-      if (cols >= top.contentIndent + 4) isCode = true;
-    } else if (cols >= 4) {
-      isCode = true;
+    if (!inParagraph) {
+      if (state.lists.length) {
+        const top = state.lists[state.lists.length - 1];
+        if (cols >= top.contentIndent + 4) isCode = true;
+      } else if (cols >= 4) {
+        isCode = true;
+      }
     }
-    if (!isCode) {
+    const fenceIndent = state.lists.length ? cols - state.lists[state.lists.length - 1].contentIndent : cols;
+    if (!isCode && (!inParagraph || fenceIndent <= 3)) {
       const open = FENCE_RE.exec(trimmed);
       if (open) {
         state.fence = { char: open[1][0], len: open[1].length };
         out.push('');
         state.prevBlank = false;
+        state.paragraph = false;
         continue;
       }
     }
     if (isCode) {
       out.push('');
       state.prevBlank = false;
+      state.paragraph = false;
       continue;
     }
     const marker = /^([-+*]|\d{1,9}[.)])(?:[ \t]+|$)/.exec(content);
@@ -292,14 +307,16 @@ export function stripMarkdownNonProse(text) {
         state.lists.push({ markerIndent: cols, contentIndent: cols + marker[1].length + spaces });
         out.push(rawLine);
         state.prevBlank = false;
+        state.paragraph = !isAtxHeading;
         continue;
       }
     }
     out.push(rawLine);
     state.prevBlank = false;
+    state.paragraph = !isAtxHeading;
   }
   return out.join('\n')
-    .replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' '))
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, (m) => m.replace(/[^\n]/g, ' '))
     .replace(/(`+)([^`]*?)\1/g, (m) => ' '.repeat(m.length));
 }
 
@@ -589,9 +606,13 @@ function stripInlineHeadingFormatting(text) {
   t = t.replace(/(`+)([^`]*?)\1/g, '$2');
   t = t.replace(/<[^>]+>/g, '');
   t = t.replace(/&(?:[A-Za-z][A-Za-z0-9]+|#\d+|#x[0-9A-Fa-f]+);/g, '');
+  // Intraword underscores are literal text (snake_case_name), never emphasis
+  // delimiters under CommonMark; keep them out of the emphasis stripping below.
+  const sentinel = '\uE000';
+  t = t.replace(/(?<=[\p{L}\p{N}])(_+)(?=[\p{L}\p{N}])/gu, (m) => sentinel.repeat(m.length));
   t = t.replace(/(\*\*|__)(.+?)\1/g, '$2');
   t = t.replace(/(\*|_)(.+?)\1/g, '$2');
-  return t;
+  return t.replaceAll(sentinel, '_');
 }
 
 /** GitHub-style heading slug: lowercase, punctuation removed, whitespace -> '-'. */

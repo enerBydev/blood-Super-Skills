@@ -99,6 +99,15 @@ describe('eval harness: metrics and schema', () => {
     assert.equal(a.golden.cases[0].reciprocalRank, 1);
   });
 
+  test('question keys normalize surrounding and internal whitespace consistently with routing', (t) => {
+    const dir = makeFixture(t, {
+      questions: [{ q: '  ownership   borrows\tviews  ', scope: 'guide', mustInclude: ['ownership'] }],
+    });
+    const report = evaluateCases({ root: dir });
+    assert.equal(report.golden.cases[0].key, 'guide|ownership borrows views');
+    assert.equal(report.golden.cases[0].ok, true);
+  });
+
   test('QA path expectations compute recall@k, MRR and missing paths', (t) => {
     const dir = makeFixture(t, {
       questions: [
@@ -175,6 +184,14 @@ describe('eval harness: metrics and schema', () => {
     assert.throws(() => evaluateCases({ root: dir }), /duplicate routing case task/);
     setJson(dir, 'evals/routing.json', { cases: [{ task: 'same task', expect: 'a' }, { task: '  same   task ', expect: 'b' }] });
     assert.throws(() => evaluateCases({ root: dir }), /duplicate routing case task/);
+    setJson(dir, 'evals/routing.json', { cases: [{ task: 'make a film in bloodshot', expect: 'bloodlang-ecosystem' }] });
+    setJson(dir, 'evals/golden-qa.json', {
+      questions: [
+        { q: 'same   question', scope: 'guide', mustInclude: ['x'] },
+        { q: ' same\tquestion ', scope: 'guide', mustInclude: ['x'] },
+      ],
+    });
+    assert.throws(() => evaluateCases({ root: dir }), /duplicate question/);
 
     for (const [question, pattern] of [
       [{ q: '', mustInclude: ['x'] }, /q must be a non-empty string/],
@@ -237,7 +254,7 @@ describe('eval harness: metrics and schema', () => {
     });
     assert.throws(() => evaluateCases({ root: dupRoutingWhitespaceHoldout, holdout: true }), /duplicate routing case\(s\) from golden/);
     const dupQuestionWhitespaceHoldout = makeFixture(t, {
-      holdout: { questions: [{ q: '  ownership borrows views  ', scope: 'guide', mustInclude: ['ownership'] }] },
+      holdout: { questions: [{ q: '  ownership   borrows\tviews  ', scope: 'guide', mustInclude: ['ownership'] }] },
     });
     assert.throws(() => evaluateCases({ root: dupQuestionWhitespaceHoldout, holdout: true }), /duplicate question\(s\) from golden/);
   });

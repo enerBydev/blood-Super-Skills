@@ -127,7 +127,7 @@ node tools/cli.mjs sync && npm test && node tools/cli.mjs validate
 ## 4. Verificación, calidad y observabilidad
 
 ```bash
-npm test                 # 399 tests con ambos submódulos (386+13 skips sin ellos; 392+7 public-only)
+npm test                 # 402 tests con ambos submódulos (389+13 skips sin ellos; 395+7 public-only)
 npm run test:coverage    # cobertura nativa Node >=22: umbrales 90/80/92 sobre 22 archivos instrumentados
 npm run eval:check:holdout  # golden 118 routing + 75 QA (MRR 0.879333) + holdout 16 (MRR 1)
 node tools/cli.mjs validate

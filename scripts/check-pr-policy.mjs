@@ -79,9 +79,10 @@ export function validateTitle(title) {
 }
 
 /**
- * Remove fenced code blocks, 4-space/tab indented code blocks, HTML comments
- * and inline code spans so placeholders in code/comments do not count.
- * Backslash-escaped backticks are literal prose characters, not code delimiters.
+ * Remove fenced code blocks, 4-space/tab indented code blocks (including
+ * blockquote-indented code), HTML comments (closed or unterminated) and inline
+ * code spans so placeholders in code/comments do not count. Backslash-escaped
+ * backticks are literal prose characters, not code delimiters.
  */
 export function stripCodeForIssueLink(body) {
   if (typeof body !== 'string' || !body) return '';
@@ -94,14 +95,18 @@ export function stripCodeForIssueLink(body) {
         fence = { char: open[1][0], len: open[1].length };
         continue;
       }
-      if (/^(?: {4}| {0,3}\t)/.test(line)) continue;
+      // Indented code, including inside blockquotes (CommonMark allows an
+      // optional space after each '>' marker; 4 spaces after '>' also count).
+      if (/^(?: {0,3}> ?)* {0,3}(?: {4}|\t)/.test(line)) continue;
       kept.push(line);
       continue;
     }
     const closeRe = new RegExp('^\\s*' + (fence.char === '`' ? '`' : '~') + '{' + fence.len + ',}\\s*$');
     if (closeRe.test(line)) fence = null;
   }
-  const withoutBlocks = kept.join('\n').replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' '));
+  // Strip both closed and unterminated HTML comments; an unclosed comment
+  // runs to end of body just like CommonMark HTML block behavior.
+  const withoutBlocks = kept.join('\n').replace(/<!--[\s\S]*?(?:-->|$)/g, (m) => m.replace(/[^\n]/g, ' '));
   let out = '';
   for (let i = 0; i < withoutBlocks.length;) {
     if (withoutBlocks[i] === '\\' && i + 1 < withoutBlocks.length) {

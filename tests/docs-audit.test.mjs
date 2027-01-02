@@ -408,9 +408,41 @@ describe('docs audit: markdown link failures', () => {
     });
   });
 
+  test('audits 4-space and tab paragraph continuation lines as prose', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/public/README.md', [
+        '',
+        'Some paragraph',
+        '    continuation [space broken](guides/para-missing.md) TODO para',
+        'Another paragraph',
+        '\tcontinuation [tab broken](guides/tab-missing.md) FIXME tab',
+        '',
+      ].join('\n'));
+      const report = auditDocs(root, { publicOnly: true });
+      assertFailure(report, 'broken-link', 'guides/para-missing.md');
+      assertFailure(report, 'broken-link', 'guides/tab-missing.md');
+      assertFailure(report, 'placeholder-marker', 'TODO', 'FIXME');
+    });
+  });
+
   test('ignores indented code blocks nested inside list items', () => {
     withFixture((root) => {
       appendFile(root, 'docs/public/README.md', '\n- list item\n\n      [ignored code](guides/missing-list-code.md) TODO in list code\n');
+      const report = auditDocs(root, { publicOnly: true });
+      assert.equal(report.ok, true, JSON.stringify(report.errors));
+    });
+  });
+
+  test('unindented heading terminates a list so a following indented block is code', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/public/README.md', [
+        '',
+        '- item',
+        '# Heading',
+        '',
+        '    [ignored after heading](guides/missing-after-heading.md) TODO after heading',
+        '',
+      ].join('\n'));
       const report = auditDocs(root, { publicOnly: true });
       assert.equal(report.ok, true, JSON.stringify(report.errors));
     });
@@ -437,6 +469,10 @@ describe('docs audit: markdown link failures', () => {
         '',
         '## `code` and titles',
         '',
+        '## snake_case_name',
+        '',
+        '## _emphasis_ and snake_case_name',
+        '',
         'Setext Section',
         '--------------',
         '',
@@ -452,18 +488,22 @@ describe('docs audit: markdown link failures', () => {
         '[a2](guides/ANCHORS.md#setup-steps-1)',
         '[a3](guides/ANCHORS.md#code-and-titles)',
         '[a4](guides/ANCHORS.md#setext-section)',
+        '[a5](guides/ANCHORS.md#snake_case_name)',
+        '[a6](guides/ANCHORS.md#emphasis-and-snake_case_name)',
         '[bad](guides/ANCHORS.md#missing-anchor)',
         '[fake](guides/ANCHORS.md#fake-heading)',
         '',
       ].join('\n'));
       const report = auditDocs(root, { publicOnly: true });
-      for (const ok of ['#setup-steps', '#setup-steps-1', '#code-and-titles', '#setext-section']) {
+      for (const ok of ['#setup-steps', '#setup-steps-1', '#code-and-titles', '#setext-section', '#snake_case_name', '#emphasis-and-snake_case_name']) {
         assert.equal(report.errors.some((e) => e.message.includes(ok)), false, ok + ' :: ' + JSON.stringify(report.errors));
       }
       assertFailure(report, 'broken-link', 'missing-anchor');
       assertFailure(report, 'broken-link', 'fake-heading');
       assert.equal(githubHeadingSlug('Setup Steps'), 'setup-steps');
       assert.equal(githubHeadingSlug('`code` and titles'), 'code-and-titles');
+      assert.equal(githubHeadingSlug('snake_case_name'), 'snake_case_name');
+      assert.equal(githubHeadingSlug('_emphasis_ and snake_case_name'), 'emphasis-and-snake_case_name');
       const anchors = extractMarkdownAnchors('## Setup Steps\n\n## Setup Steps\n\n## Setup Steps\n\n```\n## Fake\n```\n');
       assert.deepEqual([...anchors].sort(), ['setup-steps', 'setup-steps-1', 'setup-steps-2']);
     });

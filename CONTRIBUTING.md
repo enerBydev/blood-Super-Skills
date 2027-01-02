@@ -51,7 +51,7 @@ Lee primero [README.md](README.md), [SECURITY.md](SECURITY.md) y
 ## Comandos de verificación
 
 ```bash
-npm test                               # 399 tests con ambos submódulos (docs/public + override docs/internal)
+npm test                               # 402 tests con ambos submódulos (docs/public + override docs/internal)
 npm run test:coverage                  # cobertura nativa Node >=22, umbrales 90/80/92 sobre 22 archivos instrumentados
 node tools/cli.mjs validate            # bundle, skills, routing, guías, verify, índice
 node tools/cli.mjs eval --check --holdout  # golden 118+75 + holdout 16 contra baselines

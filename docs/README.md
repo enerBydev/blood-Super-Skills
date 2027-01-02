@@ -132,19 +132,24 @@ same way.
   including angle-bracket destinations with `)` and images nested inside
   clickable links), and reference definitions are checked. Local `.md`/`.markdown`
   targets validate their `#anchor` against GitHub-style heading slugs (fenced
-  code ignored, duplicate headings get `-1`/`-2` suffixes, setext headings and
-  explicit `<a id>` supported); pure same-file `#anchors` are skipped. Links
-  inside fenced code, indented code, inline code and HTML comments are ignored;
-  CommonMark indentation is respected so nested list items and list
-  continuations stay prose while indented code (including inside blockquotes)
-  is ignored. Relative links in the superproject's `docs/README.md` are audited
-  too (resolved against the repository root, with the same anchor checks).
-  External scheme URLs and `mailto:` are ignored.
+  code ignored, intraword underscores preserved such as `snake_case_name`,
+  emphasis markers removed, duplicate headings get `-1`/`-2` suffixes, setext
+  headings and explicit `<a id>` supported); pure same-file `#anchors` are
+  skipped. Links inside fenced code, indented code, inline code and HTML
+  comments are ignored; CommonMark indentation is respected so nested list
+  items, list continuations and 4-space/tab paragraph continuation lines stay
+  prose (indented code cannot interrupt a paragraph), while indented code
+  (including inside blockquotes) is ignored; an unindented ATX heading
+  terminates a list. Relative links in the superproject's `docs/README.md` are
+  audited too (resolved against the repository root, with the same anchor
+  checks). External scheme URLs and `mailto:` are ignored.
 - Placeholder detection is prose-only. Fenced code, indented code
-  (CommonMark-aware, including nested lists/blockquotes), inline code, HTML
-  comments, URLs (scheme, `mailto:`, `www.` and bare domains), inline/image
-  destinations and titles (including images nested inside clickable links), and
-  reference-definition targets/titles are stripped before scanning; link text
+  (CommonMark-aware, including nested lists/blockquotes, while paragraph
+  continuation lines stay prose), inline code, HTML comments (including
+  unterminated comments), URLs (scheme, `mailto:`, `www.` and bare domains),
+  inline/image
+  destinations and titles (including images nested inside clickable links),
+  and reference-definition targets/titles are stripped before scanning; link text
   and image alt text remain prose. Markers are the uppercase placeholder tokens
   defined in `scripts/audit-docs.mjs` at token boundaries: ASCII letters and
   digits block a match, while underscore, punctuation and whitespace are
