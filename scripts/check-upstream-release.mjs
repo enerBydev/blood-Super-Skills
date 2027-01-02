@@ -5,7 +5,7 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { filterCoreReleases } from '../tools/ingest.mjs';
+import { compareCoreReleaseTags, filterCoreReleases } from '../tools/ingest.mjs';
 
 export const UPSTREAM_CHECK_KIND = 'bloodlang-upstream-release-check';
 export const USAGE = `Usage: node scripts/check-upstream-release.mjs --releases <file> --manifest <file> [--json] [--fail-on-stale]
@@ -26,16 +26,7 @@ export function flattenReleasesPayload(payload) {
 }
 
 export function compareCoreTags(a, b) {
-  const re = /^v(\d+)\.(\d+)\.(\d+)$/;
-  const ma = re.exec(String(a));
-  const mb = re.exec(String(b));
-  if (!ma || !mb) return null;
-  for (let i = 1; i <= 3; i++) {
-    const da = Number(ma[i]);
-    const db = Number(mb[i]);
-    if (da !== db) return da < db ? -1 : 1;
-  }
-  return 0;
+  return compareCoreReleaseTags(a, b);
 }
 
 export function evaluateUpstreamFreshness({ releases, manifestBloodLatest }) {

@@ -780,6 +780,9 @@ async function main() {
         console.log(`[sync-heal] ${heal.repinned.length} repinned, ${heal.removed.length} removed, ${heal.unresolved.length} unresolved`);
       }
       buildIndex();
+      if (heal.unresolved.length) {
+        throw new Error(`sync-heal left ${heal.unresolved.length} unresolved scan finding(s) without allowlist coverage; review with 'bloodlang scan --strict' before committing`);
+      }
       break;
     }
     case 'validate': validate(); break;

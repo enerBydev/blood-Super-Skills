@@ -24,9 +24,27 @@ export function isCoreReleaseTag(tag) {
   return typeof tag === 'string' && CORE_RELEASE_TAG_RE.test(tag);
 }
 
+/** Compare two core vX.Y.Z tags semantically. Returns -1/0/1 or null when either is not core. */
+export function compareCoreReleaseTags(a, b) {
+  const re = /^v(\d+)\.(\d+)\.(\d+)$/;
+  const ma = re.exec(String(a));
+  const mb = re.exec(String(b));
+  if (!ma || !mb) return null;
+  for (let i = 1; i <= 3; i++) {
+    const da = Number(ma[i]);
+    const db = Number(mb[i]);
+    if (da !== db) return da < db ? -1 : 1;
+  }
+  return 0;
+}
+
+/** Core published releases only (no satellites, drafts or prereleases), highest semver first. */
 export function filterCoreReleases(releases) {
   if (!Array.isArray(releases)) return [];
-  return releases.filter((r) => r && typeof r === 'object' && isCoreReleaseTag(r.tag_name));
+  return releases
+    .filter((r) => r && typeof r === 'object' && !r.draft && !r.prerelease && isCoreReleaseTag(r.tag_name))
+    .slice()
+    .sort((x, y) => (compareCoreReleaseTags(y.tag_name, x.tag_name) ?? 0));
 }
 
 /** Fetch all core Blood releases (paginated, newest first) from the GitHub releases API. */

@@ -77,6 +77,19 @@ describe('ingest core release filtering', () => {
     ];
     assert.deepEqual(filterCoreReleases(raw).map((r) => r.tag_name), ['v0.0.30', 'v0.0.29', 'v0.0.28']);
     assert.deepEqual(filterCoreReleases('not-an-array'), []);
+    assert.deepEqual(
+      filterCoreReleases([
+        { tag_name: 'v0.0.29' },
+        { tag_name: 'v0.0.32', draft: true },
+        { tag_name: 'v0.0.31', prerelease: true },
+        { tag_name: 'v0.0.30' },
+      ]).map((r) => r.tag_name),
+      ['v0.0.30', 'v0.0.29'],
+    );
+    assert.deepEqual(
+      filterCoreReleases([{ tag_name: 'v0.0.29' }, { tag_name: 'v0.0.30' }]).map((r) => r.tag_name),
+      ['v0.0.30', 'v0.0.29'],
+    );
   });
 
   test('fetchCoreReleases paginates per_page=100 and filters satellite releases', async () => {
@@ -163,6 +176,7 @@ describe('scan allowlist auto-heal', () => {
     const cli = readFileSync(join(root, 'tools', 'cli.mjs'), 'utf8');
     assert.ok(cli.includes("import { healScanAllowlist } from './sync-heal.mjs'"));
     assert.match(cli, /await runIngest\(\);[\s\S]*healScanAllowlist\(\);[\s\S]*buildIndex\(\);/);
+    assert.match(cli, /heal\.unresolved\.length[\s\S]*throw new Error/);
   });
 
   test('planAllowlistHeal sorts deterministic entries and CLI reports human output', (t) => {
