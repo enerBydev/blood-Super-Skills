@@ -4,12 +4,14 @@
 
 | Versión | Estado |
 | --- | --- |
-| `0.2.x` (actual `0.2.0`) | Recibe correcciones de seguridad. |
+| `0.2.x` (actual `0.2.1`) | Recibe correcciones de seguridad. |
+| `0.2.0` | Publicada (tag/release `v0.2.0`); recibe correcciones de seguridad. |
 | `< 0.2.0` | No soportada. |
 
-`v0.2.0` está preparado en el repositorio (2027-01-01); la promoción remota, el
-tag `v0.2.0` y el GitHub Release los ejecuta el orquestador tras mergear el PR
-de release.
+`v0.2.1` está preparado en el repositorio (2027-01-02) y pendiente de promoción
+del orquestador. `v0.2.0` ya está publicado en GitHub (tag/release `v0.2.0`,
+run `53226615584`, Pages activo con HTTP 200, protección de ramas con 9 checks
+en `main` y `develop`).
 
 ## Reportar una vulnerabilidad
 
@@ -33,7 +35,7 @@ de release.
 - **El ownership checker de Blood tiene huecos conocidos.** Un check exitoso no garantiza corrección de ownership.
 - **No se abren PRs externos a `anomalyco/blood`.**
 
-## Modelo de seguridad (0.2.0)
+## Modelo de seguridad (0.2.1)
 
 - **MCP local y de solo lectura:** `mcp/server.mjs` habla JSON-RPC 2.0 por stdio, sin shell ni red, sin escribir en el bundle; stdout es exclusivamente protocolo y `tools/smoke-mcp.mjs` + `tests/smoke-mcp.test.mjs` exigen cada línea JSON-RPC, stderr vacío y cierre limpio. Las trazas de observabilidad se escriben fuera del paquete (directorio configurable), redactadas.
 - **Allowlist estricta de lectura:** `bloodlang_read` (MCP) y `bloodlang read` (CLI) comparten `tools/lib.mjs#resolveReadPath`, que solo permite `skills/`, `knowledge/upstream/`, `knowledge/community/`, `knowledge/PROVENANCE.md` y el alias `guide/<topic>`; tanto la ruta léxica como su `realpath` deben estar en la allowlist, rechazando rutas absolutas, traversal, backslashes, NUL, directorios, escapes por symlink y cualquier otro archivo del repo (`shared/`, `tools/`, `tests/`, `docs/`, `package.json`, `install.sh`, `.git`, etc.).
@@ -44,7 +46,7 @@ de release.
 - **Observabilidad sin fugas:** trazas/métricas redactan argumentos por allowlist/enum y valores sensibles, no registran queries crudas, contenido, rutas absolutas ni secretos, y no alteran stdout del MCP ni el comportamiento del CLI ante fallos.
 - **Cadena de suministro:** cero dependencias npm; 13 workflows GitHub Actions con acciones fijadas por SHA de 40 hex. Los permisos son de mínimo privilegio por workflow y job: solo lectura a nivel superior en `ci`, `pr-policy`, `staging`, `benchmark`, `docs`, `codeql`, `scorecard`, `dependency-review` y `publish-npm`; escritura solo donde la automatización la necesita (`blood-sync`: contents/pull-requests/issues/actions; `monitor`: issues; `release`: contents; `sync-main-to-develop`: contents/pull-requests; job `deploy` de `docs`: pages + id-token; job `analyze` de `codeql`: security-events; job `analysis` de `scorecard`: security-events + id-token; job `publish` de `publish-npm`: id-token, con mode/dry-run en solo lectura). `dependency-review.yml` corre en pull requests con permisos de solo lectura y omite la action de revisión con un aviso explícito mientras `package.json` declare cero dependencias; en cuanto se añadan dependencias se ejecuta con `fail-on-severity: high`. CodeQL, Scorecard y Dependabot agrupado semanal están configurados. Sin `NPM_TOKEN` el publish real falla de forma explícita y el dry-run sigue siendo el modo por defecto.
 - **Secretos:** no hay secretos requeridos para lecturas públicas; CI puede usar `GITHUB_TOKEN` para cuota de API. Los docs públicos se auditan contra secretos evidentes, marcadores pendientes, rutas internas y enlaces rotos; el repo principal se audita con `audit:files` (126 filas / 126 archivos). `docs/internal` nunca se inicializa en CI público ni se incluye en el tarball npm.
-- **Límites conocidos:** GitHub Pages requiere habilitación manual del operador; la protección de ramas/rulesets la aplica el operador con evidencia tras el merge; la publicación npm real requiere `NPM_TOKEN` (no configurado, no requisito de `v0.2.0`); `blood-sync` dispatch de CI es best-effort; el escáner y los auditores tienen límites heurísticos conocidos de baja severidad, documentados y revisados por los mantenedores.
+- **Límites conocidos:** GitHub Pages está activo y la protección de ramas (9 checks requeridos en `main` y `develop`, PR obligatorio, force-push/borrado deshabilitados) está aplicada; la publicación npm real sigue pendiente del operador (`NPM_TOKEN` configurado, run `53236039159` falló con EOTP/2FA, paquete aún 404 en npm; se requiere OTP o token granular con bypass-2FA) y no es requisito de `v0.2.1`; `blood-sync` dispatch de CI y auto-merge son best-effort; la verificación real de Dependabot con `update = none` en `docs/internal` queda pendiente cuando `v0.2.1` llegue a `main`; el escáner y los auditores tienen límites heurísticos conocidos de baja severidad (NFD contextual/split-token, posible sobrerredacción del sanitizer, subconjunto TOML, varianza de cobertura, ambigüedad de routing genérico), documentados y revisados por los mantenedores.
 
 ## Divulgación coordinada
 

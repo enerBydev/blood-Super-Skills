@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Nothing yet after `0.2.1`; future changes will be documented here before the next release.
+
+## [0.2.1] - 2027-01-02
+
 ### Added
 
 - Self-healing upstream sync for Blood `v0.0.30`: `tools/ingest.mjs` paginates `releases?per_page=100` and keeps only core `vX.Y.Z` releases for `_meta/releases.json` and `bloodLatest` (#30).
@@ -19,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `.gitmodules` declares `branch = main` for both docs submodules and `update = none` for `docs/internal`, so recursive clones and Dependabot skip the private repository; `docs/README.md` documents the explicit override command (#31).
+- Release `v0.2.1` docs/evidence sync: `VERSION`, `package.json`, `.claude-plugin/plugin.json` and `knowledge/manifest.json#bundleVersion` bumped to `0.2.1`; skill bundle-version references synchronized to `0.2.1` and deterministic search index rebuilt; root, public and internal documentation synchronized to the verified Blood `v0.0.30` snapshot, metrics and new capabilities; evidence summaries added for #26/#30/#31/#32/#33/#38 and v0.2.0 remote release evidence recorded; governance tests tightened to exact live metrics and `0.2.1` version/ADR checks (#38).
+- Branch and release policy clarified: issue PRs into `develop` use squash, the release PR `staging → main` uses a merge commit (not squash) and fast-forward/back-merge alignment keeps `develop` history in `main`; the `enerBydev/MySuperSkills` aggregator tracks branch `main` pinned to the release commit; Dependabot private-submodule skip and explicit `docs/internal` override documented (#38).
+- Operations and risk documentation record the executed v0.2.0 remote release (tag/release `v0.2.0`, release run `53226615584`, tarball/SHA256SUMS/SBOM assets, Pages HTTP 200 from docs run `53226579848`, branch protection with 9 required checks on `main` and `develop`, back-merge PR #29 `c80cb08`, aggregator `7b2a758`) and the npm publish blocker (run `53236039159` failed with EOTP/2FA required; package not published); R-019 reopened as S2 high with limits and new R-025 Dependabot verification pending on `main` (#38).
 - `blood-sync.yml` gains `actions: write`, dispatches `ci.yml` and `pr-policy.yml` (new `workflow_dispatch.pr_number` resolver via `gh api` event JSON and trusted base checkout) and attempts best-effort squash auto-merge with warnings (#30).
 - Curated Blood `v0.0.30` knowledge snapshot (525 files, 16 sources): updated 8 QA expectations against real upstream docs, registered the `tui` guide card, refreshed the SHA-pinned allowlist (7 benign entries) and rebuilt index/baselines; tests derive snapshot version/counts dynamically (#30).
 - Security residual hardening after `v0.2.0` (#32): sanitizer, scanner wrappers/Unicode, strict TOML parser, structured unreadable-file provenance errors; thresholds 90/80/92 after raising branch floor to 80.
@@ -30,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pr-policy.yml` no longer defines the unused `base_has_script` variable (SC2034) (#33).
 - `scripts/check-pr-policy.mjs` strips 4-space/tab indented code blocks and HTML comments before issue-link matching, and treats backslash-escaped backticks as literal prose so valid issue links pass (#33).
 - Root `README.md`, `CONTRIBUTING.md`, `SECURITY.md` and `AGENTS.md` snapshot/quality statistics synced to the current `v0.0.30` bundle, index, scan allowlist, eval and coverage state; governance tests derive live counts dynamically and no longer use a loose section-count regex (#33).
+- Risk register status corrections: R-019 no longer marked simply `Mitigado`; R-012/R-023/R-024/HW-10/OPS-12 closed with remote v0.2.0 evidence; residuals from #32/#33 closed or accepted with owner/plan; new low residuals from #30/#32/#33 registered (#38).
 
 ## [0.2.0] - 2027-01-01
 

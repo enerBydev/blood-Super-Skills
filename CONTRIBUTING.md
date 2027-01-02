@@ -28,8 +28,9 @@ Lee primero [README.md](README.md), [SECURITY.md](SECURITY.md) y
 
 - Ramas `issue/*` desde `develop`; PR a `develop` con squash merge.
 - `staging` es una rama temporal a demanda desde `develop` para release candidates; nunca recibe features.
-- `main` solo recibe PRs de `develop`, `staging` o `hotfix/*`; tras un release se hace back-merge `main → develop`.
-- Los PRs de docs van contra `main` de su repo de docs y se mergean antes de actualizar el gitlink en este repo.
+- `main` solo recibe PRs de `develop`, `staging` o `hotfix/*`; el PR de release `staging → main` se mergea con merge commit (no squash) para que `main` conserve la historia de `develop`, y `develop` se alinea a `main` por fast-forward (back-merge solo si el fast-forward no es posible).
+- Los PRs de docs van contra `main` de su repo de docs y se mergean antes de actualizar el gitlink en este repo. Los submódulos docs declaran `branch = main`; `docs/internal` declara `update = none` para que clones recursivos (incluido Dependabot) omitan el repo privado; el override explícito es `git -c submodule.docs/internal.update=checkout submodule update --init docs/internal`.
+- El agregador `enerBydev/MySuperSkills` rastrea la rama `main` pinneado al commit de release (no `develop`).
 - Los agentes trabajan en un worktree por issue y en contexto separado de la evaluación; dev no hace push, merge, PR ni cambios de settings. Ver `docs/public/adr/ADR-0007-dev-eval-loop-worktree.md` y las reglas de operación.
 - Commits con Conventional Commits (`feat`, `fix`, `docs`, `test`, `chore`, `ci`, `refactor`, `security`), referenciando el Issue cuando aplique.
 - Un PR debe usar la plantilla [.github/pull_request_template.md](.github/pull_request_template.md), enlazar su issue (`Closes #N`/`Refs #N`) y pasar los checks.
@@ -63,11 +64,11 @@ node tools/smoke-mcp.mjs               # handshake MCP + pureza estricta
 node scripts/audit-docs.mjs --require-internal --json   # docs públicos + internos
 npm run docs:audit:public              # docs públicos solamente (CI sin acceso privado)
 npm run package:smoke                  # npm pack real + CLI/MCP empaquetados
-node scripts/check-version.mjs --tag v0.2.0 --json
+node scripts/check-version.mjs --tag v0.2.1 --json
 git diff --check
 ```
 
-Estado actual (0.2.0): todos los comandos anteriores existen y forman parte de
+Estado actual (0.2.1): todos los comandos anteriores existen y forman parte de
 los gates de CI/release; `npm test` verde con y sin submódulos (skips explícitos).
 No inventes umbrales ni salidas.
 
@@ -77,8 +78,8 @@ No inventes umbrales ni salidas.
 - Docs internas (programa): `docs/internal/` — programa, roadmap, catálogo de issues, plan de archivos, gates, riesgos, operaciones, decisiones y evaluación.
 - Actualiza `FILE-MANIFEST.md` del repo de docs correspondiente al añadir/renombrar archivos; el auditor falla si falta cobertura, hay enlaces rotos, marcadores pendientes en prosa o URLs incorrectas.
 - No pongas secretos, credenciales ni detalles internos del programa en `docs/public`.
-- Mantén `CHANGELOG.md` en formato Keep a Changelog con `[Unreleased]` no vacío; la sección de versión se añade al liberar (`## [0.2.0] - 2027-01-01` ya presente).
-- Mantén consistentes `VERSION`, `package.json#version`, `.claude-plugin/plugin.json#version` y `knowledge/manifest.json#bundleVersion`. La versión actual es `0.2.0` (2027-01-01), con `## [0.2.0] - 2027-01-01` en `CHANGELOG.md` y `[Unreleased]` no vacío; cualquier bump futuro pasa por `node scripts/check-version.mjs --tag vX.Y.Z`.
+- Mantén `CHANGELOG.md` en formato Keep a Changelog con `[Unreleased]` no vacío; la sección de versión se añade al liberar (`## [0.2.1] - 2027-01-02` ya presente, con `## [0.2.0] - 2027-01-01` y `## [0.1.0] - 2026-12-30` como historial).
+- Mantén consistentes `VERSION`, `package.json#version`, `.claude-plugin/plugin.json#version` y `knowledge/manifest.json#bundleVersion`. La versión actual es `0.2.1` (2027-01-02), con `## [0.2.1] - 2027-01-02` en `CHANGELOG.md` y `[Unreleased]` no vacío; cualquier bump futuro pasa por `node scripts/check-version.mjs --tag vX.Y.Z`.
 
 ## Añadir una fuente
 

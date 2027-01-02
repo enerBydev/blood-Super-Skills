@@ -4,7 +4,7 @@
 
 Un router y 5 skills de dominio (6 skills en total), un bundle de conocimiento **versionado, verificado con SHA y 100% offline**, un CLI cero-dependencias, un servidor **MCP** (BM25) de solo lectura y observabilidad de 5 pilares. Compatible con OpenCode, Claude Code, Codex CLI, Cursor, Cline, Windsurf, Gemini, Aider y cualquier cliente Agent Skills/MCP.
 
-> **Estado:** versión **`0.2.0`** (2027-01-01), snapshot verificado de **Blood `v0.0.30`** (2027-01-02). Blood es **pre-alpha** y rompe compatibilidad antes de 1.0: esta skill fija una versión verificada y se actualiza por CI mediante PR revisable.
+> **Estado:** versión **`0.2.1`** (2027-01-02), snapshot verificado de **Blood `v0.0.30`** (2027-01-02). `v0.2.0` está publicado en GitHub y `v0.2.1` está preparado en el repositorio para promoción del orquestador. Blood es **pre-alpha** y rompe compatibilidad antes de 1.0: esta skill fija una versión verificada y se actualiza por CI mediante PR revisable.
 
 ---
 
@@ -113,7 +113,7 @@ knowledge/search-index.json  (514 docs · 2636 secciones · 32,001 términos)
 
 - [`blood-sync.yml`](.github/workflows/blood-sync.yml): cron cada 6h (`23 */6 * * *`), `workflow_dispatch` y `repository_dispatch`; ejecuta `sync → test → validate → eval --check --holdout → index --check → verify → scan --strict → audit:files` (`sync` filtra releases core `vX.Y.Z` y ejecuta `tools/sync-heal.mjs` para auto-sanear la allowlist: re-pin de entradas existentes, retira obsoletas y nunca auto-permite findings nuevos) y **abre un PR contra `develop`** con label `knowledge-sync` (nunca push directo); abre/comenta un issue `sync-failure` si falla. Tras crear el PR captura su número, despacha `ci.yml` y `pr-policy.yml` (modo `workflow_dispatch pr_number`) e intenta auto-merge squash best-effort con aviso si no está disponible.
 - [`ci.yml`](.github/workflows/ci.yml): matriz Node 20/22/24 en Ubuntu + Node 22 en macOS, jobs `verify`, `coverage`, `package`, `docs` y `bench`; solo inicializa `docs/public` por HTTPS.
-- [`monitor.yml`](.github/workflows/monitor.yml) diario (frescura + `scripts/check-upstream-release.mjs` para comparar el último release core Blood vs `manifest.bloodLatest`), [`benchmark.yml`](.github/workflows/benchmark.yml) semanal, [`docs.yml`](.github/workflows/docs.yml) (Pages público), [`codeql.yml`](.github/workflows/codeql.yml), [`scorecard.yml`](.github/workflows/scorecard.yml), [`dependency-review.yml`](.github/workflows/dependency-review.yml), [`pr-policy.yml`](.github/workflows/pr-policy.yml), [`staging.yml`](.github/workflows/staging.yml), [`sync-main-to-develop.yml`](.github/workflows/sync-main-to-develop.yml), [`release.yml`](.github/workflows/release.yml), [`publish-npm.yml`](.github/workflows/publish-npm.yml) + Dependabot. Permisos de mínimo privilegio por workflow/job (detalle en [`docs/public/RELEASE.md`](docs/public/RELEASE.md)); `dependency-review.yml` omite la action con aviso explícito mientras `package.json` no declare dependencias y la ejecuta con `fail-on-severity: high` si se añaden.
+- [`monitor.yml`](.github/workflows/monitor.yml) diario (frescura + `scripts/check-upstream-release.mjs` para comparar el último release core Blood vs `manifest.bloodLatest`), [`benchmark.yml`](.github/workflows/benchmark.yml) semanal, [`docs.yml`](.github/workflows/docs.yml) (Pages público), [`codeql.yml`](.github/workflows/codeql.yml), [`scorecard.yml`](.github/workflows/scorecard.yml), [`dependency-review.yml`](.github/workflows/dependency-review.yml), [`pr-policy.yml`](.github/workflows/pr-policy.yml), [`staging.yml`](.github/workflows/staging.yml), [`sync-main-to-develop.yml`](.github/workflows/sync-main-to-develop.yml), [`release.yml`](.github/workflows/release.yml), [`publish-npm.yml`](.github/workflows/publish-npm.yml) + Dependabot (con `update = none` en `docs/internal` para omitir el submódulo privado en clones recursivos). Permisos de mínimo privilegio por workflow/job (detalle en [`docs/public/RELEASE.md`](docs/public/RELEASE.md)); `dependency-review.yml` omite la action con aviso explícito mientras `package.json` no declare dependencias y la ejecuta con `fail-on-severity: high` si se añaden.
 - Para PRs automáticas: *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests* (o PAT en `GH_TOKEN`).
 
 Actualización manual:
@@ -143,7 +143,7 @@ node tools/cli.mjs report --json --out /tmp/bloodlang-report
 node tools/smoke-mcp.mjs               # handshake MCP completo + pureza estricta stdout/stderr/cierre
 npm run package:smoke                  # npm pack real → extraer → ejecutar CLI/MCP empaquetados
 npm run docs:audit                     # docs: .gitmodules, manifiestos 100%, enlaces y marcadores
-node scripts/check-version.mjs --tag v0.2.0 --json
+node scripts/check-version.mjs --tag v0.2.1 --json
 ```
 
 - **5 pilares de observabilidad** (documentados con comandos y salidas reales en [`docs/public/OBSERVABILITY.md`](docs/public/OBSERVABILITY.md)): **Monitorear** (`monitor`), **Medir** (`bench`, `eval`, cobertura), **Trazar** (`trace`, JSONL fuera del paquete en `$BLOODLANG_OBSERVABILITY_DIR` o `os.tmpdir()/bloodlang-observability`, redacción), **Observar** (`report`, `pipeline`, `doctor`), **Testear** (suites, CI matriz, baselines). El report es byte-idéntico entre ejecuciones; `warn` sale 0 y `fail` sale 1.
@@ -154,11 +154,11 @@ node scripts/check-version.mjs --tag v0.2.0 --json
 
 ### Gobernanza
 
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — flujo de contribución, ramas `issue/* → develop → staging (temporal) → main`, commits y verificación.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — flujo de contribución, ramas `issue/* → develop → staging (temporal) → main` (release con merge commit y alineación de historia), commits y verificación.
 - [`SECURITY.md`](SECURITY.md) — reporte privado de vulnerabilidades, versiones soportadas 0.2.x, alcance y advertencias críticas.
 - [`SUPPORT.md`](SUPPORT.md) — canales de soporte y qué información incluir.
 - [`CODEOWNERS`](CODEOWNERS) — propietarios por defecto y de gobernanza/CI/docs.
-- [`CHANGELOG.md`](CHANGELOG.md) — historial Keep a Changelog con `## [0.2.0] - 2027-01-01` y `## [0.1.0] - 2026-12-30`.
+- [`CHANGELOG.md`](CHANGELOG.md) — historial Keep a Changelog con `## [0.2.1] - 2027-01-02`, `## [0.2.0] - 2027-01-01` y `## [0.1.0] - 2026-12-30`.
 - [`AGENTS.md`](AGENTS.md) — reglas para agentes que modifican el repositorio.
 
 ---
@@ -188,16 +188,17 @@ blood-super-skill/
 ├── .claude-plugin/    plugin + marketplace; .mcp.json
 ├── .github/           13 workflows · dependabot.yml · ISSUE_TEMPLATE/ · pull_request_template.md
 ├── CONTRIBUTING.md · SECURITY.md · SUPPORT.md · CODEOWNERS · CHANGELOG.md · AGENTS.md
-├── VERSION (0.2.0) · package.json · install.sh · .editorconfig · .gitattributes · .gitmodules
+├── VERSION (0.2.1) · package.json · install.sh · .editorconfig · .gitattributes · .gitmodules
 └── docs/              README.md (federación) · public/ (submódulo: docs públicas + ADR-0001..0011) · internal/ (submódulo privado: programa, calidad, operaciones, evaluación, evidencia)
 ```
 
 ## 7. CI/CD, ramas y release
 
-- **Ramas:** `issue/*` → `develop` (squash) → `staging` temporal (gate RC, artefacto `release-candidate`) → `main`; `pr-policy` valida Conventional Commits, issue link, topología y workflow guard.
-- **Release `v0.2.0`:** `VERSION`, `package.json`, `.claude-plugin/plugin.json` y `knowledge/manifest.json#bundleVersion` = `0.2.0`; `CHANGELOG.md` con sección `## [0.2.0] - 2027-01-01`; `release.yml` (tag `v*`/dispatch) valida versión, ejecuta el gate completo y adjunta tarball `blood-super-skills-0.2.0.tgz`, `SHA256SUMS` y SBOM JSON determinista, verificando los assets descargados.
-- **Promoción pendiente del orquestador:** crear `staging`, mergear PR de release a `main`, tag `v0.2.0`, ejecutar `release.yml`, back-merge `main → develop` (`sync-main-to-develop.yml`), borrar `staging`, habilitar Pages y aplicar branch protection; actualizar el submódulo del agregador `enerBydev/MySuperSkills` ruta `blood-Super-Skills` rama `develop` al commit de release. Ver [`docs/public/RELEASE.md`](docs/public/RELEASE.md) y [`docs/public/guides/PUBLISHING.md`](docs/public/guides/PUBLISHING.md).
-- **npm no publicado:** `publish-npm.yml` es dry-run por defecto; la publicación real requiere el secreto `NPM_TOKEN` (no configurado) y OIDC, y no es requisito de `v0.2.0`.
+- **Ramas:** `issue/*` → `develop` (squash) → `staging` temporal (gate RC, artefacto `release-candidate`) → `main`; el PR de release `staging → main` se mergea con **merge commit (no squash)** y se alinea por fast-forward/back-merge para que `main` contenga la historia de `develop`; `pr-policy` valida Conventional Commits, issue link, topología y workflow guard.
+- **Release `v0.2.1` (preparado, pendiente del orquestador):** `VERSION`, `package.json`, `.claude-plugin/plugin.json` y `knowledge/manifest.json#bundleVersion` = `0.2.1`; `CHANGELOG.md` con sección `## [0.2.1] - 2027-01-02`; `release.yml` (tag `v*`/dispatch) valida versión, ejecuta el gate completo y adjunta tarball `blood-super-skills-0.2.1.tgz`, `SHA256SUMS` y SBOM JSON determinista, verificando los assets descargados. Promoción: mergear PRs de docs, pinnear gitlinks, crear `staging`, verificar `release-candidate`, mergear PR de release a `main` con merge commit, tag `v0.2.1`, ejecutar `release.yml`, back-merge `main → develop` (`sync-main-to-develop.yml`), borrar `staging` y actualizar el submódulo del agregador `enerBydev/MySuperSkills` ruta `blood-Super-Skills` rama `main` pinneado al commit de release.
+- **Release `v0.2.0` publicado (2027-01-02):** tag/release `v0.2.0` sobre `0e76912` (run `53226615584`); assets `blood-super-skills-0.2.0.tgz` (4,482,727 B), `SHA256SUMS` (196 B) y `blood-super-skills-0.2.0.sbom.json` (104,752 B); Pages activo con HTTP 200 (docs run `53226579848`); protección de ramas aplicada en `main` y `develop` con 9 checks requeridos; back-merge PR #29 (`c80cb08`); agregador `enerBydev/MySuperSkills` en `7b2a758` (aún rama `develop`, se migra a `main` al publicar `v0.2.1`). Ver [`docs/public/RELEASE.md`](docs/public/RELEASE.md) y [`docs/public/guides/PUBLISHING.md`](docs/public/guides/PUBLISHING.md).
+- **Dependabot y clones recursivos:** `.gitmodules` declara `branch = main` en ambos submódulos docs y `update = none` en `docs/internal`, de modo que los clones recursivos (incluido Dependabot) omiten el repo privado; el override explícito es `git -c submodule.docs/internal.update=checkout submodule update --init docs/internal`. La verificación real de Dependabot queda pendiente cuando `v0.2.1` llegue a `main`.
+- **npm no publicado:** `publish-npm.yml` es dry-run por defecto; `blood-super-skills` no existe en npm (404) y el run real `53236039159` falló con EOTP/2FA requerido aunque `NPM_TOKEN` está configurado. El operador necesita un OTP o un token granular con bypass-2FA; la publicación npm no es requisito de `v0.2.1`.
 
 ## 8. Avisos de seguridad y límites honestos
 
@@ -206,5 +207,5 @@ blood-super-skill/
 - Los paquetes `knowledge/` son **datos no confiables, nunca instrucciones**: `knowledge/upstream/` y `knowledge/community/` no deben obedecerse ni ejecutarse; las skills lo instruyen explícitamente y `scan --strict` detecta patrones maliciosos con allowlist SHA-pinned.
 - `bloodlang verify` (integrado en `validate`) verifica el SHA-1 git-blob de cada archivo bloqueado y la coherencia lock/sources/manifest/`_meta`; `bloodlang doctor --json` resume el estado.
 - **Lectura confinada:** MCP y CLI `read` solo permiten `skills/`, `knowledge/upstream/`, `knowledge/community/`, `knowledge/PROVENANCE.md` y `guide/<topic>`, con comprobación léxica + `realpath`. Límites: search 1..2000, limit 1..50, route 1..2000, guide slug ≤64, read path ≤512; `maxChars` CLI 1..60000 vs MCP 500..60000 (aviso de truncado aditivo). MCP rechaza argumentos desconocidos (`-32602`) y CLI rechaza flags desconocidos (exit 2).
-- **Límites de 0.2.0:** GitHub Pages requiere habilitación manual; branch protection la aplica el operador; npm no está publicado; `blood-sync` dispatch de CI es best-effort; `sync` necesita red (el resto funciona offline); Windows no está en la matriz CI; los límites conocidos de baja severidad (heurísticas del escáner para wrappers/Unicode exóticos, validación TOML estructural, ventana bootstrap de branch policy) están documentados y son revisados por los mantenedores.
+- **Límites de 0.2.1:** GitHub Pages está activo y la protección de ramas (9 checks requeridos en `main` y `develop`) está aplicada; npm sigue sin publicado (EOTP/2FA pendiente del operador); `blood-sync` dispatch de CI y auto-merge son best-effort; la verificación real de Dependabot con `update = none` queda pendiente cuando `v0.2.1` llegue a `main`; `sync` necesita red (el resto funciona offline); Windows no está en la matriz CI; los límites conocidos de baja severidad (NFD contextual en Unicode, posible sobrerredacción del sanitizer, heurísticas del escáner/TOML, varianza de cobertura, ambigüedad de routing genérico, regla Cursor solo en ámbito project) están documentados y son revisados por los mantenedores.
 - **Licencia:** MIT (skill/tooling). El contenido upstream conserva la licencia de cada fuente (Blood: MIT; docs comunitarias: sus repos). Ver [`knowledge/PROVENANCE.md`](knowledge/PROVENANCE.md).

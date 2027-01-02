@@ -338,9 +338,9 @@ describe('governance: warnings and versions', () => {
   });
 
   test('approved model loop and release target are documented', () => {
-    // Root AGENTS documents the release target without bumping the version early.
     assert.match(read('AGENTS.md'), /0\.1\.0/);
     assert.match(read('AGENTS.md'), /v0\.2\.0/);
+    assert.match(read('AGENTS.md'), /v0\.2\.1/);
     if (internalReady) {
       const ops = readAbs(join(docsInternal, 'operations/OPERATIONS.md'));
       assert.ok(ops.includes('tokenrouter/deepseek/deepseek-v4.1-flash#max'), 'OPERATIONS misses canonical dev model');
@@ -352,9 +352,16 @@ describe('governance: warnings and versions', () => {
       assert.match(ops, /staging/);
       assert.match(ops, /develop/);
       assert.match(ops, /main/);
+      assert.match(ops, /merge commit \(no squash\)/);
+      assert.match(ops, /fast-forward/);
+      assert.match(ops, /alinear|alineación|alinea/i);
+      assert.match(ops, /rama \`main\`|branch \`main\`/);
+      assert.match(ops, /auto_classify/);
+      assert.ok(ops.includes('openrouter/typesafe/jev-1.16'), 'OPERATIONS missing auto_classify model record');
       const program = readAbs(join(docsInternal, 'program/PROGRAM.md'));
       assert.match(program, /0\.1\.0/);
       assert.match(program, /v0\.2\.0/);
+      assert.match(program, /0\.2\.1/);
       assert.match(program, /M0/);
       assert.match(program, /M4/);
     }
@@ -454,8 +461,14 @@ describe('governance: public docs', () => {
     assert.ok(obs.includes(version));
     const release = readAbs(join(docsPublic, 'RELEASE.md')).toLowerCase();
     assert.ok(release.includes('0.2.0'));
+    assert.ok(release.includes('0.2.1'));
     assert.match(release, /no npm package has been published/);
     assert.ok(release.includes('not yet performed') || release.includes('pending'));
+    assert.match(release, /merge commit \(not squash\)/);
+    assert.match(release, /fast-forward/);
+    assert.match(release, /aggregator .*branch .*\`main\`|branch \`main\` pinned to the release commit/);
+    assert.match(release, /update = none/);
+    assert.match(release, /eotp\/2fa|eotp/);
   });
 });
 
@@ -468,16 +481,20 @@ describe('governance: internal docs', () => {
     assert.equal(report.ok, true, JSON.stringify(report.errors, null, 2));
   });
 
-  test('issue catalog covers all 10 issues with GitHub numbers, dependencies, deliverables and acceptance', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
+  test('issue catalog covers all 16 issues with GitHub numbers, dependencies, deliverables and acceptance', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
     const catalog = readAbs(join(docsInternal, 'program/ISSUE-CATALOG.md'));
-    for (let i = 1; i <= 10; i++) {
-      const id = `ISS-${String(i).padStart(3, '0')}`;
-      const issueNumber = i + 2; // ISS-001 -> #3 ... ISS-010 -> #12
+    const issues = [
+      ['ISS-001', 3], ['ISS-002', 4], ['ISS-003', 5], ['ISS-004', 6], ['ISS-005', 7],
+      ['ISS-006', 8], ['ISS-007', 9], ['ISS-008', 10], ['ISS-009', 11], ['ISS-010', 12],
+      ['ISS-011', 26], ['ISS-012', 30], ['ISS-013', 31], ['ISS-014', 32], ['ISS-015', 33], ['ISS-016', 38],
+    ];
+    assert.equal(issues.length, 16);
+    for (const [id, issueNumber] of issues) {
       const heading = new RegExp(`^## ${id} — #${issueNumber} — `, 'm');
       assert.match(catalog, heading, `catalog missing section for ${id} (#${issueNumber})`);
       const start = catalog.search(heading);
       const rest = catalog.slice(start);
-      const next = rest.slice(1).search(/^## ISS-\d{3} /m);
+      const next = rest.slice(1).search(/^## (?:ISS-\d{3} |Reglas del catálogo)/m);
       const section = next >= 0 ? rest.slice(0, next + 1) : rest;
       assert.match(section, /\*\*Dependencias:\*\*/, `${id} missing dependencies`);
       assert.match(section, /\*\*Alcance:\*\*/, `${id} missing scope`);
@@ -485,31 +502,79 @@ describe('governance: internal docs', () => {
       assert.match(section, /\*\*Aceptación:\*\*/, `${id} missing acceptance`);
       assert.ok(section.includes(`https://github.com/enerBydev/blood-Super-Skills/issues/${issueNumber}`), `${id} missing GitHub issue URL`);
     }
-    for (let i = 1; i <= 9; i++) {
-      const id = `ISS-${String(i).padStart(3, '0')}`;
-      const n = i + 2;
+    for (const [id, n] of issues.slice(0, 15)) {
       assert.match(catalog, new RegExp(`${id} \\| #${n} \\|.*\\*\\*Cerrado\\*\\*`), `${id} should be Cerrado in summary table`);
     }
-    assert.match(catalog, /ISS-010 \| #12 \|.*\*\*Preparado\*\*/);
+    assert.match(catalog, /ISS-016 \| #38 \|.*\*\*En progreso\*\*/);
+    for (const sha of ['5e4639d', '11aae0e', '997d45f', '6f4a543', 'a7f8667', '0568554', 'c7db2db', 'd842456', 'eb76107', 'a3db686', 'fe10821', 'b88dc91', '36cecba', '3e3adb0', '478a2f2']) {
+      assert.ok(catalog.includes(sha), `issue catalog missing merge SHA ${sha}`);
+    }
+    assert.match(catalog, /53226615584/);
+    assert.match(catalog, /0e76912/);
   });
 
-  test('quality gates define states without invented thresholds', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
+  test('quality gates report exact current metrics consistent with live repo data', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
     const gates = readAbs(join(docsInternal, 'quality/QUALITY-GATES.md'));
     for (const state of ['sin-baseline', 'baseline', 'gate', 'ratchet']) {
       assert.ok(gates.includes(`\`${state}\``) || gates.includes(state), `QUALITY-GATES missing state ${state}`);
     }
     assert.match(gates, /no se inventa/i);
-    assert.match(gates, /\b\d+ tests\b/);
-    assert.match(gates, /\b\d+\/\d+\b/);
     assert.match(gates, /cobertura/i);
     assert.match(gates, /benchmark/i);
     assert.match(gates, /evals/i);
-    const liveSections = JSON.parse(read('knowledge/search-index.json')).totals.sections;
-    const sectionMatch = /\b(\d+) secciones\b/.exec(gates);
-    assert.ok(sectionMatch, 'QUALITY-GATES must report a numeric section count');
-    const recordedSections = Number(sectionMatch[1]);
-    assert.ok(Number.isInteger(recordedSections) && recordedSections > 0);
-    assert.ok(recordedSections <= liveSections, `QUALITY-GATES section count ${recordedSections} exceeds live index ${liveSections}`);
+    const index = JSON.parse(read('knowledge/search-index.json'));
+    const routing = JSON.parse(read('evals/routing.json')).cases;
+    const golden = JSON.parse(read('evals/golden-qa.json')).questions;
+    const holdoutDoc = JSON.parse(read('evals/holdout.json'));
+    const holdout = holdoutDoc.routing.length + holdoutDoc.questions.length;
+    const evalTotal = routing.length + golden.length + holdout;
+    const baseline = JSON.parse(read('evals/baseline.json'));
+    const quality = JSON.parse(read('shared/quality-baseline.json'));
+    const manifest = JSON.parse(read('knowledge/manifest.json'));
+    const manifestRows = parseManifestPaths(read('FILE-MANIFEST.md')).length;
+    const allowlist = JSON.parse(read('shared/scan-allowlist.json')).entries;
+    const scanned = listRepoFiles(join(repoRoot, 'knowledge', 'upstream')).length
+      + listRepoFiles(join(repoRoot, 'knowledge', 'community')).length;
+    const thresholds = quality.coverage.thresholds;
+    const thresholdStr = `${thresholds.lines}/${thresholds.branches}/${thresholds.functions}`;
+    const instrumented = quality.coverage.instrumented.length;
+    const mrr = baseline.metrics.golden.mrr;
+    // Exact live values the internal gate catalog must state (no loose regexes).
+    assert.equal(index.totals.sections, 2636);
+    assert.equal(routing.length, 118);
+    assert.equal(golden.length, 75);
+    assert.equal(holdout, 16);
+    assert.equal(evalTotal, 209);
+    assert.equal(baseline.metrics.golden.total, 75);
+    assert.equal(baseline.metrics.overall.total, 193);
+    assert.equal(mrr, 0.879333);
+    assert.equal(thresholdStr, '90/80/92');
+    assert.equal(instrumented, 22);
+    assert.equal(manifestRows, 126);
+    assert.equal(manifest.counts.files, 525);
+    assert.equal(allowlist.length, 7);
+    assert.equal(scanned, 526);
+    for (const needle of [
+      '402 tests',
+      '402/402',
+      '389 pass + 13 skips',
+      '395 pass + 7 skips',
+      `${index.totals.sections} secciones`,
+      `${routing.length} routing + ${golden.length} QA`,
+      `${evalTotal} passed`,
+      `${baseline.metrics.overall.total}/${baseline.metrics.overall.total}`,
+      `MRR ${mrr}`,
+      '16/16',
+      thresholdStr,
+      `${instrumented} archivos instrumentados`,
+      `${manifestRows} filas / ${manifestRows} archivos`,
+      '525/525',
+      `${scanned} files`,
+      `${allowlist.length} findings (${allowlist.length} allowed`,
+    ]) {
+      assert.ok(gates.includes(needle), `QUALITY-GATES missing exact current metric: ${needle}`);
+    }
+    assert.doesNotMatch(gates, /\b367 tests\b|\b184\/184\b|\b0\.876889\b|\b491\/491\b|\b2530 secciones\b|\b123 filas\b|\b90\/79\/92\b/);
   });
 
   test('risk register includes ISS-001 residuals and model fallback', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
@@ -523,6 +588,14 @@ describe('governance: internal docs', () => {
     assert.ok(risks.includes('OpenRouter'));
     assert.match(risks, /saldo/);
     assert.match(risks, /límite de uso gratuito/);
+    for (const id of ['R-019', 'R-025', 'R-026', 'R-027', 'R-028', 'S-01', 'NFD-01', 'TOML-01', 'IL-BQ', 'R2-03', 'EV-011', 'F-03-R2']) {
+      assert.ok(risks.includes(id), `RISK-REGISTER missing updated risk/residual ${id}`);
+    }
+    assert.match(risks, /R-012 \|.*Cerrado/);
+    assert.match(risks, /R-023 \|.*Cerrado/);
+    assert.match(risks, /R-024 \|.*Cerrado/);
+    assert.match(risks, /R-019 \|.*Mitigado con límites/);
+    assert.match(risks, /R-025 \|.*pendiente/);
   });
 
   test('operations document handoffs, severities and definition of done', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
@@ -532,6 +605,13 @@ describe('governance: internal docs', () => {
     }
     assert.match(ops, /git submodule update --init --recursive/);
     assert.match(ops, /squash/i);
+    assert.match(ops, /merge commit \(no squash\)/);
+    assert.match(ops, /fast-forward/);
+    assert.match(ops, /update = none/);
+    assert.ok(ops.includes('rama \`main\`') || ops.includes('rama `main`'), 'OPERATIONS missing aggregator main branch');
+    assert.ok(ops.includes('53226615584'));
+    assert.ok(ops.includes('enforce_admins'));
+    assert.ok(ops.includes('auto_classify'));
   });
 
   test('evaluation log documents ISS-001 rounds and residual findings', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
@@ -544,5 +624,11 @@ describe('governance: internal docs', () => {
     assert.match(log, /a9b4ef5/);
     assert.match(log, /e831b5c/);
     assert.ok(log.includes('fallback'));
+    for (const id of ['## #26', '## #30', '## #31', '## #32', '## #33', '## #38']) {
+      assert.ok(log.includes(id), `EVALUATION-LOG missing entry ${id}`);
+    }
+    assert.ok(log.includes('53226615584'));
+    assert.ok(log.includes('auto_classify'));
+    assert.ok(log.includes('openrouter/typesafe/jev-1.16'));
   });
 });
