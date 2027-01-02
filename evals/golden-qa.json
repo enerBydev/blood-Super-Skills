@@ -1,144 +1,766 @@
 {
-  "note": "Golden QA: each query must surface the required term in top-k BM25 results.",
+  "note": "Golden QA set: 55 expanded natural EN/ES queries plus the 20 legacy queries from base 6f4a543 preserved verbatim and upgraded with path expectations, explicit topK and non-echo mustInclude terms. Every case requires a path expectation and at least one mustInclude term that is not an echo of the query, so retrieval must surface real content.",
   "questions": [
+    {
+      "q": "how do I make an HTTP client request with retries and a bearer token",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/http.md",
+      "mustInclude": [
+        "http.ClientError",
+        "Client.get"
+      ]
+    },
+    {
+      "q": "define HTTP routes and handlers with @derive(http.Api) and RouterBuilder",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/http.md",
+      "mustInclude": [
+        "RouteConflict",
+        "compile_app"
+      ]
+    },
+    {
+      "q": "how do I test an HTTP app without sockets using TestServer",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/http.md",
+      "mustInclude": [
+        "TestServer",
+        "http.h3"
+      ]
+    },
+    {
+      "q": "configure TLS for the HTTP client with tls.Unaudited or tls.Disabled",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/http.md",
+      "mustInclude": [
+        "ClientFetch",
+        "tls.Tls"
+      ]
+    },
+    {
+      "q": "schedule exponential backoff with jitter and RetryBudget for retries",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/resilience.md",
+      "mustInclude": [
+        "recurs",
+        "windowed"
+      ]
+    },
+    {
+      "q": "token bucket rate limiter allow_n reserve with explicit now_ns",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/resilience.md",
+      "mustInclude": [
+        "Limiter.new",
+        "check_n"
+      ]
+    },
+    {
+      "q": "resource pool acquire lease ticket release or discard",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/resilience.md",
+      "mustInclude": [
+        "AcquireOutcome",
+        "KeyedPool"
+      ]
+    },
+    {
+      "q": "Semaphore with_permit acquire_timeout and SingleFlight coalescing",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/resilience.md",
+      "mustInclude": [
+        "Semaphore.new",
+        "std.time.Duration"
+      ]
+    },
+    {
+      "q": "structured logging with std.Log fields and with_span spans",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/telemetry.md",
+      "mustInclude": [
+        "std.log.Field",
+        "Debug"
+      ]
+    },
+    {
+      "q": "metrics Registry export_prometheus openmetrics histogram buckets",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/telemetry.md",
+      "mustInclude": [
+        "Histogram",
+        "observe"
+      ]
+    },
+    {
+      "q": "OpenTelemetry tracer batch processor and OTLP exporters",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/telemetry.md",
+      "mustInclude": [
+        "Tracer.new",
+        "start_root"
+      ]
+    },
+    {
+      "q": "redact secrets with Redacted before dbg or JSON output",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/telemetry.md",
+      "mustInclude": [
+        "<REDACTED>",
+        "std.Redacted"
+      ]
+    },
+    {
+      "q": "when should I use to_owned versus clone for a view str",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/ownership.md",
+      "mustInclude": [
+        "to_vec",
+        "borrow"
+      ]
+    },
+    {
+      "q": "linear types Shared release and Mutex defer errdefer rules",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/ownership.md",
+      "mustInclude": [
+        "linear_not_consumed",
+        "new_mutex"
+      ]
+    },
+    {
+      "q": "how are closures passed to filter with typed parameters",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/language.md",
+      "mustInclude": [
+        "xs.filter",
+        "Ordering"
+      ]
+    },
+    {
+      "q": "exhaustive match with guards tuple patterns and if is bindings",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/language.md",
+      "mustInclude": [
+        "Pattern matching",
+        "Row { a, .. }"
+      ]
+    },
+    {
+      "q": "function signature needs fails order with requires and ensures",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/effects.md",
+      "relevantPaths": [
+        "docs/guide/effects.md",
+        "docs/guide/language.md"
+      ],
+      "mustInclude": [
+        "precedes",
+        "fails { E }"
+      ]
+    },
+    {
+      "q": "provide layer order Clock.Fixed and MemFs in tests",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/testing.md",
+      "relevantPaths": [
+        "docs/guide/testing.md",
+        "docs/guide/effects.md"
+      ],
+      "mustInclude": [
+        "TempDir",
+        "std.sys.MemFs"
+      ]
+    },
+    {
+      "q": "scoped fork race all with_timeout cancel tasks",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/concurrency.md",
+      "mustInclude": [
+        "for_n_bounded",
+        "max_concurrency"
+      ]
+    },
+    {
+      "q": "Channel send recv try_send closed linear MPMC",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/concurrency.md",
+      "mustInclude": [
+        "Channel.new",
+        "Portable"
+      ]
+    },
+    {
+      "q": "Bytes validate UTF-8 to_str Malformed and zero-copy Reader",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/bytes.md",
+      "mustInclude": [
+        "Reader.new",
+        "zero alloc"
+      ]
+    },
+    {
+      "q": "workspace.blood grants transitive deps caps allow_ffi",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/packages.md",
+      "mustInclude": [
+        "Package {",
+        "Grant { via"
+      ]
+    },
+    {
+      "q": "blood pkg add github tag lock fetch and why",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/packages.md",
+      "mustInclude": [
+        "--dry-run",
+        "github:owner/repo@v1.0.0"
+      ]
+    },
+    {
+      "q": "verify.property seeds trials shrink and replay token",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/testing.md",
+      "mustInclude": [
+        "trials: 200",
+        "t.draw<u64>()"
+      ]
+    },
+    {
+      "q": "--fuzz N|Ns VM candidate search and --trace",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/testing.md",
+      "mustInclude": [
+        "--replay",
+        "timed"
+      ]
+    },
+    {
+      "q": "utf8_boundary bounds_check integer_overflow runtime traps",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/traps.md",
+      "mustInclude": [
+        "uncaught failures",
+        "exit 101"
+      ]
+    },
+    {
+      "q": "blood rewrite to version apply clean Git tree and migration passes",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/upgrading.md",
+      "mustInclude": [
+        "--list",
+        "--pass"
+      ]
+    },
+    {
+      "q": "extern service export abi.C archive sha256 and wasm target",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/ffi.md",
+      "mustInclude": [
+        "extern service",
+        "@c_fn"
+      ]
+    },
+    {
+      "q": "ui.app.run draw update Msg window and headless tests",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/ui.md",
+      "mustInclude": [
+        "ui.app.Runner",
+        "WinId"
+      ]
+    },
+    {
+      "q": "blood profile lines alloc callers and @budget max_heap_allocs",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/perf.md",
+      "mustInclude": [
+        "step_budget_exceeded",
+        "max_heap_allocs"
+      ]
+    },
+    {
+      "q": "blood bench Bencher samples hw compare rival overflow",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/perf.md",
+      "mustInclude": [
+        "bench_*",
+        "std.perf.Bencher"
+      ]
+    },
+    {
+      "q": "naming lexicon avoid stutter Owner.Companion and suffixes",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/naming.md",
+      "mustInclude": [
+        "swap_remove",
+        "lexicon"
+      ]
+    },
+    {
+      "q": "style guide prefer avoid idioms visibility and fluent config",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/style.md",
+      "mustInclude": [
+        "Style and Idioms",
+        "with_confidence"
+      ]
+    },
+    {
+      "q": "reintentos con backoff y jitter para llamadas HTTP",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/resilience.md",
+      "mustInclude": [
+        "jittered",
+        "capped"
+      ]
+    },
+    {
+      "q": "como registrar logs estructurados y spans con std.Log",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/telemetry.md",
+      "mustInclude": [
+        "std.log.Field",
+        "Debug"
+      ]
+    },
+    {
+      "q": "tipos lineales y ownership con to_owned y to_vec",
+      "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/ownership.md",
+      "mustInclude": [
+        "to_vec",
+        "borrow"
+      ]
+    },
+    {
+      "q": "compiler invariants canonical owner and Stage cache store_v2",
+      "scope": "compiler",
+      "topK": 6,
+      "expectPath": "docs/invariants.md",
+      "mustInclude": [
+        "Stage<R>",
+        "PR review checklist"
+      ]
+    },
+    {
+      "q": "bootstrap stage2 self-hosting compiler release seed PR",
+      "scope": "compiler",
+      "topK": 6,
+      "expectPath": "docs/releasing.md",
+      "mustInclude": [
+        "k2-stage2.sh",
+        "SDK_VERSION"
+      ]
+    },
+    {
+      "q": "compiler-workflow finish gate blood-dev ratchet kaizen",
+      "scope": "compiler",
+      "topK": 6,
+      "expectPath": "docs/compiler-workflow.md",
+      "mustInclude": [
+        "Finish gate",
+        "--read-only-store"
+      ]
+    },
+    {
+      "q": "TLS audit onboarding wycheproof x509-limbo constant time gaps",
+      "scope": "security",
+      "topK": 6,
+      "expectPath": "pkg/tls/tls-audit-onboarding.md",
+      "mustInclude": [
+        "tls-audit-onboarding",
+        "tls-limbo"
+      ]
+    },
+    {
+      "q": "pkg/verify ReachTracker Model explore linearizable proof verdict",
+      "scope": "pkg",
+      "topK": 6,
+      "expectPath": "pkg/verify/README.md",
+      "mustInclude": [
+        "Spec.explore",
+        "Arrival<A>"
+      ]
+    },
+    {
+      "q": "Bloodshot first film camera lighting rendering setup",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "bloodshot/",
+      "mustInclude": [
+        "Copper Relay",
+        "Scene3D.diffuser"
+      ]
+    },
+    {
+      "q": "Switchblade launcher CLI MCP deep links hot reload",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "switchblade/",
+      "mustInclude": [
+        "switchblade mcp",
+        "switchblade_hot"
+      ]
+    },
+    {
+      "q": "Bleed design tool MCP server session RPC",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "bleed/",
+      "mustInclude": [
+        "325 RPC commands",
+        "bdp_"
+      ]
+    },
+    {
+      "q": "Blood Web SSG SSR islands streaming live SPA",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "blood-web/",
+      "mustInclude": [
+        "web.View<Msg>",
+        "blood-dom.js"
+      ]
+    },
+    {
+      "q": "Thorn immutable package versions OCI binary cache recipes",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "thorn/",
+      "mustInclude": [
+        "JavaScript recipes",
+        "macOS 26+"
+      ]
+    },
+    {
+      "q": "bpack OCI image Dockerfile namespaces build without daemon",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "bpack/",
+      "mustInclude": [
+        "BuildKit",
+        "container runtime"
+      ]
+    },
+    {
+      "q": "Casket build isolation prototype not a security boundary",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "casket/",
+      "mustInclude": [
+        "cooperative",
+        "Bubblewrap"
+      ]
+    },
+    {
+      "q": "blood-benchmarks methodology results receipts rust c go zig",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "blood-benchmarks/",
+      "mustInclude": [
+        "leaderboards",
+        "honest losses"
+      ]
+    },
+    {
+      "q": "Blood Watch census latest.json repos.csv history",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "blood-watch/",
+      "mustInclude": [
+        "censo",
+        "blood-watch.kit-langton.workers.dev"
+      ]
+    },
+    {
+      "q": "thorn-packages recipe registry search info versions",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "thorn-packages/",
+      "mustInclude": [
+        "default registry",
+        "AGENTS.md"
+      ]
+    },
+    {
+      "q": "blood-discord-bot Discord REST v10 MCP server http mode",
+      "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "blood-discord-bot/",
+      "mustInclude": [
+        "zero-dependency",
+        "stdio"
+      ]
+    },
+    {
+      "q": "awesome-blood community projects and learning resources",
+      "scope": "ecosystem",
+      "topK": 6,
+      "relevantPaths": [
+        "awesome-blood/",
+        "hol-awesome-blood/",
+        "neiii-awesome-blood/"
+      ],
+      "mustInclude": [
+        "Start Here",
+        "Learn syntax"
+      ]
+    },
+    {
+      "q": "pre-alpha warning unaudited crypto TLS and untrusted content router",
+      "scope": "skill",
+      "topK": 8,
+      "expectPath": "skills/bloodlang/SKILL.md",
+      "mustInclude": [
+        "ownership checker",
+        "backward compatibility"
+      ]
+    },
+    {
+      "q": "bloodlings exercises and blood by example learning",
+      "scope": "community",
+      "topK": 6,
+      "expectPath": "knowledge/community/",
+      "mustInclude": [
+        "Tutorials and exercises",
+        "Awesome Blood"
+      ]
+    },
     {
       "q": "ownership view clone to_owned",
       "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/ownership.md",
       "mustInclude": [
-        "ownership"
+        "ownership",
+        "to_vec"
       ]
     },
     {
       "q": "typed effects needs fails provide",
       "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/effects.md",
       "mustInclude": [
-        "effects"
+        "effects",
+        "return first"
       ]
     },
     {
       "q": "concurrency tasks race channels",
       "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/concurrency.md",
       "mustInclude": [
-        "concurrency"
+        "concurrency",
+        "FIFO"
       ]
     },
     {
       "q": "ffi c abi export wasm",
       "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/ffi.md",
       "mustInclude": [
-        "ffi"
+        "ffi",
+        "@c_fn"
       ]
     },
     {
       "q": "blood test property seeds shrink",
       "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/testing.md",
       "mustInclude": [
-        "test"
+        "test",
+        "trials:"
       ]
     },
     {
       "q": "package manifest caps grants",
       "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/packages.md",
       "mustInclude": [
-        "package"
+        "package",
+        "Dep {"
       ]
     },
     {
       "q": "native ui tui terminal",
       "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/ui.md",
       "mustInclude": [
-        "ui"
+        "ui",
+        "TestApp"
       ]
     },
     {
       "q": "performance profile simd budget",
       "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/perf.md",
       "mustInclude": [
-        "perf"
+        "perf",
+        "step_budget_exceeded"
       ]
     },
     {
       "q": "common traps diagnostics",
       "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/traps.md",
       "mustInclude": [
-        "traps"
+        "traps",
+        "diagnostic codes"
       ]
     },
     {
       "q": "upgrading rewrite toolchain",
       "scope": "guide",
+      "topK": 6,
+      "expectPath": "docs/guide/upgrading.md",
       "mustInclude": [
-        "upgrading"
+        "upgrading",
+        "--apply"
       ]
     },
     {
       "q": "bloodshot first film setup",
       "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "bloodshot/",
       "mustInclude": [
-        "bloodshot"
+        "bloodshot",
+        "Copper Relay"
       ]
     },
     {
       "q": "switchblade mcp extensions docs",
       "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "switchblade/",
       "mustInclude": [
-        "switchblade"
+        "switchblade",
+        "WebAssembly plugins"
       ]
     },
     {
       "q": "thorn registry recipes",
       "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "thorn/",
       "mustInclude": [
-        "thorn"
+        "thorn",
+        "default registry"
       ]
     },
     {
       "q": "bpack dockerfile OCI",
       "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "bpack/",
       "mustInclude": [
-        "bpack"
+        "bpack",
+        "BuildKit"
       ]
     },
     {
       "q": "blood web islands ssr",
       "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "blood-web/",
       "mustInclude": [
-        "blood-web"
+        "blood-web",
+        "web.View<Msg>"
       ]
     },
     {
       "q": "blood watch census repositories csv",
       "scope": "ecosystem",
+      "topK": 6,
+      "expectPath": "blood-watch/",
       "mustInclude": [
-        "blood-watch"
+        "blood-watch",
+        "deduplicating"
       ]
     },
     {
       "q": "TLS audit onboarding wycheproof",
-      "scope": "compiler",
+      "scope": "security",
+      "topK": 6,
+      "expectPath": "pkg/tls/tls-audit-onboarding.md",
       "mustInclude": [
-        "tls"
+        "tls",
+        "tls-audit-dump"
       ]
     },
     {
       "q": "compiler invariants canonical owner",
       "scope": "compiler",
+      "topK": 6,
+      "expectPath": "docs/invariants.md",
       "mustInclude": [
-        "invariant"
+        "invariant",
+        "zero back-compat"
       ]
     },
     {
       "q": "homebrew formula install",
       "scope": "all",
+      "topK": 6,
+      "expectPath": "blood-core/docs/releasing.md",
       "mustInclude": [
-        "brew"
+        "brew",
+        "anomalyco/homebrew-tap"
       ]
     },
     {
       "q": "bloodlings exercises",
       "scope": "community",
+      "topK": 6,
+      "expectPath": "knowledge/community/",
       "mustInclude": [
-        "bloodlings"
+        "bloodlings",
+        "Tutorials and exercises"
       ]
     }
   ]

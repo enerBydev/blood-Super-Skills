@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "policy": {
+    "checkAttempts": 3,
+    "benchmarks": {
+      "search": {
+        "batch": 10,
+        "p50Factor": 8,
+        "p95Factor": 8,
+        "minP50Ms": 15,
+        "minP95Ms": 30
+      },
+      "route": {
+        "batch": 50,
+        "p50Factor": 8,
+        "p95Factor": 8,
+        "minP50Ms": 2,
+        "minP95Ms": 5
+      },
+      "index_load": {
+        "batch": 1,
+        "p50Factor": 8,
+        "p95Factor": 8,
+        "minP50Ms": 0,
+        "minP95Ms": 0
+      },
+      "mcp_message": {
+        "batch": 1,
+        "p50Factor": 8,
+        "p95Factor": 8,
+        "minP50Ms": 0,
+        "minP95Ms": 0
+      }
+    }
+  },
+  "note": "Per-benchmark anti-regression budgets: budget = max(reference * factor, noise floor). index_load and mcp_message use 8x reference; fast microbenchmarks use 8x with load-noise floors (search 15ms p50 / 30ms p95, route 2ms p50 / 5ms p95) and batched measurements (search x10, route x50) to average scheduler preemption. --check retries up to 3 attempts taking the best p95 per benchmark. Catches >8x regressions for index_load/mcp_message and 50x-class route / 20x-class search regressions above their floors; no timestamps or host data.",
+  "workload": {
+    "runs": 5,
+    "warmup": 2
+  },
+  "benchmarks": {
+    "search": {
+      "referenceP50Ms": 2.074,
+      "referenceP95Ms": 3.055,
+      "budgetP50Ms": 16.6,
+      "budgetP95Ms": 30
+    },
+    "route": {
+      "referenceP50Ms": 0.211,
+      "referenceP95Ms": 0.259,
+      "budgetP50Ms": 2,
+      "budgetP95Ms": 5
+    },
+    "index_load": {
+      "referenceP50Ms": 92.279,
+      "referenceP95Ms": 94.902,
+      "budgetP50Ms": 738.3,
+      "budgetP95Ms": 759.3
+    },
+    "mcp_message": {
+      "referenceP50Ms": 86.661,
+      "referenceP95Ms": 88.398,
+      "budgetP50Ms": 693.3,
+      "budgetP95Ms": 707.2
+    }
+  }
+}

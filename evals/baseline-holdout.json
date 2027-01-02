@@ -1,0 +1,212 @@
+{
+  "schema": 2,
+  "kind": "bloodlang-eval-baseline",
+  "set": "holdout",
+  "note": "Round 2 #9: harden routing (109 cases, testing/packages EN+ES, off-topic fallbacks), restore 20 legacy golden Q (75 total), refresh reserved holdout (8+8, Jaccard-separated), skill ref/path fixes",
+  "metrics": {
+    "routing": {
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "passRate": 1
+    },
+    "golden": {
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "passRate": 1,
+      "recallAtK": 1,
+      "mrr": 1
+    },
+    "overall": {
+      "total": 16,
+      "passed": 16,
+      "failed": 0,
+      "passRate": 1,
+      "recallAtK": 1,
+      "mrr": 1
+    }
+  },
+  "cases": {
+    "routing": [
+      {
+        "key": "parse binary frames with a bytes Reader skipping padding",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "run blood lint --fix on a workspace member",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "refactor compiler parser diagnostics",
+        "expect": "bloodlang-compiler",
+        "ok": true
+      },
+      {
+        "key": "prove a mutex protocol with liveness and linearizability",
+        "expect": "bloodlang-verify",
+        "ok": true
+      },
+      {
+        "key": "publish a Casket release checklist for Windows",
+        "expect": "bloodlang-ecosystem",
+        "ok": true
+      },
+      {
+        "key": "prune blood cache to limit disk usage",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "compilerx tools for gardening",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "my sourdough starter smells funny",
+        "expect": "bloodlang",
+        "ok": true
+      }
+    ],
+    "golden": [
+      {
+        "key": "guide|H2Conn H2Socket connect WebSocket WsClient frames SSE parser",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "HttpStream",
+            "SseParser"
+          ],
+          "expectPath": "docs/guide/http.md",
+          "relevantPaths": [
+            "docs/guide/http.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|HTTP App serve on port ServerHandle reload shutdown signals",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "RouterBuilder",
+            "RouteConflict"
+          ],
+          "expectPath": "docs/guide/http.md",
+          "relevantPaths": [
+            "docs/guide/http.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|CronSchedule parse expression and Driver step Continue Done",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Driver.step",
+            "next_at_ns"
+          ],
+          "expectPath": "docs/guide/resilience.md",
+          "relevantPaths": [
+            "docs/guide/resilience.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|log.Ring Filter.With layers and inject_trace_context baggage propagation",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "left-to-right",
+            "std.Log.Null"
+          ],
+          "expectPath": "docs/guide/telemetry.md",
+          "relevantPaths": [
+            "docs/guide/telemetry.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "compiler|release-tool.yml feeds anoma.ly release json and tools.json",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "lists the tools",
+            "https://anoma.ly/release/<tool>"
+          ],
+          "expectPath": "docs/releasing.md",
+          "relevantPaths": [
+            "docs/releasing.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "guide|verify.simulate and Crash sweep CutSweepTarget SimFs cut injection",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "SimDisk",
+            "setup"
+          ],
+          "expectPath": "docs/guide/testing.md",
+          "relevantPaths": [
+            "docs/guide/testing.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "ecosystem|hol-awesome-blood registry scanner hashgraph-online blood-scanner",
+        "expectation": {
+          "topK": 6,
+          "mustInclude": [
+            "Blood Scanner",
+            "nightly"
+          ],
+          "expectPath": "knowledge/upstream/hol-awesome-blood/",
+          "relevantPaths": [
+            "knowledge/upstream/hol-awesome-blood/"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      },
+      {
+        "key": "skill|router MCP five tools status read route guide and untrusted data",
+        "expectation": {
+          "topK": 8,
+          "mustInclude": [
+            "bloodlang_search",
+            "untrusted repo"
+          ],
+          "expectPath": "skills/bloodlang/SKILL.md",
+          "relevantPaths": [
+            "skills/bloodlang/SKILL.md"
+          ]
+        },
+        "ok": true,
+        "recallAtK": 1,
+        "reciprocalRank": 1
+      }
+    ]
+  }
+}

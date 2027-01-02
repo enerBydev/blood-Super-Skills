@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "kind": "bloodlang-quality-baseline",
+  "note": "Measured with Node built-in test coverage over the full node:test suite (tests/*.test.mjs, docs submodules initialized). Includes source under tools/**, mcp/** and scripts/**. Explicitly excluded entry scripts (declared with reasons below): tools/register-mcp.mjs, tools/smoke-mcp.mjs, scripts/run-coverage.mjs. Every other source file matching the include globs must appear in instrumented; the coverage gate fails closed on empty matches, missing/unexpected instrumented files, or count mismatches. Thresholds are rounded down from the measured baseline with an honest margin. Runtime/tests require Node >=20; coverage requires Node >=22 and CI runs Node 24. No timestamps. Stored counts come from the baseline-setting measured run (#8); parallel runs vary slightly (observed 92.89-92.90% lines, 83.41-83.49% branches, 95.47% functions in that run). Final 0.2.0 full-suite remeasure varies with run and load at roughly 93.4-93.6% lines, 84.4-84.7% branches, 95.8% functions over the same 20 instrumented files (for example 93.54/84.63/95.83 serial and 93.45/84.44/95.83 under load); thresholds and stored baseline counts are unchanged.",
+  "coverage": {
+    "nodeMinMajor": 22,
+    "include": [
+      "tools/**",
+      "mcp/**",
+      "scripts/**"
+    ],
+    "exclude": [
+      "tools/register-mcp.mjs",
+      "tools/smoke-mcp.mjs",
+      "scripts/run-coverage.mjs"
+    ],
+    "excludeReasons": {
+      "tools/register-mcp.mjs": "Standalone MCP registration CLI entry script; not imported by the node:test suite.",
+      "tools/smoke-mcp.mjs": "Standalone MCP stdio smoke entry script; spawns the server instead of being imported.",
+      "scripts/run-coverage.mjs": "Coverage gate entry wrapper; not runtime library source and not self-instrumented."
+    },
+    "instrumented": [
+      "mcp/build-index.mjs",
+      "mcp/search.mjs",
+      "mcp/server.mjs",
+      "scripts/audit-docs.mjs",
+      "scripts/audit-files.mjs",
+      "scripts/check-pr-policy.mjs",
+      "scripts/check-version.mjs",
+      "tools/cli.mjs",
+      "tools/evals.mjs",
+      "tools/ingest.mjs",
+      "tools/lib.mjs",
+      "tools/lib/observability.mjs",
+      "tools/observability/bench.mjs",
+      "tools/observability/checks.mjs",
+      "tools/observability/monitor.mjs",
+      "tools/observability/pipeline.mjs",
+      "tools/observability/report.mjs",
+      "tools/observability/trace.mjs",
+      "tools/provenance.mjs",
+      "tools/scan.mjs"
+    ],
+    "measured": {
+      "lines": {
+        "percent": 92.9,
+        "covered": 6046,
+        "total": 6508
+      },
+      "branches": {
+        "percent": 83.49,
+        "covered": 2194,
+        "total": 2628
+      },
+      "functions": {
+        "percent": 95.47,
+        "covered": 443,
+        "total": 464
+      }
+    },
+    "thresholds": {
+      "lines": 90,
+      "branches": 79,
+      "functions": 92
+    }
+  }
+}

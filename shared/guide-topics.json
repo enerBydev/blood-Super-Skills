@@ -1,5 +1,5 @@
 {
-  "note": "Canonical blood guide cards (docs/guide/topics.tsv upstream).",
+  "note": "Canonical blood guide cards: one [slug, title] per knowledge/upstream/blood-core/docs/guide/*.md (excluding README.md); slug == filename stem.",
   "topics": [
     [
       "language",

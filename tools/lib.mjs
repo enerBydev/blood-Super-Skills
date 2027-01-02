@@ -1,7 +1,7 @@
 // Blood SuperSkill — zero-dependency shared library (Node >=20).
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -21,6 +21,84 @@ export const P = {
 };
 
 export function readJson(path) { return JSON.parse(readFileSync(path, 'utf8')); }
+
+export class BundlePathError extends Error {
+  constructor(kind, message) { super(message); this.name = 'BundlePathError'; this.kind = kind; }
+}
+
+function validatePathSyntax(relPath, maxChars) {
+  if (typeof relPath !== 'string' || relPath.length === 0) throw new BundlePathError('invalid', 'path must be a non-empty string');
+  if (relPath.length > maxChars) throw new BundlePathError('invalid', `path too long (max ${maxChars} chars)`);
+  if (relPath.includes('\0')) throw new BundlePathError('invalid', 'path contains NUL byte');
+  if (relPath.includes('\\')) throw new BundlePathError('invalid', 'path must use forward slashes');
+  if (isAbsolute(relPath) || /^[A-Za-z]:/.test(relPath)) throw new BundlePathError('invalid', 'absolute paths are not allowed');
+  if (relPath.split('/').some((part) => part === '..')) throw new BundlePathError('invalid', 'path traversal is not allowed');
+}
+
+/**
+ * Resolve a root-relative bundle path with a lexical + realpath jail.
+ * Rejects absolute paths, backslashes, NUL bytes, '..' segments, symlink escapes and non-files.
+ */
+export function resolveBundlePath(root, relPath) {
+  validatePathSyntax(relPath, 512);
+  const rootAbs = resolve(root);
+  const abs = resolve(rootAbs, relPath);
+  if (abs !== rootAbs && !abs.startsWith(rootAbs + sep)) throw new BundlePathError('escape', 'path escapes the knowledge root');
+  let rootReal;
+  try { rootReal = realpathSync(rootAbs); }
+  catch { throw new BundlePathError('not-found', `root not found: ${rootAbs}`); }
+  let real;
+  try { real = realpathSync(abs); }
+  catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') throw new BundlePathError('not-found', `not found: ${relPath}`);
+    throw new BundlePathError('not-found', `cannot resolve: ${relPath}`);
+  }
+  if (real !== rootReal && !real.startsWith(rootReal + sep)) throw new BundlePathError('escape', 'path escapes the knowledge root');
+  if (!statSync(real).isFile()) throw new BundlePathError('not-found', `not a file: ${relPath}`);
+  return real;
+}
+export const READ_ALLOWED_PREFIXES = ['skills/', 'knowledge/upstream/', 'knowledge/community/'];
+export const READ_ALLOWED_FILES = ['knowledge/PROVENANCE.md'];
+export const READ_PATH_MAX = 512;
+
+export function isAllowedReadPath(relPath) {
+  if (typeof relPath !== 'string' || !relPath) return false;
+  if (relPath.includes('\0') || relPath.includes('\\')) return false;
+  const parts = relPath.split('/');
+  if (parts.some((part) => part === '' || part === '.' || part === '..')) return false;
+  if (READ_ALLOWED_FILES.includes(relPath)) return true;
+  return READ_ALLOWED_PREFIXES.some((prefix) => relPath.startsWith(prefix) && relPath.length > prefix.length);
+}
+
+/**
+ * Resolve a root-relative readable document: lexical + realpath jail AND a strict
+ * allowlist (skills/, knowledge/upstream/, knowledge/community/,
+ * knowledge/PROVENANCE.md, plus the guide/<topic> alias). Both the lexical path
+ * and its realpath must stay inside the allowlist, so symlinks cannot escape it.
+ */
+export function resolveReadPath(root, relPath) {
+  validatePathSyntax(relPath, READ_PATH_MAX);
+  let p = relPath;
+  const alias = /^guide\/([A-Za-z0-9][A-Za-z0-9-]{0,63})(?:\.md)?$/.exec(relPath);
+  if (alias) p = `knowledge/upstream/blood-core/docs/guide/${alias[1].toLowerCase()}.md`;
+  const rootAbs = resolve(root);
+  const lexicalRel = relative(rootAbs, resolve(rootAbs, p)).split(sep).join('/');
+  // Reject disallowed roots before touching the filesystem: docs/**, shared/**,
+  // tools/**, etc. always return the same allowlist error whether or not the
+  // path (or a docs submodule) exists, so reads never leak existence.
+  if (!isAllowedReadPath(lexicalRel)) {
+    throw new BundlePathError('forbidden', `path is not in the read allowlist: ${relPath}`);
+  }
+  const real = resolveBundlePath(root, p);
+  const rootReal = realpathSync(rootAbs);
+  const realRel = relative(rootReal, real).split(sep).join('/');
+  // Symlinks inside an allowed root must still resolve inside the allowlist.
+  if (!isAllowedReadPath(realRel)) {
+    throw new BundlePathError('forbidden', `path is not in the read allowlist: ${relPath}`);
+  }
+  return real;
+}
+
 export function writeJson(path, value) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);

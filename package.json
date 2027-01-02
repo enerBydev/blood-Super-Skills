@@ -1,6 +1,6 @@
 {
   "name": "blood-super-skills",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Universal, living BloodLang knowledge SuperSkill for AI agents (OpenCode, Claude Code, Codex, Cursor): router + domain skills, provenance-pinned knowledge bundle, zero-dependency BM25 MCP/CLI, CI auto-sync.",
   "repository": {
@@ -20,10 +20,28 @@
     "index": "node tools/cli.mjs index",
     "build": "node tools/cli.mjs index",
     "validate": "node tools/cli.mjs validate",
+    "version:check": "node scripts/check-version.mjs",
+    "verify": "node tools/cli.mjs verify",
+    "scan": "node tools/cli.mjs scan",
+    "scan:strict": "node tools/cli.mjs scan --strict",
+    "audit:files": "node scripts/audit-files.mjs",
     "test": "node --test tests/*.test.mjs",
+    "test:coverage": "node scripts/run-coverage.mjs",
     "eval": "node tools/cli.mjs eval",
+    "eval:check": "node tools/cli.mjs eval --check",
+    "eval:holdout": "node tools/cli.mjs eval --holdout",
+    "eval:check:holdout": "node tools/cli.mjs eval --check --holdout",
+    "docs:audit": "node scripts/audit-docs.mjs",
+    "docs:audit:public": "node scripts/audit-docs.mjs --public-only",
+    "docs:audit:internal": "node scripts/audit-docs.mjs --require-internal",
     "mcp": "node mcp/server.mjs",
-    "status": "node tools/cli.mjs status"
+    "status": "node tools/cli.mjs status",
+    "observe:monitor": "node tools/cli.mjs monitor --json",
+    "observe:bench": "node tools/cli.mjs bench --json",
+    "observe:report": "node tools/cli.mjs report --json",
+    "observe:pipeline": "node tools/cli.mjs pipeline --json",
+    "doctor": "node tools/cli.mjs doctor",
+    "package:smoke": "node --test tests/package.test.mjs"
   },
   "files": [
     "skills",
@@ -33,7 +51,8 @@
     "tools",
     "adapters",
     "install.sh",
-    "docs",
+    "docs/README.md",
+    "docs/public",
     "README.md",
     "AGENTS.md",
     "LICENSE"

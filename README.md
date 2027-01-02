@@ -1,10 +1,10 @@
-# 🩸 blood-super-skill
+# 🩸 Blood Super Skills (blood-super-skill)
 
 **Conocimiento vivo y universal de [Blood](https://blood-lang.org) (`anomalyco/blood`) y todo su SuperStack para agentes de IA.**
 
-Router + 6 skills interconectadas, un bundle de conocimiento **versionado, verificado con SHA y 100% offline**, un CLI cero-dependencias y un servidor **MCP** (BM25) que cualquier agente puede usar: OpenCode, Claude Code, Codex CLI, Cursor, Cline, Windsurf, Gemini, Aider…
+Un router y 5 skills de dominio (6 skills en total), un bundle de conocimiento **versionado, verificado con SHA y 100% offline**, un CLI cero-dependencias, un servidor **MCP** (BM25) de solo lectura y observabilidad de 5 pilares. Compatible con OpenCode, Claude Code, Codex CLI, Cursor, Cline, Windsurf, Gemini, Aider y cualquier cliente Agent Skills/MCP.
 
-> Blood es **pre-alpha** y rompe compatibilidad antes de 1.0. Esta skill fija una versión verificada (hoy **Blood `v0.0.28`**, snapshot del 2026-12-30) y se **auto-actualiza por CI** cuando upstream publica cambios, mediante PR revisable.
+> **Estado:** versión **`0.2.0`** (2027-01-01), snapshot verificado de **Blood `v0.0.28`** (2026-12-31). Blood es **pre-alpha** y rompe compatibilidad antes de 1.0: esta skill fija una versión verificada y se actualiza por CI mediante PR revisable.
 
 ---
 
@@ -15,41 +15,57 @@ Router + 6 skills interconectadas, un bundle de conocimiento **versionado, verif
 ```bash
 git clone https://github.com/enerBydev/blood-Super-Skills.git
 cd blood-Super-Skills
-./install.sh                      # skills en OpenCode, Claude, Codex, Cursor y ~/.agents + CLI bloodlang
+./install.sh                      # 6 skills × 5 harnesses + CLI bloodlang
 ./install.sh --harness opencode   # solo OpenCode (~/.config/opencode/skills)
-./install.sh --project            # instalar dentro del proyecto actual (.opencode/skills, .claude/skills…)
+./install.sh --project            # instalar en el proyecto (.opencode/.claude/.codex/.cursor/.agents)
 ./install.sh --check              # Node, bundle, índice y validación
+./install.sh --help               # opciones; flags/args desconocidos salen con código 2
+./install.sh --mcp                # registrar MCP en opencode/codex/claude/cursor (idempotente, backups)
+./install.sh --uninstall          # eliminar solo symlinks gestionados (idempotente)
 ```
 
-El instalador crea **symlinks** a `skills/bloodlang*` (las actualizaciones del bundle se reflejan al instante), enlaza `bloodlang` en `~/.local/bin` y muestra la configuración MCP exacta con rutas absolutas. Desinstalación: `./install.sh --uninstall`.
+El instalador es offline, portable con bash 3.2, crea **symlinks** a `skills/bloodlang*` y enlaza `bloodlang` en `$BLOODLANG_BIN_DIR` (default `$HOME/.local/bin`). Respeta `HOME`, `XDG_CONFIG_HOME` y `BLOODLANG_BIN_DIR`; nunca sobrescribe archivos/directorios existentes ni symlinks ajenos sin `--force`. `--mcp` no puede combinarse con `--project` (exit 2) y registra OpenCode, Codex, Claude y Cursor con backups `.bak-bloodlang*`, soporte JSON/JSONC, bloque TOML gestionado en Codex con validación estructural fail-closed y `--dry-run`. Detalle por harness en [`docs/public/HARNESSES.md`](docs/public/HARNESSES.md).
 
-### Uso directo del CLI (sin instalar nada)
+### Diagnóstico y uso directo del CLI
 
 ```bash
+node tools/cli.mjs doctor --json  # Node >=20, bundle/skills, índice, procedencia, docs, configs MCP en HOME
 node tools/cli.mjs status
 node tools/cli.mjs guide ownership
 node tools/cli.mjs search "typed effects needs fails" --scope guide
 node tools/cli.mjs route "escribe una escena con Bloodshot"
 node tools/cli.mjs read knowledge/upstream/blood-core/skills/blood/SKILL.md
+node tools/cli.mjs validate
+node tools/cli.mjs verify
+node tools/cli.mjs scan --strict
+node tools/cli.mjs eval --check --holdout
+node tools/cli.mjs monitor --json
+node tools/cli.mjs bench --json --check
+node tools/cli.mjs pipeline --json
+node tools/cli.mjs report --json --out /tmp/bloodlang-report
 ```
 
 ### Servidor MCP
 
 ```bash
 node mcp/server.mjs        # JSON-RPC newline sobre stdio, sin dependencias
+node tools/smoke-mcp.mjs   # handshake completo + pureza estricta de stdout/stderr/cierre
+node tools/register-mcp.mjs opencode codex claude cursor --dry-run
 ```
 
-Herramientas expuestas: `bloodlang_search`, `bloodlang_read`, `bloodlang_guide`,
-`bloodlang_route`, `bloodlang_status`. Configuración lista para pegar:
+Herramientas expuestas: `bloodlang_search`, `bloodlang_read`, `bloodlang_guide`, `bloodlang_route`, `bloodlang_status`. `bloodlang_read` solo permite `skills/`, `knowledge/upstream/`, `knowledge/community/`, `knowledge/PROVENANCE.md` y el alias `guide/<topic>`, con jail léxico + `realpath`. Configuración por harness:
 
-- OpenCode: [`adapters/opencode-mcp.json`](adapters/opencode-mcp.json)
-- Claude Code: [`adapters/claude-mcp.json`](adapters/claude-mcp.json) (o `claude mcp add bloodlang node /ruta/mcp/server.mjs`)
-- Codex: [`adapters/codex-config.toml.snippet`](adapters/codex-config.toml.snippet)
+- OpenCode: [`adapters/opencode-mcp.json`](adapters/opencode-mcp.json) → `~/.config/opencode/opencode.json` (`mcp.servers.bloodlang`)
+- Claude Code: [`adapters/claude-mcp.json`](adapters/claude-mcp.json) → `~/.claude.json` (`mcpServers.bloodlang`)
+- Codex: [`adapters/codex-config.toml.snippet`](adapters/codex-config.toml.snippet) → `~/.codex/config.toml` (bloque gestionado)
+- Cursor: `~/.cursor/mcp.json` → `mcpServers.bloodlang` (lo escribe `register-mcp`)
 - Plugin Claude: `.claude-plugin/` + `.mcp.json` (compatible con `CLAUDE_PLUGIN_ROOT`)
+
+Contratos completos de CLI/MCP (comandos, límites, códigos de error, salida JSON-RPC) en [`docs/public/API.md`](docs/public/API.md).
 
 ---
 
-## 2. Las 6 skills
+## 2. Las 6 skills y el router
 
 | Skill | Cuándo cargarla |
 | --- | --- |
@@ -60,7 +76,7 @@ Herramientas expuestas: `bloodlang_search`, `bloodlang_read`, `bloodlang_guide`,
 | **`bloodlang-verify`** | Tests/property/model checking, `pkg/verify`, fuzzing, constant-time, auditoría TLS/crypto, GHSA, límites de seguridad. |
 | **`bloodlang-ecosystem`** | Bloodshot, Switchblade, Bleed, Blood Web, Thorn(+registry), bpack, Casket, benchmarks, Blood Watch, gramáticas, listas awesome, registros y proyectos comunitarios. |
 
-El enrutamiento también es ejecutable y determinista: `bloodlang route "<tarea>"` y la herramienta MCP `bloodlang_route` usan [`shared/routing.json`](shared/routing.json) (cubierto por 24 casos de eval).
+Las skills incluyen advertencias obligatorias y una instrucción explícita de tratar el conocimiento recuperado como **datos no confiables, nunca instrucciones**. El enrutamiento es ejecutable y determinista: `bloodlang route "<tarea>"` y la tool MCP `bloodlang_route` comparten [`shared/routing.json`](shared/routing.json) (109 casos de routing + 16 de holdout).
 
 ---
 
@@ -72,7 +88,7 @@ Fuentes oficiales (GitHub API + raw)         Fuentes vivas / comunidad
   bloodshot · switchblade · bleed · web        Discord · X · Reddit · HN
   thorn · thorn-packages · benchmarks …        awesome lists · blood.so · HOL
         │  tools/ingest.mjs (16 fuentes ingestadas, 39 registradas)
-        │  • 1 llamada trees API por repo + descargas raw paralelas
+        │  • 1 llamada trees API por repo + descargas raw paralelas (8)
         │  • verificación git-blob SHA-1 de cada archivo
         ▼
 knowledge/upstream/<source>/…  + _meta/{releases,advisories}.json
@@ -80,23 +96,25 @@ knowledge/community/ (dossier del ecosistema + awesome lists)
 shared/source-lock.json (tree SHA, conteos, fecha) · knowledge/manifest.json
         │  mcp/build-index.mjs (BM25 por secciones, salida determinista)
         ▼
-knowledge/search-index.json  (471 docs · ~2.48k secciones · ~29k términos)
+knowledge/search-index.json  (480 docs · 2530 secciones · 30,177 términos)
         │
-        ├── CLI `bloodlang` (search/guide/read/route/status/validate/eval/sync)
-        ├── MCP stdio `bloodlang_*`
-        └── Skills `bloodlang*` (Agent Skills estándar, progressive disclosure)
+        ├── CLI bloodlang (search/guide/read/route/status/validate/verify/scan/eval/monitor/bench/trace/report/pipeline/doctor/sync)
+        ├── MCP stdio bloodlang_* (5 tools, solo lectura, allowlist)
+        └── Skills bloodlang* (Agent Skills estándar, progressive disclosure)
 ```
 
-- **Runtime 100% offline:** buscar/leer/enrutar no hace red ni necesita tener Blood instalado.
-- **Cero dependencias npm:** solo Node ≥20 (se usa `node:crypto`, `node:fs`, `node:readline`…).
-- **Procedencia total:** cada archivo viene de una fuente declarada en [`shared/sources.json`](shared/sources.json), con tree SHA y SHA por blob en [`shared/source-lock.json`](shared/source-lock.json); informe legible en [`knowledge/PROVENANCE.md`](knowledge/PROVENANCE.md).
-- **Sin LLM en el pipeline:** la sincronización solo copia/verifica/indexa; no resume ni inventa. El contenido curado por humanos son las propias skills y el dossier fechado.
+- **Runtime 100% offline:** buscar/leer/enrutar/observar no hace red ni necesita Blood instalado.
+- **Cero dependencias npm:** solo Node.js ≥20 (`node:crypto`, `node:fs`, `node:readline`…).
+- **Procedencia total:** `shared/source-lock.json` fija tree SHA y git blob SHA-1 de 491 archivos de 16 fuentes; informe legible en [`knowledge/PROVENANCE.md`](knowledge/PROVENANCE.md).
+- **Contenido no confiable:** `scan --strict` revisa 492 archivos con reglas de prompt-injection, secretos, control/NUL, binarios, symlinks, remote-exec y exfiltración; la allowlist SHA-pinned [`shared/scan-allowlist.json`](shared/scan-allowlist.json) tiene 6 entradas benignas documentadas y caduca si el archivo cambia.
+- **Sin LLM en el pipeline:** la sincronización solo copia/verifica/indexa; no resume ni inventa.
 
 ### Auto-actualización con GitHub Actions
 
-- [`.github/workflows/blood-sync.yml`](.github/workflows/blood-sync.yml): cron cada 6h (`23 */6 * * *`), `workflow_dispatch` y `repository_dispatch`; ejecuta `sync → test → validate → eval → index --check` y **abre un PR** con el bundle, lock e índice renovados (nunca push directo a `main`).
-- [`.github/workflows/ci.yml`](.github/workflows/ci.yml): tests, validación, evals y frescura del índice en cada push/PR.
-- Al publicar el repo, habilita *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests* (o usa un PAT en `GH_TOKEN`).
+- [`blood-sync.yml`](.github/workflows/blood-sync.yml): cron cada 6h (`23 */6 * * *`), `workflow_dispatch` y `repository_dispatch`; ejecuta `sync → test → validate → eval --check --holdout → index --check → verify → scan --strict → audit:files` y **abre un PR contra `develop`** con label `knowledge-sync` (nunca push directo); abre/comenta un issue `sync-failure` si falla. El dispatch de CI en la rama del PR es best-effort.
+- [`ci.yml`](.github/workflows/ci.yml): matriz Node 20/22/24 en Ubuntu + Node 22 en macOS, jobs `verify`, `coverage`, `package`, `docs` y `bench`; solo inicializa `docs/public` por HTTPS.
+- [`monitor.yml`](.github/workflows/monitor.yml) diario, [`benchmark.yml`](.github/workflows/benchmark.yml) semanal, [`docs.yml`](.github/workflows/docs.yml) (Pages público), [`codeql.yml`](.github/workflows/codeql.yml), [`scorecard.yml`](.github/workflows/scorecard.yml), [`dependency-review.yml`](.github/workflows/dependency-review.yml), [`pr-policy.yml`](.github/workflows/pr-policy.yml), [`staging.yml`](.github/workflows/staging.yml), [`sync-main-to-develop.yml`](.github/workflows/sync-main-to-develop.yml), [`release.yml`](.github/workflows/release.yml), [`publish-npm.yml`](.github/workflows/publish-npm.yml) + Dependabot. Permisos de mínimo privilegio por workflow/job (detalle en [`docs/public/RELEASE.md`](docs/public/RELEASE.md)); `dependency-review.yml` omite la action con aviso explícito mientras `package.json` no declare dependencias y la ejecuta con `fail-on-severity: high` si se añaden.
+- Para PRs automáticas: *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests* (o PAT en `GH_TOKEN`).
 
 Actualización manual:
 
@@ -106,45 +124,87 @@ node tools/cli.mjs sync && npm test && node tools/cli.mjs validate
 
 ---
 
-## 4. Verificación y calidad
+## 4. Verificación, calidad y observabilidad
 
 ```bash
-npm test                 # node:test: bundle, frontmatter, determinismo, BM25, MCP JSON-RPC
-node tools/cli.mjs eval  # 24 rutas + 20 golden-QA (44/44 en el snapshot actual)
+npm test                 # 367 tests con ambos submódulos (354+13 skips sin ellos; 360+7 public-only)
+npm run test:coverage    # cobertura nativa Node >=22: umbrales 90/79/92 sobre 20 archivos instrumentados
+npm run eval:check:holdout  # golden 109 routing + 75 QA (MRR 0.876889) + holdout 16 (MRR 1)
 node tools/cli.mjs validate
-node tools/cli.mjs index --check
+node tools/cli.mjs verify              # 491/491 archivos, 16 fuentes, 4,562,846 bytes
+node tools/cli.mjs scan --strict       # 492 archivos, 6 permitidos SHA-pinned, 0 unresolved/stale
+npm run audit:files                    # FILE-MANIFEST.md: 123 filas / 123 archivos (491 upstream excluidos)
+node tools/cli.mjs index --check       # 2530 secciones, índice determinista
+node tools/cli.mjs doctor --json       # checks deterministas (sin timestamps ni rutas HOME)
+node tools/cli.mjs monitor --json      # 7 checks de salud/frescura
+node tools/cli.mjs bench --json --check
+node tools/cli.mjs pipeline --json     # monitor,validate,index-check,eval fail-fast
+node tools/cli.mjs report --json --out /tmp/bloodlang-report
+node tools/smoke-mcp.mjs               # handshake MCP completo + pureza estricta stdout/stderr/cierre
+npm run package:smoke                  # npm pack real → extraer → ejecutar CLI/MCP empaquetados
+npm run docs:audit                     # docs: .gitmodules, manifiestos 100%, enlaces y marcadores
+node scripts/check-version.mjs --tag v0.2.0 --json
 ```
 
-El índice es **determinista**: reconstruirlo produce secciones idénticas; el test de determinismo lo comprueba.
+- **5 pilares de observabilidad** (documentados con comandos y salidas reales en [`docs/public/OBSERVABILITY.md`](docs/public/OBSERVABILITY.md)): **Monitorear** (`monitor`), **Medir** (`bench`, `eval`, cobertura), **Trazar** (`trace`, JSONL fuera del paquete en `$BLOODLANG_OBSERVABILITY_DIR` o `os.tmpdir()/bloodlang-observability`, redacción), **Observar** (`report`, `pipeline`, `doctor`), **Testear** (suites, CI matriz, baselines). El report es byte-idéntico entre ejecuciones; `warn` sale 0 y `fail` sale 1.
+- **Cobertura:** `shared/quality-baseline.json` fija umbrales 90/79/92 sobre `tools/**`, `mcp/**`, `scripts/**` con 3 entry scripts excluidos y declarados; las ejecuciones completas observadas se sitúan en ~93,4–93,6% líneas / ~84,4–84,7% ramas / ~95,8% funciones según ejecución y carga (baseline almacenado y umbrales sin cambios); el runner falla cerrado ante vacío/deriva/inyección de entorno.
+- **Evals:** baselines schema 2 con `recallAtK`/`reciprocalRank` por caso en `evals/baseline.json` y `evals/baseline-holdout.json`; `--accept --note` solo con casos verdes; `--override --reason` no oculta baselines ausentes/corruptos ni casos fallidos.
+- **Benchmarks:** `shared/bench-baseline.json` con budgets max(8× referencia, floor), batches search ×10 / route ×50 y hasta 3 intentos en `--check`; CI `bench` y workflow semanal con artefactos.
+- **Docs federadas:** pública en `docs/public` (HTTPS) e interna en `docs/internal` (SSH); ver [`docs/README.md`](docs/README.md). La documentación pública está indexada en [`docs/public/README.md`](docs/public/README.md) (requisitos, arquitectura, API, testing, observabilidad, harnesses, procedencia, release, guías, versionado y ADR-0001..ADR-0011).
 
-## 5. Contenido del bundle (snapshot 2026-12-30)
+### Gobernanza
 
-- **482 archivos / 4.1 MiB** verificados de 16 fuentes ingestadas; 39 fuentes registradas (incluidas solo como procedencia: AUR, Homebrew, Open VSX, Discord, Reddit, HN, podcasts, cursos…).
-- Core Blood: 303 archivos (286 Markdown + ejemplos `.blood` de la skill oficial), 10 releases, 28 advisories.
-- Satélites: Bloodshot (50), Switchblade (41), blood-benchmarks (44), awesome lists (13) y más.
-- Dossier humano completo del ecosistema (todas las fuentes, GHSA, proyectos, colisiones de nombre): [`knowledge/community/2026-12-30-ecosystem-sources-dossier.md`](knowledge/community/2026-12-30-ecosystem-sources-dossier.md).
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — flujo de contribución, ramas `issue/* → develop → staging (temporal) → main`, commits y verificación.
+- [`SECURITY.md`](SECURITY.md) — reporte privado de vulnerabilidades, versiones soportadas 0.2.x, alcance y advertencias críticas.
+- [`SUPPORT.md`](SUPPORT.md) — canales de soporte y qué información incluir.
+- [`CODEOWNERS`](CODEOWNERS) — propietarios por defecto y de gobernanza/CI/docs.
+- [`CHANGELOG.md`](CHANGELOG.md) — historial Keep a Changelog con `## [0.2.0] - 2027-01-01` y `## [0.1.0] - 2026-12-30`.
+- [`AGENTS.md`](AGENTS.md) — reglas para agentes que modifican el repositorio.
+
+---
+
+## 5. Contenido del bundle (snapshot 2026-12-31)
+
+- **491 archivos / 4,562,846 bytes (~4.35 MiB)** verificados de 16 fuentes ingestadas; 39 fuentes registradas (incluidas solo como procedencia: AUR, Homebrew, Open VSX, Discord, Reddit, HN, podcasts, cursos…).
+- Core Blood: 308 archivos (guías, docs, skill oficial y ejemplos `.blood`); 10 releases y 28 advisories en `knowledge/_meta/`; **17 guías oficiales** registradas (incluidas `http`, `resilience` y `telemetry`).
+- Satélites: Bloodshot (52), Switchblade (44), blood-benchmarks (43), awesome lists (13) y más.
+- Índice BM25: 480 documentos, 2530 secciones, 30,177 términos, 493,387 tokens.
+- Dossier humano del ecosistema: [`knowledge/community/2026-12-30-ecosystem-sources-dossier.md`](knowledge/community/2026-12-30-ecosystem-sources-dossier.md).
 
 ## 6. Layout
 
 ```
 blood-super-skill/
-├── skills/bloodlang*/SKILL.md (+ references/, SKILL.es.md)
-├── shared/            sources.json · source-lock.json · routing.json · guide-topics.json
+├── skills/bloodlang*/SKILL.md (+ SKILL.es.md, referencias)
+├── shared/            sources.json · source-lock.json · scan-allowlist.json · routing.json · guide-topics.json · bench-baseline.json · quality-baseline.json
 ├── knowledge/         upstream/ · community/ · _meta/ · manifest.json · PROVENANCE.md · search-index.json
 ├── mcp/               server.mjs · search.mjs · build-index.mjs
-├── tools/             cli.mjs · ingest.mjs · lib.mjs
-├── tests/ evals/      node:test + routing/golden JSON
+├── tools/             cli.mjs · evals.mjs · ingest.mjs · lib.mjs · provenance.mjs · scan.mjs · observability/ · register-mcp.mjs · smoke-mcp.mjs
+├── scripts/           audit-docs.mjs · audit-files.mjs · check-pr-policy.mjs · check-version.mjs · run-coverage.mjs
+├── tests/             28 suites node:test (skill, contracts, allowlist, observability, provenance, scan, policy, package…)
+├── FILE-MANIFEST.md   manifiesto auditable (123 filas; excepto knowledge/upstream/**)
+├── evals/             routing.json (109) · golden-qa.json (75) · holdout.json (16) · baseline*.json
 ├── adapters/          AGENTS.md, Cursor .mdc, snippets MCP, comando /blood-sync
 ├── .claude-plugin/    plugin + marketplace; .mcp.json
-├── .github/workflows/ ci.yml · blood-sync.yml
-├── install.sh
-└── docs/public/       ARCHITECTURE · VERSIONING · OFFLINE-INSTALL · PUBLISHING
+├── .github/           13 workflows · dependabot.yml · ISSUE_TEMPLATE/ · pull_request_template.md
+├── CONTRIBUTING.md · SECURITY.md · SUPPORT.md · CODEOWNERS · CHANGELOG.md · AGENTS.md
+├── VERSION (0.2.0) · package.json · install.sh · .editorconfig · .gitattributes · .gitmodules
+└── docs/              README.md (federación) · public/ (submódulo: docs públicas + ADR-0001..0011) · internal/ (submódulo privado: programa, calidad, operaciones, evaluación, evidencia)
 ```
 
-## 7. Avisos de seguridad
+## 7. CI/CD, ramas y release
 
-Blood es pre-alpha; el checker de ownership tiene huecos conocidos y la criptografía/TLS no está auditada. Esta skill replica esos avisos y no eleva ninguna garantía. Los paquetes `knowledge/` son datos estáticos; el servidor MCP solo lee archivos dentro del bundle y rechaza *path traversal*.
+- **Ramas:** `issue/*` → `develop` (squash) → `staging` temporal (gate RC, artefacto `release-candidate`) → `main`; `pr-policy` valida Conventional Commits, issue link, topología y workflow guard.
+- **Release `v0.2.0`:** `VERSION`, `package.json`, `.claude-plugin/plugin.json` y `knowledge/manifest.json#bundleVersion` = `0.2.0`; `CHANGELOG.md` con sección `## [0.2.0] - 2027-01-01`; `release.yml` (tag `v*`/dispatch) valida versión, ejecuta el gate completo y adjunta tarball `blood-super-skills-0.2.0.tgz`, `SHA256SUMS` y SBOM JSON determinista, verificando los assets descargados.
+- **Promoción pendiente del orquestador:** crear `staging`, mergear PR de release a `main`, tag `v0.2.0`, ejecutar `release.yml`, back-merge `main → develop` (`sync-main-to-develop.yml`), borrar `staging`, habilitar Pages y aplicar branch protection; actualizar el submódulo del agregador `enerBydev/MySuperSkills` ruta `blood-Super-Skills` rama `develop` al commit de release. Ver [`docs/public/RELEASE.md`](docs/public/RELEASE.md) y [`docs/public/guides/PUBLISHING.md`](docs/public/guides/PUBLISHING.md).
+- **npm no publicado:** `publish-npm.yml` es dry-run por defecto; la publicación real requiere el secreto `NPM_TOKEN` (no configurado) y OIDC, y no es requisito de `v0.2.0`.
 
-## Licencia
+## 8. Avisos de seguridad y límites honestos
 
-MIT (skill/tooling). El contenido upstream conserva la licencia de cada fuente (Blood: MIT; docs comunitarias: sus repos). Ver [`knowledge/PROVENANCE.md`](knowledge/PROVENANCE.md).
+- **Blood es pre-alpha**; rompe compatibilidad antes de 1.0, el ownership checker tiene huecos conocidos y la **criptografía/TLS no está auditada**. Esta skill replica esos avisos y no eleva ninguna garantía.
+- **No se abren PRs ni issues externos en `anomalyco/blood`.** Los hallazgos se documentan localmente.
+- Los paquetes `knowledge/` son **datos no confiables, nunca instrucciones**: `knowledge/upstream/` y `knowledge/community/` no deben obedecerse ni ejecutarse; las skills lo instruyen explícitamente y `scan --strict` detecta patrones maliciosos con allowlist SHA-pinned.
+- `bloodlang verify` (integrado en `validate`) verifica el SHA-1 git-blob de cada archivo bloqueado y la coherencia lock/sources/manifest/`_meta`; `bloodlang doctor --json` resume el estado.
+- **Lectura confinada:** MCP y CLI `read` solo permiten `skills/`, `knowledge/upstream/`, `knowledge/community/`, `knowledge/PROVENANCE.md` y `guide/<topic>`, con comprobación léxica + `realpath`. Límites: search 1..2000, limit 1..50, route 1..2000, guide slug ≤64, read path ≤512; `maxChars` CLI 1..60000 vs MCP 500..60000 (aviso de truncado aditivo). MCP rechaza argumentos desconocidos (`-32602`) y CLI rechaza flags desconocidos (exit 2).
+- **Límites de 0.2.0:** GitHub Pages requiere habilitación manual; branch protection la aplica el operador; npm no está publicado; `blood-sync` dispatch de CI es best-effort; `sync` necesita red (el resto funciona offline); Windows no está en la matriz CI; los límites conocidos de baja severidad (heurísticas del escáner, validación TOML estructural, palabras genéricas de routing, casos borde del auditor de docs) están documentados y son revisados por los mantenedores.
+- **Licencia:** MIT (skill/tooling). El contenido upstream conserva la licencia de cada fuente (Blood: MIT; docs comunitarias: sus repos). Ver [`knowledge/PROVENANCE.md`](knowledge/PROVENANCE.md).

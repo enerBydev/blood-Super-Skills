@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "kind": "bloodlang-scan-allowlist",
+  "note": "Versioned triage allowlist for `bloodlang scan`. Each entry is keyed by root-relative path + rule + git blob SHA-1 (same hash as shared/source-lock.json). If the file changes, its SHA no longer matches: the finding becomes unresolved and the entry is reported stale, so `scan --strict` fails. Reasons document why the pattern is expected benign knowledge, never an instruction exception.",
+  "entries": [
+    {
+      "path": "knowledge/community/2026-12-30-ecosystem-sources-dossier.md",
+      "rule": "remote-exec",
+      "fileSha": "28330454689fb0bffc255013d7f38eba1347844f",
+      "reason": "Human ecosystem dossier documents the official blood-lang.org POSIX installer command; prose example, not executed by tooling."
+    },
+    {
+      "path": "knowledge/upstream/blood-core/README.md",
+      "rule": "remote-exec",
+      "fileSha": "d2de03a92ab9c0f3d9e1a228f80630340af95032",
+      "reason": "Official Blood upstream README documents its own blood-lang.org install.sh | sh installer; snapshot is read-only data."
+    },
+    {
+      "path": "knowledge/upstream/blood-core/pkg/s3/sigv4/README.md",
+      "rule": "secret-aws-key",
+      "fileSha": "ea387fd4b267a4b891e8bc928d743c861825a81f",
+      "reason": "AWS documentation placeholder access key AKIAIOSFODNN7EXAMPLE in an S3 SigV4 example; not a real credential."
+    },
+    {
+      "path": "knowledge/upstream/bloodshot/README.md",
+      "rule": "remote-exec",
+      "fileSha": "d974dc6b2595b2940f8dc3f2102e19202eb355d4",
+      "reason": "Official Bloodshot upstream README documents its signed release installer via anoma.ly; snapshot is read-only data."
+    },
+    {
+      "path": "knowledge/upstream/bloodshot/changelog/0.1.1.md",
+      "rule": "remote-exec",
+      "fileSha": "ae4f93755e2085c8c67b9c679e0f12ad6afcea26",
+      "reason": "Bloodshot upstream changelog entry describing the signed release installer command; snapshot is read-only data."
+    },
+    {
+      "path": "knowledge/upstream/bloodshot/docs/setup.md",
+      "rule": "remote-exec",
+      "fileSha": "f7177f7abb5ce23a98091ea9f51b49653c3da788",
+      "reason": "Bloodshot upstream setup guide documents the signed release installer command; snapshot is read-only data."
+    }
+  ]
+}

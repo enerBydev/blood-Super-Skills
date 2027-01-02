@@ -1,0 +1,46 @@
+name: dependency-review
+
+# The package intentionally has zero dependencies; this still guards pull
+# requests against accidentally introducing a vulnerable dependency or a risky
+# GitHub Actions update. Read-only permissions, no secrets, works on forks.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Detect declared dependencies
+        id: deps
+        run: |
+          node - <<'NODE' >> "$GITHUB_OUTPUT"
+          const fs = require('fs');
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const keys = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
+          const hasDeps = keys.some((k) => pkg[k] && Object.keys(pkg[k]).length > 0);
+          console.log('has_deps=' + (hasDeps ? 'true' : 'false'));
+          NODE
+
+      - name: Dependency review
+        if: steps.deps.outputs.has_deps == 'true'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+      - name: Zero-dependency skip notice
+        if: steps.deps.outputs.has_deps != 'true'
+        run: echo "No third-party dependencies declared in package.json; dependency review skipped (zero-dependency policy)."
