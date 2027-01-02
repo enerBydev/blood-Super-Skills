@@ -52,6 +52,12 @@ function keywordHit(text, keyword) {
 }
 export function routeTask(task) {
   const text = ` ${String(task).toLowerCase().replace(/\s+/g, ' ').trim()} `;
+  const gate = ROUTING.context_gate;
+  if (gate && Array.isArray(gate.foreign_terms) && Array.isArray(gate.blood_markers)) {
+    const hasMarker = gate.blood_markers.some((m) => text.includes(String(m).toLowerCase()));
+    const hasForeign = !hasMarker && gate.foreign_terms.some((t) => keywordHit(text, t));
+    if (hasForeign) return { skill: ROUTING.default, score: 0, matched: [] };
+  }
   let best = { skill: ROUTING.default, score: 0, matched: [] };
   for (const rule of ROUTING.rules) {
     const matched = rule.keywords.filter((k) => keywordHit(text, k));

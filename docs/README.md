@@ -9,8 +9,8 @@ history and access control.
 | Path | Repository | Visibility | Contents |
 | --- | --- | --- | --- |
 | `docs/README.md` | this repository | public | This federation guide. |
-| `docs/public/` | https://github.com/enerBydev/blood-Super-Skills-docs.git (HTTPS) | public | Product documentation for v0.2.0: requirements, architecture, API, testing, observability (5 pillars), harnesses, provenance, release, installation and publishing guides, versioning reference, ADRs (ADR-0001..ADR-0011), README index and manifest. |
-| `docs/internal/` | git@github.com:enerBydev/blood-Super-Skills-docs-internal.git (SSH) | private | Program records for v0.2.0: program, roadmap, issue catalog with PR/merge SHAs, file plan, quality gates with measured metrics, risk register with residuals, operations, decision log (D-001..D-019), evaluation log and `evidence/ISS-001..ISS-010/SUMMARY.md` plus manifest. |
+| `docs/public/` | https://github.com/enerBydev/blood-Super-Skills-docs.git (HTTPS) | public | Product documentation for v0.2.1: requirements, architecture, API, testing, observability (5 pillars), harnesses, provenance, release, installation and publishing guides, versioning reference, ADRs (ADR-0001..ADR-0011), README index and manifest (25 files). |
+| `docs/internal/` | git@github.com:enerBydev/blood-Super-Skills-docs-internal.git (SSH) | private | Program records for v0.2.1: program, roadmap, issue catalog with PR/merge SHAs (16 issues), file plan, quality gates with measured metrics, risk register with residuals, operations, decision log (D-001..D-027), evaluation log and `evidence/ISS-001..ISS-010` + `ISSUE-026/030/031/032/033/038/SUMMARY.md` plus manifest (32 files). |
 
 Each docs repository inventories every one of its own files in its
 `FILE-MANIFEST.md` (`docs/public/FILE-MANIFEST.md` and
@@ -34,34 +34,42 @@ Never commit secrets, credentials or internal-only program details to
 
 ## Initialization
 
+`.gitmodules` declares `branch = main` for both docs submodules and
+`update = none` for `docs/internal`. Recursive clones — including
+`git clone --recurse-submodules`, `git clone --recurse-submodules --shallow-submodules`
+(as used by Dependabot), and `git submodule update --init --recursive` — skip
+`docs/internal` by policy, so they never fail on private SSH access and leave
+the superproject clean.
+
 Public documentation is served over HTTPS and needs no credentials:
 
 ```bash
 git submodule update --init docs/public
 ```
 
-Internal documentation requires SSH access to the private repository:
+Internal documentation requires SSH access to the private repository. Because
+of `update = none`, initialize it explicitly by overriding the update policy
+for that command:
 
 ```bash
-git submodule update --init docs/internal
+git -c submodule.docs/internal.update=checkout submodule update --init docs/internal
 ```
 
-Both can be initialized explicitly in one command:
+To initialize both explicitly, override the policy and list both paths:
 
 ```bash
-git submodule update --init docs/public docs/internal
+git -c submodule.docs/internal.update=checkout submodule update --init docs/public docs/internal
 ```
 
-> Warning: `git clone --recurse-submodules` and `git submodule update --init --recursive`
-> also initialize the private internal repository. If SSH authentication for
-> `docs/internal` fails, the command can abort before or while checking out the
-> public documentation. Public-only clones and CI should initialize `docs/public`
-> explicitly with `git submodule update --init docs/public`.
+Public-only clones and CI should initialize `docs/public` explicitly with
+`git submodule update --init docs/public`.
 
 ## Updating (pin by commit)
 
 The superproject pins each docs repository to an exact commit through its gitlink;
-submodule contents are never edited directly from this repository's commits.
+both docs submodules declare branch `main` in `.gitmodules` (`docs/internal` also
+declares `update = none`), but submodule contents are never edited directly from
+this repository's commits.
 
 Update order:
 
@@ -101,8 +109,10 @@ same way.
 - `.gitmodules` maps `docs/public` to the HTTPS URL above and `docs/internal` to
   the SSH URL above, with no credentials embedded. Parsing follows git-config
   semantics: section and key names are case-insensitive, quoted values and
-  inline `#`/`;` comments are handled, and the file must declare exactly these
-  two submodule sections (any unexpected extra submodule section fails).
+  inline `#`/`;` comments are handled, branch/update metadata keys are accepted,
+  legacy dotted `[submodule.x]` sections are rejected, duplicate section names
+  are rejected, and the file must declare exactly these two submodule sections
+  (any unexpected extra submodule section fails).
 - `docs/README.md` exists.
 - Each audited docs repository has `README.md`, `FILE-MANIFEST.md` and its
   required files.
@@ -118,18 +128,40 @@ same way.
   repository are rejected with `symlink-invalid`.
 - Relative Markdown links resolve within the docs repository. Inline links and
   images are extracted with balanced bracket and parenthesis matching (link text
-  may contain `[nested]` brackets and destinations may contain `(parentheses)`),
-  and reference definitions are checked. Links inside fenced code,
-  4-space/tab-indented code blocks, inline code and HTML comments are ignored;
-  external scheme URLs, `mailto:` and anchors are ignored.
-- Placeholder detection is prose-only. Fenced code, 4-space/tab-indented code
-  blocks, inline code, HTML comments, link destinations and URLs are stripped
-  before scanning. Markers are the uppercase placeholder tokens defined in
-  `scripts/audit-docs.mjs` at token boundaries: ASCII letters and digits block a
-  match, while underscore, punctuation and whitespace are boundaries. Thus
-  underscore-delimited uppercase variants (a marker followed by `_ITEM`, for
-  example) are flagged, while lowercase prose (`todo`), pluralized uppercase
-  forms, marker words followed by a digit and words such as `mastodon` are not.
+  may contain `[nested]` brackets and destinations may contain `(parentheses)`,
+  including angle-bracket destinations with `)` and images nested inside
+  clickable links), and reference definitions are checked. Local `.md`/`.markdown`
+  targets validate their `#anchor` against GitHub-style heading slugs (fenced
+  code ignored, intraword underscores preserved such as `snake_case_name`,
+  emphasis markers removed, duplicate headings get `-1`/`-2` suffixes, setext
+  headings and explicit `<a id>` supported); pure same-file `#anchors` are
+  skipped. Links inside fenced code, indented code, inline code and HTML
+  comments are ignored; CommonMark indentation is respected so nested list
+  items, list continuations and 4-space/tab paragraph continuation lines stay
+  prose (indented code cannot interrupt a paragraph), while indented code
+  (including inside blockquotes) is ignored; an unindented ATX heading
+  terminates a list. Relative links in the superproject's `docs/README.md` are
+  audited too (resolved against the repository root, with the same anchor
+  checks). External scheme URLs and `mailto:` are ignored.
+- Placeholder detection is prose-only. Fenced code, indented code
+  (CommonMark-aware, including nested lists/blockquotes, while paragraph
+  continuation lines stay prose), inline code, HTML comments (including
+  unterminated comments), URLs (scheme, `mailto:`, `www.` and bare domains),
+  inline/image
+  destinations and titles (including images nested inside clickable links),
+  and reference-definition targets/titles are stripped before scanning; link text
+  and image alt text remain prose. Markers are the uppercase placeholder tokens
+  defined in `scripts/audit-docs.mjs` at token boundaries: ASCII letters and
+  digits block a match, while underscore, punctuation and whitespace are
+  boundaries. Thus underscore-delimited uppercase variants (a marker followed by
+  `_ITEM`, for example) are flagged, while lowercase prose (`todo`), pluralized
+  uppercase forms, marker words followed by a digit and words such as
+  `mastodon` are not.
+
+The repository integrity tests additionally assert `branch = main` on both docs
+submodules, `update = none` on `docs/internal`, and that a recursive clone with
+`update = none` skips an unreachable private-like submodule while leaving the
+superproject clean.
 
 By default `docs/public` is required and `docs/internal` is audited only when
 initialized. `--require-internal` makes a missing `docs/internal` a failure;

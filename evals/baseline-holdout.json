@@ -2,7 +2,7 @@
   "schema": 2,
   "kind": "bloodlang-eval-baseline",
   "set": "holdout",
-  "note": "Round 2 #9: harden routing (109 cases, testing/packages EN+ES, off-topic fallbacks), restore 20 legacy golden Q (75 total), refresh reserved holdout (8+8, Jaccard-separated), skill ref/path fixes",
+  "note": "Issue #33 routing hardening: remove bare proof keyword, add context gate for foreign tech stacks without Blood markers, add telemetry span/metrics phrases and 9 adversarial/positive probes; golden 118 routing + 75 QA, holdout 16 unchanged",
   "metrics": {
     "routing": {
       "total": 8,
@@ -93,8 +93,8 @@
         "expectation": {
           "topK": 6,
           "mustInclude": [
-            "RouterBuilder",
-            "RouteConflict"
+            "RouteConflict",
+            "Routes.Compiled"
           ],
           "expectPath": "docs/guide/http.md",
           "relevantPaths": [

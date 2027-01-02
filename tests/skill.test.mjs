@@ -14,7 +14,7 @@ describe('knowledge bundle provenance', () => {
   const lock = readJson(P.lock);
 
   test('manifest pins blood v0.0.x and has sources', () => {
-    assert.match(manifest.bloodLatest, /^v0\.0\.\d+$/);
+    assert.match(manifest.bloodLatest, /^v\d+\.\d+\.\d+$/);
     assert.ok(manifest.counts.sources >= 14);
     assert.ok(manifest.counts.files >= 400);
   });

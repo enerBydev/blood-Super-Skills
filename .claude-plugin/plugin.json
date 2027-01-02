@@ -2,7 +2,7 @@
   "name": "blood-super-skills",
   "displayName": "BloodLang SuperSkill",
   "description": "Universal Blood/BloodLang knowledge: router + 5 domain skills (6 skills total: language, CLI, compiler, verification, ecosystem) with a provenance-pinned, auto-updating knowledge bundle and zero-dependency BM25 MCP/CLI.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": {
     "name": "enerBydev",
     "url": "https://github.com/enerBydev"

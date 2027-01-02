@@ -6,7 +6,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { P } from '../tools/lib.mjs';
+import { P, readJson } from '../tools/lib.mjs';
 import {
   auditFiles, parseManifest, parseArgs, lsTracked, AUDIT_KIND, USAGE,
 } from '../scripts/audit-files.mjs';
@@ -388,7 +388,7 @@ describe('file manifest: real repository and CLI', () => {
     assert.equal(report.ok, true, JSON.stringify(report.errors));
     assert.equal(report.entries, report.expected);
     assert.ok(report.expected >= 90, `unexpectedly few tracked files: ${report.expected}`);
-    assert.ok(report.excluded >= 491);
+    assert.equal(report.excluded, readJson(P.manifest).counts.files, 'tracked upstream files must match manifest counts.files');
     const manifest = readFileSync(join(root, 'FILE-MANIFEST.md'), 'utf8');
     for (const required of [
       'FILE-MANIFEST.md',

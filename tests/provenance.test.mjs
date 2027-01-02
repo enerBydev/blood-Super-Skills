@@ -2,11 +2,11 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { P, gitBlobSha } from '../tools/lib.mjs';
+import { P, gitBlobSha, readJson } from '../tools/lib.mjs';
 import { verifyProvenance, PROVENANCE_KIND } from '../tools/provenance.mjs';
 import { validateBundle } from '../tools/observability/checks.mjs';
 
@@ -96,39 +96,51 @@ function runCli(args, t) {
 
 describe('provenance: real repository', () => {
   test('real bundle passes full verification and validate integration', () => {
+    const manifest = readJson(P.manifest);
+    const lock = readJson(P.lock);
+    const expectedSources = Object.keys(lock.sources).length;
+    const expectedFiles = manifest.counts.files;
+    const expectedBytes = manifest.counts.bytes;
+    const bloodCoreFiles = lock.sources['blood-core'].fileCount;
     const report = verifyProvenance({ root });
     assert.equal(report.kind, PROVENANCE_KIND);
     assert.equal(report.ok, true, JSON.stringify(report.errors));
-    assert.equal(report.summary.sources, 16);
-    assert.equal(report.summary.filesLocked, 491);
-    assert.equal(report.summary.filesVerified, 491);
+    assert.equal(report.summary.sources, expectedSources);
+    assert.equal(report.summary.filesLocked, expectedFiles);
+    assert.equal(report.summary.filesVerified, expectedFiles);
     assert.equal(report.summary.missing, 0);
     assert.equal(report.summary.modified, 0);
     assert.equal(report.summary.extra, 0);
-    assert.equal(report.summary.bytesVerified, 4562846);
+    assert.equal(report.summary.bytesVerified, expectedBytes);
     assert.equal(report.errors.length, 0);
     const validation = validateBundle({ root });
     assert.equal(validation.ok, true, JSON.stringify(validation.errors));
-    assert.equal(validation.sourceCount, 16);
-    assert.equal(validation.fileCount, 491);
+    assert.equal(validation.sourceCount, expectedSources);
+    assert.equal(validation.fileCount, expectedFiles);
   });
 
   test('real CLI verify supports text, JSON, --source and rejects bad usage', (t) => {
+    const manifest = readJson(P.manifest);
+    const lock = readJson(P.lock);
+    const expectedSources = Object.keys(lock.sources).length;
+    const expectedFiles = manifest.counts.files;
+    const expectedBytes = manifest.counts.bytes;
+    const bloodCoreFiles = lock.sources['blood-core'].fileCount;
     const text = runCli(['verify'], t);
     assert.equal(text.status, 0, text.stderr);
-    assert.match(text.stdout, /verified 16 sources, 491\/491 files, 4562846 bytes/);
+    assert.ok(text.stdout.includes(`verified ${expectedSources} sources, ${expectedFiles}/${expectedFiles} files, ${expectedBytes} bytes`), text.stdout);
     const json = runCli(['verify', '--json'], t);
     assert.equal(json.status, 0, json.stderr);
     assert.equal(json.stderr, '');
     const report = JSON.parse(json.stdout);
     assert.equal(report.ok, true);
-    assert.equal(report.summary.filesVerified, 491);
+    assert.equal(report.summary.filesVerified, expectedFiles);
     const filtered = runCli(['verify', '--source', 'blood-core', '--json'], t);
     assert.equal(filtered.status, 0, filtered.stderr);
     const filteredReport = JSON.parse(filtered.stdout);
     assert.equal(filteredReport.source, 'blood-core');
     assert.equal(filteredReport.summary.sources, 1);
-    assert.equal(filteredReport.summary.filesVerified, 308);
+    assert.equal(filteredReport.summary.filesVerified, bloodCoreFiles);
     const unknown = runCli(['verify', '--source', 'no-such-source', '--json'], t);
     assert.equal(unknown.status, 1);
     assert.match(JSON.parse(unknown.stdout).errors.join('\n'), /unknown source: no-such-source/);
@@ -324,6 +336,68 @@ describe('provenance: tamper detection', () => {
     const missing = verifyProvenance({ root: join(fx.dir, 'nope') });
     assert.equal(missing.ok, false);
     assert.match(missing.errors.join('\n'), /shared\/source-lock\.json: missing/);
+  });
+
+  test('unreadable knowledge/upstream, lock or manifest fail closed with structured JSON and exit 1', (t) => {
+    if (typeof process.getuid === 'function' && process.getuid() === 0) {
+      t.skip('root user bypasses chmod 000 permission checks');
+      return;
+    }
+    const restore = (path, mode) => { try { chmodSync(path, mode); } catch { /* ignore */ } };
+
+    const fx = makeFixture(t);
+    const upstream = join(fx.dir, 'knowledge', 'upstream');
+    chmodSync(upstream, 0o000);
+    t.after(() => restore(upstream, 0o755));
+    try {
+      let report;
+      assert.doesNotThrow(() => { report = verifyProvenance({ root: fx.dir }); });
+      assert.equal(report.ok, false);
+      assert.match(report.errors.join('\n'), /knowledge\/upstream: unreadable directory/);
+      assert.ok(report.issues.some((i) => i.code === 'unreadable-dir' && i.path === 'knowledge/upstream'));
+      const cliRes = runCli(['verify', '--root', fx.dir, '--json'], t);
+      assert.equal(cliRes.status, 1, cliRes.stderr);
+      const payload = JSON.parse(cliRes.stdout);
+      assert.equal(payload.ok, false);
+      assert.ok(payload.errors.some((e) => /unreadable directory/.test(e)));
+      assert.ok(payload.issues.some((i) => i.code === 'unreadable-dir'));
+    } finally {
+      restore(upstream, 0o755);
+    }
+
+    const lockFx = makeFixture(t);
+    const lockFile = join(lockFx.dir, 'shared', 'source-lock.json');
+    chmodSync(lockFile, 0o000);
+    t.after(() => restore(lockFile, 0o600));
+    try {
+      const report = verifyProvenance({ root: lockFx.dir });
+      assert.equal(report.ok, false);
+      assert.match(report.errors.join('\n'), /shared\/source-lock\.json: unreadable/);
+      const cliRes = runCli(['verify', '--root', lockFx.dir, '--json'], t);
+      assert.equal(cliRes.status, 1, cliRes.stderr);
+      const payload = JSON.parse(cliRes.stdout);
+      assert.equal(payload.ok, false);
+      assert.ok(payload.errors.some((e) => /source-lock\.json: unreadable/.test(e)));
+    } finally {
+      restore(lockFile, 0o600);
+    }
+
+    const manifestFx = makeFixture(t);
+    const manifestFile = join(manifestFx.dir, 'knowledge', 'manifest.json');
+    chmodSync(manifestFile, 0o000);
+    t.after(() => restore(manifestFile, 0o600));
+    try {
+      const report = verifyProvenance({ root: manifestFx.dir });
+      assert.equal(report.ok, false);
+      assert.match(report.errors.join('\n'), /knowledge\/manifest\.json: unreadable/);
+      const cliRes = runCli(['verify', '--root', manifestFx.dir, '--json'], t);
+      assert.equal(cliRes.status, 1, cliRes.stderr);
+      const payload = JSON.parse(cliRes.stdout);
+      assert.equal(payload.ok, false);
+      assert.ok(payload.errors.some((e) => /manifest\.json: unreadable/.test(e)));
+    } finally {
+      restore(manifestFile, 0o600);
+    }
   });
 
   test('source filter validates only the selected source and rejects unknown sources', (t) => {

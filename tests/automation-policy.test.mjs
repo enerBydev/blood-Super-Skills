@@ -6,7 +6,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkVersion, hasChangelogSection, parseArgs, formatReport } from '../scripts/check-version.mjs';
+import { checkVersion, extractReleaseNotes, hasChangelogSection, parseArgs, formatReport } from '../scripts/check-version.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workflowsDir = join(root, '.github', 'workflows');
@@ -39,7 +39,7 @@ const ALLOWED_SECRETS = {
 };
 
 const EXPECTED_TOP_PERMISSIONS = {
-  'blood-sync.yml': { contents: 'write', 'pull-requests': 'write', issues: 'write' },
+  'blood-sync.yml': { contents: 'write', 'pull-requests': 'write', issues: 'write', actions: 'write' },
   'monitor.yml': { contents: 'read', issues: 'write' },
   'benchmark.yml': { contents: 'read' },
   'docs.yml': { contents: 'read' },
@@ -281,7 +281,7 @@ describe('automation policy: blood-sync.yml', () => {
 
   test('opens a PR against develop with label and no PR when unchanged', () => {
     const text = readWorkflow('blood-sync.yml');
-    assert.match(text, /^\s+gh pr create \\/m);
+    assert.match(text, /PR_URL="\$\(gh pr create \\/m);
     assert.match(text, /--base develop/);
     assert.ok(!/--base main/.test(text), 'blood-sync must never target main');
     assert.match(text, /--label knowledge-sync/);
@@ -299,6 +299,14 @@ describe('automation policy: blood-sync.yml', () => {
     assert.ok(prStep.includes('gh workflow run ci.yml --ref "$BRANCH"'), 'best-effort CI dispatch missing');
     assert.match(prStep, /if ! gh workflow run ci\.yml --ref "\$BRANCH"; then/);
     assert.ok(prStep.includes('::warning::'), 'failed dispatch must warn instead of failing');
+    assert.ok(prStep.includes('PR_URL="$(gh pr create'), 'PR URL capture missing');
+    assert.ok(prStep.includes("awk -F'/pull/'"), 'PR number parsing missing');
+    assert.ok(prStep.includes('echo "pr=') && prStep.includes('>> "$GITHUB_OUTPUT"'), 'PR number output missing');
+    assert.ok(prStep.includes('gh workflow run pr-policy.yml --ref "$BRANCH" -f "pr_number='), 'pr-policy dispatch missing');
+    assert.match(prStep, /if ! gh workflow run pr-policy\.yml --ref "\$BRANCH" -f "pr_number=/);
+    assert.ok(prStep.includes('gh pr merge "$PR_NUM" --auto --squash'), 'best-effort auto-merge missing');
+    assert.match(prStep, /if ! gh pr merge "\$PR_NUM" --auto --squash; then/);
+    assert.match(prStep, /::warning::[^\n]*auto-merge/i, 'auto-merge failure must warn instead of failing');
   });
 
   test('generated PR body keeps backticks and branch literal without command substitution', (t) => {
@@ -314,9 +322,9 @@ describe('automation policy: blood-sync.yml', () => {
     const shell = [
       'set -euo pipefail',
       'RUNNER_TEMP=' + JSON.stringify(dir),
-      'TAG="v0.0.28"',
-      'FILES="491"',
-      'BRANCH="blood-sync/v0.0.28-20260101-000000-123"',
+      'TAG="v1.2.3"',
+      'FILES="123"',
+      'BRANCH="blood-sync/v1.2.3-20260101-000000-123"',
       'RUN_URL="https://example.invalid/actions/runs/123"',
       blockMatch[1],
     ].join('\n');
@@ -324,9 +332,9 @@ describe('automation policy: blood-sync.yml', () => {
     assert.equal(res.status, 0, res.stderr || res.stdout);
     assert.equal(res.stderr, '', 'body generation stderr must be empty: ' + res.stderr);
     const body = readFileSync(join(dir, 'pr-body.md'), 'utf8');
-    assert.ok(body.includes('Branch: `blood-sync/v0.0.28-20260101-000000-123`'), body);
-    assert.ok(body.includes('**v0.0.28**'), body);
-    assert.ok(body.includes('**491**'), body);
+    assert.ok(body.includes('Branch: `blood-sync/v1.2.3-20260101-000000-123`'), body);
+    assert.ok(body.includes('**v1.2.3**'), body);
+    assert.ok(body.includes('**123**'), body);
     assert.ok(body.includes('Workflow run: https://example.invalid/actions/runs/123'), body);
     assert.ok(!body.includes('Branch: ``'), body);
   });
@@ -355,6 +363,11 @@ describe('automation policy: monitor.yml and benchmark.yml', () => {
     assert.match(text, /^\s+name:\s*monitor-report\s*$/m);
     assert.ok(text.includes('if: always()'));
     assert.ok(text.includes('persist-credentials: false'));
+    const upstreamStep = stepSection(text, 'Check upstream Blood core release');
+    assert.match(upstreamStep, /continue-on-error:\s*true/);
+    assert.ok(upstreamStep.includes('gh api "repos/anomalyco/blood/releases?per_page=100" --paginate --slurp'), 'upstream releases pagination missing');
+    assert.ok(upstreamStep.includes('node scripts/check-upstream-release.mjs --releases reports/upstream-releases.json --manifest knowledge/manifest.json --json'));
+    assert.ok(upstreamStep.includes('echo "behind=') && upstreamStep.includes('>> "$GITHUB_OUTPUT"'), 'upstream behind output missing');
     const issueStep = stepSection(text, 'Open or update staleness issue');
     assert.ok(issueStep.includes('gh issue list --label staleness --state open'));
     assert.ok(issueStep.includes('gh issue comment "$EXISTING"'));
@@ -362,9 +375,14 @@ describe('automation policy: monitor.yml and benchmark.yml', () => {
     assert.ok(issueStep.includes('gh issue create'));
     assert.ok(issueStep.includes('github.run_id') || text.includes('github.run_id'));
     assert.ok(issueStep.includes('max age: 14 days'));
+    assert.match(issueStep, /steps\.freshness\.outcome == 'failure' \|\| steps\.upstream\.outcome == 'failure' \|\| steps\.upstream\.outputs\.behind == 'true'/);
+    assert.ok(issueStep.includes('Upstream core release:'));
+    assert.ok(issueStep.includes('reports/upstream-release.json'));
     const uploadStep = stepSection(text, 'Upload monitor report');
     assert.match(uploadStep, /if:\s*always\(\)/);
-    assert.ok(uploadStep.includes('path: reports/monitor.json'));
+    assert.match(uploadStep, /path:\s*\|\n\s+reports\/monitor\.json\n\s+reports\/upstream-release\.json/);
+    const failStep = stepSection(text, 'Fail run when stale');
+    assert.match(failStep, /steps\.freshness\.outcome == 'failure' \|\| steps\.upstream\.outcome == 'failure' \|\| steps\.upstream\.outputs\.behind == 'true'/);
   });
 
   test('benchmark runs weekly with Node 24, measures, checks and uploads reports', () => {
@@ -565,6 +583,47 @@ describe('automation policy: release.yml and publish-npm.yml', () => {
     assert.ok(publishStep.includes('GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}'));
     assert.ok(!text.includes('npm publish'), 'release.yml must not publish to npm');
     assert.ok(!/git tag\b/.test(text), 'release.yml must not create tags');
+  });
+
+  test('release notes extraction is fence-aware and well-formed heading aware', () => {
+    const changelog = [
+      '# Changelog',
+      '',
+      '## [Unreleased]',
+      '- pending',
+      '',
+      '```md',
+      '## [0.1.0] - 2026-12-31',
+      '- fake fenced notes',
+      '```',
+      '',
+      '## [0.1.0] extra',
+      '- malformed heading',
+      '',
+      '## [0.1.0] - 2026-12-31',
+      '',
+      '### Added',
+      '- real notes',
+      '',
+      '```sh',
+      '## heading inside real section fence',
+      '```',
+      '',
+      '## [0.0.9] - 2026-01-01',
+      '- old',
+    ].join('\n');
+    const notes = extractReleaseNotes(changelog, '0.1.0');
+    assert.equal(notes.heading, '## [0.1.0] - 2026-12-31');
+    assert.match(notes.body, /real notes/);
+    assert.doesNotMatch(notes.body, /fake fenced notes/);
+    assert.doesNotMatch(notes.body, /malformed heading/);
+    assert.match(notes.body, /## heading inside real section fence/);
+    assert.equal(extractReleaseNotes(changelog, 'v0.1.0').heading, '## [0.1.0] - 2026-12-31');
+    assert.equal(extractReleaseNotes('# Changelog\n\n## [0.1.0] extra\n\n- nope\n', '0.1.0'), null);
+    assert.equal(extractReleaseNotes('# Changelog\n', 'not-a-version'), null);
+    const notesStep = stepSection(readWorkflow('release.yml'), 'Extract release notes from CHANGELOG.md');
+    assert.ok(notesStep.includes("from './scripts/check-version.mjs'"), 'release notes step must reuse the check-version parser');
+    assert.ok(notesStep.includes('extractReleaseNotes'), 'release notes step must call extractReleaseNotes');
   });
 
   test('release verification downloads assets, compares sha256 and fails on missing or tampered assets', (t) => {

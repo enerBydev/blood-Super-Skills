@@ -12,19 +12,25 @@
     {
       "path": "knowledge/upstream/blood-core/README.md",
       "rule": "remote-exec",
-      "fileSha": "d2de03a92ab9c0f3d9e1a228f80630340af95032",
+      "fileSha": "171c16e59cac0efc3352d05014dbc5b6f8e504a6",
       "reason": "Official Blood upstream README documents its own blood-lang.org install.sh | sh installer; snapshot is read-only data."
+    },
+    {
+      "path": "knowledge/upstream/blood-core/pkg/s3/README.md",
+      "rule": "secret-aws-key",
+      "fileSha": "ed05bf7d8251553c04c40dd09fa7f0c6eeeb19c9",
+      "reason": "AWS documentation placeholder access key AKIAIOSFODNN7EXAMPLE in the S3 client usage example; not a real credential."
     },
     {
       "path": "knowledge/upstream/blood-core/pkg/s3/sigv4/README.md",
       "rule": "secret-aws-key",
-      "fileSha": "ea387fd4b267a4b891e8bc928d743c861825a81f",
+      "fileSha": "7e8c8877a7c267452fe0e61f426f790ed34e0b1a",
       "reason": "AWS documentation placeholder access key AKIAIOSFODNN7EXAMPLE in an S3 SigV4 example; not a real credential."
     },
     {
       "path": "knowledge/upstream/bloodshot/README.md",
       "rule": "remote-exec",
-      "fileSha": "d974dc6b2595b2940f8dc3f2102e19202eb355d4",
+      "fileSha": "a0b23e9022d584938ebef291723feaeff73b0174",
       "reason": "Official Bloodshot upstream README documents its signed release installer via anoma.ly; snapshot is read-only data."
     },
     {
@@ -36,7 +42,7 @@
     {
       "path": "knowledge/upstream/bloodshot/docs/setup.md",
       "rule": "remote-exec",
-      "fileSha": "f7177f7abb5ce23a98091ea9f51b49653c3da788",
+      "fileSha": "054932672b72dfff8c01082190b8ce7b9b578fc6",
       "reason": "Bloodshot upstream setup guide documents the signed release installer command; snapshot is read-only data."
     }
   ]

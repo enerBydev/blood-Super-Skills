@@ -1,14 +1,28 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { P, readJson } from '../tools/lib.mjs';
 import { parseGitmodules } from '../scripts/audit-docs.mjs';
 import { runIngest } from '../tools/ingest.mjs';
 
 const root = P.root;
 const read = (rel) => readFileSync(join(root, rel), 'utf8');
+const gitAvailable = spawnSync('git', ['--version'], { encoding: 'utf8' }).status === 0;
+
+function gitmoduleKey(text, name, key) {
+  const marker = `[submodule "${name}"]`;
+  const start = text.indexOf(marker);
+  assert.ok(start >= 0, `.gitmodules missing ${marker}`);
+  const rest = text.slice(start + marker.length);
+  const end = rest.search(/\n\[/);
+  const section = end >= 0 ? rest.slice(0, end) : rest;
+  const match = new RegExp(`^\\s*${key}\\s*=\\s*([^\\s#;]+)`, 'mi').exec(section);
+  return match ? match[1] : null;
+}
 
 function checkLicense(text) {
   const errors = [];
@@ -150,15 +164,89 @@ describe('repo file integrity: root files backed by real checks', () => {
     assert.ok(checkWorkflowText('.github/workflows/blood-sync.yml', sync.replace('workflow_dispatch:', 'manual:'), REQUIRED_WORKFLOWS['.github/workflows/blood-sync.yml']).length > 0);
   });
 
-  test('.gitmodules and docs/README describe the federated docs submodules', () => {
-    const modules = parseGitmodules(read('.gitmodules'));
+  test('.gitmodules and docs/README describe the federated docs submodules and clone policy', () => {
+    const gitmodules = read('.gitmodules');
+    const modules = parseGitmodules(gitmodules);
     assert.deepEqual(modules, [
       { name: 'docs/public', path: 'docs/public', url: 'https://github.com/enerBydev/blood-Super-Skills-docs.git' },
       { name: 'docs/internal', path: 'docs/internal', url: 'git@github.com:enerBydev/blood-Super-Skills-docs-internal.git' },
     ]);
+    assert.equal(gitmoduleKey(gitmodules, 'docs/public', 'branch'), 'main');
+    assert.equal(gitmoduleKey(gitmodules, 'docs/internal', 'branch'), 'main');
+    assert.equal(gitmoduleKey(gitmodules, 'docs/internal', 'update'), 'none');
+    assert.equal(gitmoduleKey(gitmodules, 'docs/public', 'update'), null);
     const docsReadme = read('docs/README.md');
-    for (const needle of ['docs/public', 'docs/internal', 'blood-Super-Skills-docs', 'FILE-MANIFEST.md']) {
+    for (const needle of [
+      'docs/public', 'docs/internal', 'blood-Super-Skills-docs', 'FILE-MANIFEST.md',
+      '--recurse-submodules', 'update = none', 'branch = main',
+      'git submodule update --init docs/public',
+      'git -c submodule.docs/internal.update=checkout submodule update --init docs/internal',
+    ]) {
       assert.ok(docsReadme.includes(needle), `docs/README.md missing ${needle}`);
+    }
+  });
+
+  test('recursive clone skips an unreachable private-like submodule via update = none and keeps the superproject clean', { skip: gitAvailable ? false : 'git is not available' }, () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'blood-submodule-'));
+    const env = {
+      ...process.env,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: join(tmp, 'no-global-gitconfig'),
+      GIT_TERMINAL_PROMPT: '0',
+    };
+    const git = (args, cwd = tmp) => {
+      const res = spawnSync('git', [
+        '-c', 'protocol.file.allow=always',
+        '-c', 'init.defaultBranch=main',
+        '-c', 'user.name=Fixture',
+        '-c', 'user.email=fixture@example.invalid',
+        ...args,
+      ], { cwd, encoding: 'utf8', env });
+      assert.equal(res.status, 0, `git ${args.join(' ')} failed: ${res.stderr}`);
+      return res.stdout;
+    };
+    try {
+      const publicOrigin = join(tmp, 'public.git');
+      const publicWork = join(tmp, 'public-work');
+      const superDir = join(tmp, 'super');
+      const cloneDir = join(tmp, 'clone');
+      git(['init', '-q', '--bare', publicOrigin]);
+      git(['init', '-q', publicWork]);
+      writeFileSync(join(publicWork, 'README.md'), '# Public docs\n');
+      git(['-C', publicWork, 'add', '.']);
+      git(['-C', publicWork, 'commit', '-q', '-m', 'public docs']);
+      const publicSha = git(['-C', publicWork, 'rev-parse', 'HEAD']).trim();
+      git(['-C', publicWork, 'push', '-q', publicOrigin, 'main']);
+      git(['init', '-q', superDir]);
+      writeFileSync(join(superDir, 'root.txt'), 'root\n');
+      writeFileSync(join(superDir, '.gitmodules'), [
+        '[submodule "docs/public"]',
+        '\tpath = docs/public',
+        `\turl = ${pathToFileURL(publicOrigin).href}`,
+        '\tbranch = main',
+        '[submodule "docs/internal"]',
+        '\tpath = docs/internal',
+        `\turl = ${pathToFileURL(join(tmp, 'unreachable-private.git')).href}`,
+        '\tbranch = main',
+        '\tupdate = none',
+        '',
+      ].join('\n'));
+      git(['-C', superDir, 'add', 'root.txt', '.gitmodules']);
+      git(['-C', superDir, 'update-index', '--add', '--cacheinfo', `160000,${publicSha},docs/public`]);
+      git(['-C', superDir, 'update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},docs/internal`]);
+      git(['-C', superDir, 'commit', '-q', '-m', 'superproject with unreachable private submodule']);
+      git(['clone', '-q', '--recurse-submodules', '--shallow-submodules', pathToFileURL(superDir).href, cloneDir]);
+      assert.equal(readFileSync(join(cloneDir, 'docs/public/README.md'), 'utf8'), '# Public docs\n');
+      assert.equal(existsSync(join(cloneDir, 'docs/internal/README.md')), false);
+      assert.equal(existsSync(join(cloneDir, 'docs/internal/.git')), false);
+      assert.equal(git(['-C', cloneDir, 'status', '--porcelain']), '');
+      const submoduleStatus = git(['-C', cloneDir, 'submodule', 'status']);
+      const publicLine = submoduleStatus.split('\n').find((line) => line.includes(' docs/public'));
+      const internalLine = submoduleStatus.split('\n').find((line) => line.includes(' docs/internal'));
+      assert.ok(publicLine && !publicLine.startsWith('-'), `docs/public should be initialized: ${submoduleStatus}`);
+      assert.ok(internalLine && internalLine.startsWith('-'), `docs/internal should be skipped: ${submoduleStatus}`);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
     }
   });
 

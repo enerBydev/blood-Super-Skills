@@ -34,6 +34,10 @@
       "Native UI and Terminal UI"
     ],
     [
+      "tui",
+      "Terminal UI"
+    ],
+    [
       "perf",
       "Performance and Profiling"
     ],

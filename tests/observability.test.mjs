@@ -30,6 +30,7 @@ import {
 } from '../tools/observability/bench.mjs';
 import { listTraceRuns, lastTraceRun, readTraceRun } from '../tools/observability/trace.mjs';
 import { runReport } from '../tools/observability/report.mjs';
+import { runPipeline } from '../tools/observability/pipeline.mjs';
 import { handleMessage } from '../mcp/server.mjs';
 
 const root = P.root;
@@ -53,14 +54,14 @@ function makeFixture(t, { generatedAt = FIXED_GENERATED_AT } = {}) {
     bundle: 'blood-super-skills',
     bundleVersion: '0.1.0',
     generatedAt,
-    bloodLatest: 'v0.0.28',
+    bloodLatest: 'v0.0.30',
     counts: { sources: 1, files: 1, bytes: 120, releases: 0, advisories: 0 },
     sources: [{ id: 'blood-core', repo: 'anomalyco/blood', branch: 'dev', treeSha, fileCount: 1, bytes: 120, community: false }],
   }, null, 2) + '\n');
   writeRel(dir, 'shared/source-lock.json', JSON.stringify({
     schema: 1,
     generatedAt,
-    bloodLatest: 'v0.0.28',
+    bloodLatest: 'v0.0.30',
     sources: {
       'blood-core': {
         id: 'blood-core',
@@ -319,6 +320,42 @@ describe('observability library', () => {
     const spacedError = sanitizeError(new Error('cannot read /home/alice/My Secret File.pdf and /etc'));
     assert.equal(spacedError, 'cannot read <path> and <path>');
 
+    const uncPath = String.raw`\\server\share\My Secret File.pdf`;
+    for (const [input, expected] of [
+      ['failed /home/alice/My Secret Folder', 'failed <path>'],
+      ['failed /tmp/my folder name', 'failed <path>'],
+      ['failed /opt/My Data Folder/2026 Reports', 'failed <path>'],
+      ['failed /home/alice/My Secret Folder and /tmp/other', 'failed <path> and <path>'],
+      ['failed /home/alice/My Secret Folder, then error', 'failed <path>, then error'],
+      ['failed /home/alice/My Secret Folder with permission', 'failed <path> with permission'],
+      ['failed /home/alice/My Secret Folder while reading config.json', 'failed <path> while reading config.json'],
+      ['failed /home/alice/My Secret Folder reading config.json', 'failed <path> reading config.json'],
+      ['failed /etc reading config.json', 'failed <path> reading config.json'],
+      ['open /etc reading config.json', 'open <path> reading config.json'],
+      ['failed /secret reading config.json', 'failed <path> reading config.json'],
+      ['read /tmp/foo (copy).md', 'read <path>'],
+      ['failed /tmp/foo (copy)/bar (final).md, next', 'failed <path>, next'],
+      ['read /tmp/a,b/file.md; next', 'read <path>; next'],
+      ['open /tmp/a, /tmp/b', 'open <path>, <path>'],
+      ['failed /home/alice/file.md, next', 'failed <path>, next'],
+      ['error at (/home/alice/My Secret File.pdf)', 'error at (<path>)'],
+      ['see /tmp/my folder/v1.2 report final', 'see <path>'],
+      [`cannot open ${uncPath} and /etc`, 'cannot open <path> and <path>'],
+      [`unknown command: "${uncPath}"`, 'unknown command: "<path>"'],
+      [`error at (${uncPath})`, 'error at (<path>)'],
+    ]) {
+      assert.equal(sanitizeText(input), expected, input);
+    }
+    assert.ok(sanitizeText('failed /etc reading config.json').includes('reading config.json'));
+    assert.equal(
+      sanitizeError(new Error(`cannot open ${uncPath} or /tmp/my folder/v1.2 report final`)),
+      'cannot open <path> or <path>',
+    );
+    assert.equal(
+      sanitizeError(new Error('cannot open /home/alice/My Secret Folder with permission')),
+      'cannot open <path> with permission',
+    );
+
     const attrs = sanitizeAttrs({
       query: 'raw attr query',
       path: '/tmp/private/file.txt',
@@ -336,6 +373,69 @@ describe('observability library', () => {
     assert.ok(!JSON.stringify(attrs).includes('supersecret'));
     assert.ok(!JSON.stringify(attrs).includes('raw attr query'));
     assert.ok(!JSON.stringify(attrs).includes('hidden-value'));
+  });
+
+  test('pipeline errors and CLI stderr sanitize punctuation, UNC and version-like paths', async (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-obs-paths-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const uncPath = String.raw`\\server\share\My Secret File.pdf`;
+    let tick = 1000;
+    let id = 0;
+    const obs = createObservability({ dir, now: () => tick, id: () => `p-${++id}` });
+    const result = await runPipeline({
+      steps: ['boom'],
+      root,
+      obs,
+      extraSteps: {
+        boom: () => {
+          throw new Error(`failed /tmp/foo (copy).md and ${uncPath} and /etc reading config.json`);
+        },
+      },
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.steps[0].errors[0], 'failed <path> and <path> and <path> reading config.json');
+    const rendered = JSON.stringify(result);
+    for (const leaked of ['/tmp/foo', 'copy).md', 'server', 'My Secret', 'File.pdf', '/etc']) {
+      assert.ok(!rendered.includes(leaked), `pipeline result leaked ${leaked}: ${rendered}`);
+    }
+    const traceRaw = allTraceText(dir);
+    for (const leaked of ['/tmp/foo', 'server', 'My Secret', 'File.pdf', '/etc']) {
+      assert.ok(!traceRaw.includes(leaked), `pipeline traces leaked ${leaked}`);
+    }
+
+    const obsEnv = mkdtempSync(join(tmpdir(), 'bloodlang-obs-cli-paths-'));
+    t.after(() => rmSync(obsEnv, { recursive: true, force: true }));
+    const env = { BLOODLANG_OBSERVABILITY_DIR: obsEnv };
+    const uncRun = runCli([`failed ${uncPath}`], env);
+    assert.equal(uncRun.status, 2);
+    for (const leaked of ['server', 'share', 'My Secret', 'File.pdf']) {
+      assert.ok(!uncRun.stderr.includes(leaked), `UNC stderr leaked ${leaked}: ${uncRun.stderr}`);
+    }
+    assert.match(uncRun.stderr, /unknown command: failed <path>/);
+    const versionRun = runCli(['/tmp/my folder/v1.2 report final'], env);
+    assert.equal(versionRun.status, 2);
+    for (const leaked of ['/tmp/my', 'v1.2', 'report final']) {
+      assert.ok(!versionRun.stderr.includes(leaked), `version path stderr leaked ${leaked}: ${versionRun.stderr}`);
+    }
+    assert.match(versionRun.stderr, /unknown command: <path>/);
+    const bareRun = runCli(['failed /etc reading config.json'], env);
+    assert.equal(bareRun.status, 2);
+    assert.match(bareRun.stderr, /unknown command: failed <path> reading config\.json/);
+    assert.ok(!bareRun.stderr.includes('/etc'));
+    const parenRun = runCli(['read /tmp/foo (copy)/bar.md, next'], env);
+    assert.equal(parenRun.status, 2);
+    assert.ok(!parenRun.stderr.includes('copy'));
+    assert.match(parenRun.stderr, /unknown command: read <path>, next/);
+    const folderRun = runCli(['failed /home/alice/My Secret Folder'], env);
+    assert.equal(folderRun.status, 2);
+    for (const leaked of ['/home/alice', 'Secret Folder']) {
+      assert.ok(!folderRun.stderr.includes(leaked), `folder path stderr leaked ${leaked}: ${folderRun.stderr}`);
+    }
+    assert.match(folderRun.stderr, /unknown command: failed <path>/);
+    const folderConnectorRun = runCli(['failed /home/alice/My Secret Folder while reading config.json'], env);
+    assert.equal(folderConnectorRun.status, 2);
+    assert.ok(!folderConnectorRun.stderr.includes('Secret Folder'));
+    assert.match(folderConnectorRun.stderr, /unknown command: failed <path> while reading config\.json/);
   });
 
   test('writes are best-effort when the observability directory is unwritable', (t) => {
@@ -993,9 +1093,10 @@ describe('report', () => {
     assert.equal(parsed.eval.fail, 0);
     assert.equal(parsed.eval.routing.total, routingCount);
     assert.equal(parsed.eval.golden.total, goldenCount);
-    assert.equal(parsed.provenance.lockedSources, 16);
-    assert.equal(parsed.provenance.manifestSources, 16);
-    assert.equal(parsed.provenance.counts.files, 491);
+    const currentManifest = readJson(P.manifest);
+    assert.equal(parsed.provenance.lockedSources, Object.keys(readJson(P.lock).sources).length);
+    assert.equal(parsed.provenance.manifestSources, currentManifest.sources.length);
+    assert.equal(parsed.provenance.counts.files, currentManifest.counts.files);
     assert.equal(parsed.provenance.provenanceDocument, true);
     assert.ok(parsed.provenance.index.sections > 2000);
     assert.deepEqual(Object.keys(parsed.pillars), ['monitor', 'measure', 'trace', 'observe', 'test']);

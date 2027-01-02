@@ -30,12 +30,12 @@ Bleed is free and needs no account. Your files stay on your computer, in browser
     <td width="50%" valign="top">
       <img src="web/public/img/shot-design-1440.webp" alt="Design mode: a recorder app with its card grid selected." width="100%"><br>
       <b>Design</b><br>
-      Auto layout and CSS Grid, components, variable modes, pen, bend, and knife tools, live booleans, and prototypes with Morph.
+      Auto layout and CSS Grid, components, variable modes, pen, bend, and knife tools, live booleans, gradient meshes, image tracing, and prototypes with Morph.
     </td>
     <td width="50%" valign="top">
       <img src="web/public/img/shot-photo-1440.webp" alt="Photo mode: four graded car images with a histogram and a Curves adjustment." width="100%"><br>
       <b>Photo</b><br>
-      Selections, masks, brushes, healing, liquify, 52 non-destructive adjustments and filters, 3D LUTs, and background removal that runs on your GPU.
+      Selections, masks, brushes, healing, liquify, 52 non-destructive adjustments and filters, 3D LUTs, and background removal that runs on your GPU. Develop adds curves, color wheels, perspective, and masks, and Library keeps ratings, albums, and batch export.
     </td>
   </tr>
   <tr>
@@ -54,11 +54,11 @@ Bleed is free and needs no account. Your files stay on your computer, in browser
 
 | | |
 |---|---|
-| **Opens** | `.bleed`, `.fig`, `.psd`, `.svg`, HTML, and images |
-| **Exports** | `.bleed`, layered PSD, SVG, PDF, PNG, JPG, and WebP |
+| **Opens** | `.bleed`, `.fig`, `.psd`, `.pdf`, `.ai`, `.eps`, `.dxf`, `.svg`, HTML, images, `.dng`, and some `.arw` and `.cr2` RAW files |
+| **Exports** | `.bleed`, layered PSD, SVG, PDF, PDF/X (beta), `.ai`, EPS, DXF, PNG, JPG, and WebP |
 | **Fonts** | 4,437 families you can search by feeling, plus installed fonts and any `.woff2` |
 | **Renderer** | WebGPU, with a WebGL2 fallback |
-| **Size** | 3.4 MiB for the whole editor, compressed with Brotli |
+| **Size** | 5.50 MiB for the core editor, compressed with Brotli (optional workers load on demand) |
 
 ## Work with an agent
 
@@ -80,7 +80,7 @@ Then, in the editor, choose **Agents → Connect agent** and give your agent the
 - **You set the access.** Read, comment, or edit, for 15 minutes to 24 hours. The default is 4 hours.
 - **It sees what it made.** Renders can number every layer, with an ID and a box for each.
 - **You can take it back.** Undo a whole agent turn in one click.
-- **It has the full tool.** 83 document tools, 7 project tools, and 325 RPC commands. 157 design rules check an agent's work and never apply to people.
+- **It has the full tool.** 105 document tools, 7 project tools, and 623 RPC commands. 157 design rules check an agent's work and never apply to people.
 
 To work without a browser open, use `bleed mcp` from the [command line](#command-line). The agent skill is in [`skills/bleed-design/SKILL.md`](skills/bleed-design/SKILL.md).
 
@@ -116,6 +116,8 @@ bleed --file poster.bleed unpack --out poster   # unpack to a folder you can com
 bleed pack --dir poster -o poster-copy.bleed    # and pack it again
 bleed share poster.bleed                        # get a link
 bleed mcp                                       # local MCP server for an agent
+bleed --catalog lib.db init                     # create a photo library
+bleed --catalog lib.db import photos            # add a folder of photos to it
 ```
 
 Renders use WebGPU and real fonts when Chrome is installed, and a CPU renderer when it isn't. `bleed --help` lists everything else.

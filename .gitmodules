@@ -1,6 +1,9 @@
 [submodule "docs/public"]
 	path = docs/public
 	url = https://github.com/enerBydev/blood-Super-Skills-docs.git
+	branch = main
 [submodule "docs/internal"]
 	path = docs/internal
 	url = git@github.com:enerBydev/blood-Super-Skills-docs-internal.git
+	branch = main
+	update = none

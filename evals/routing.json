@@ -436,6 +436,42 @@
     {
       "task": "crear un paquete para mi proyecto Blood",
       "expect": "bloodlang-cli"
+    },
+    {
+      "task": "proof of concept novel",
+      "expect": "bloodlang"
+    },
+    {
+      "task": "liveness probe kubernetes",
+      "expect": "bloodlang"
+    },
+    {
+      "task": "linearizable database rust",
+      "expect": "bloodlang"
+    },
+    {
+      "task": "create a package in java",
+      "expect": "bloodlang"
+    },
+    {
+      "task": "telemetry spans/logging metrics tracing",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "telemetry spans",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "logging metrics tracing",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "add spans and metrics to Blood telemetry",
+      "expect": "bloodlang-language"
+    },
+    {
+      "task": "create a package in java for my Blood library",
+      "expect": "bloodlang-cli"
     }
   ]
 }
