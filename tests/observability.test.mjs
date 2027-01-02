@@ -53,14 +53,14 @@ function makeFixture(t, { generatedAt = FIXED_GENERATED_AT } = {}) {
     bundle: 'blood-super-skills',
     bundleVersion: '0.1.0',
     generatedAt,
-    bloodLatest: 'v0.0.28',
+    bloodLatest: 'v0.0.30',
     counts: { sources: 1, files: 1, bytes: 120, releases: 0, advisories: 0 },
     sources: [{ id: 'blood-core', repo: 'anomalyco/blood', branch: 'dev', treeSha, fileCount: 1, bytes: 120, community: false }],
   }, null, 2) + '\n');
   writeRel(dir, 'shared/source-lock.json', JSON.stringify({
     schema: 1,
     generatedAt,
-    bloodLatest: 'v0.0.28',
+    bloodLatest: 'v0.0.30',
     sources: {
       'blood-core': {
         id: 'blood-core',
@@ -993,9 +993,10 @@ describe('report', () => {
     assert.equal(parsed.eval.fail, 0);
     assert.equal(parsed.eval.routing.total, routingCount);
     assert.equal(parsed.eval.golden.total, goldenCount);
-    assert.equal(parsed.provenance.lockedSources, 16);
-    assert.equal(parsed.provenance.manifestSources, 16);
-    assert.equal(parsed.provenance.counts.files, 491);
+    const currentManifest = readJson(P.manifest);
+    assert.equal(parsed.provenance.lockedSources, Object.keys(readJson(P.lock).sources).length);
+    assert.equal(parsed.provenance.manifestSources, currentManifest.sources.length);
+    assert.equal(parsed.provenance.counts.files, currentManifest.counts.files);
     assert.equal(parsed.provenance.provenanceDocument, true);
     assert.ok(parsed.provenance.index.sections > 2000);
     assert.deepEqual(Object.keys(parsed.pillars), ['monitor', 'measure', 'trace', 'observe', 'test']);

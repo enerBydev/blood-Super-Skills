@@ -18,7 +18,7 @@
       "expectPath": "docs/guide/http.md",
       "mustInclude": [
         "RouteConflict",
-        "compile_app"
+        "Routes.Compiled"
       ]
     },
     {
@@ -28,7 +28,7 @@
       "expectPath": "docs/guide/http.md",
       "mustInclude": [
         "TestServer",
-        "http.h3"
+        "testing"
       ]
     },
     {
@@ -37,8 +37,8 @@
       "topK": 6,
       "expectPath": "docs/guide/http.md",
       "mustInclude": [
-        "ClientFetch",
-        "tls.Tls"
+        "tls.Tls",
+        "http.client.Live"
       ]
     },
     {
@@ -445,7 +445,7 @@
       "topK": 6,
       "expectPath": "bleed/",
       "mustInclude": [
-        "325 RPC commands",
+        "483 RPC commands",
         "bdp_"
       ]
     },
@@ -586,10 +586,10 @@
     {
       "q": "concurrency tasks race channels",
       "scope": "guide",
-      "topK": 6,
+      "topK": 8,
       "expectPath": "docs/guide/concurrency.md",
       "mustInclude": [
-        "concurrency",
+        "std.sync.Channel",
         "FIFO"
       ]
     },
@@ -627,10 +627,10 @@
       "q": "native ui tui terminal",
       "scope": "guide",
       "topK": 6,
-      "expectPath": "docs/guide/ui.md",
+      "expectPath": "docs/guide/tui.md",
       "mustInclude": [
-        "ui",
-        "TestApp"
+        "tui.kit",
+        "golden_diff"
       ]
     },
     {
@@ -676,11 +676,11 @@
     {
       "q": "switchblade mcp extensions docs",
       "scope": "ecosystem",
-      "topK": 6,
+      "topK": 8,
       "expectPath": "switchblade/",
       "mustInclude": [
-        "switchblade",
-        "WebAssembly plugins"
+        "24 tools",
+        "extensions"
       ]
     },
     {

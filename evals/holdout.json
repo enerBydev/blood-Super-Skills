@@ -51,8 +51,8 @@
       "topK": 6,
       "expectPath": "docs/guide/http.md",
       "mustInclude": [
-        "RouterBuilder",
-        "RouteConflict"
+        "RouteConflict",
+        "Routes.Compiled"
       ]
     },
     {

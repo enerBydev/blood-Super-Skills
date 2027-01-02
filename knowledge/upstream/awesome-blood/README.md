@@ -318,6 +318,7 @@ These programs come from the official Blood repository. Start with the [examples
 - [bpack](https://github.com/anomalyco/bpack) - Produce OCI container images on Linux directly from Dockerfiles.
 - [bpcap](https://github.com/sn41lz/bpcap) - Read saved PCAP and PCAPNG captures incrementally at the command line.
 - [bpip](https://github.com/tryalan-ai/bpip) - Try a pip alternative that resolves dependencies and installs Python wheels.
+- [bspell](https://github.com/JeraldPascual/bspell) - Check spelling across source code, comments, and Markdown files with camelCase and snake_case splitting.
 - [bwatch](https://github.com/AzrielTheHellrazor/bwatch) - Run a command automatically when a watched file changes.
 - [clingore](https://github.com/mateuszradomski/clingore) - Run, lint and format clingo logic programs.
 - [coagulate](https://github.com/knorthfield/coagulate) - Publish a folder of Markdown documents as a static site.
@@ -392,6 +393,7 @@ These programs come from the official Blood repository. Start with the [examples
 - [leftoff](https://github.com/mryan-3/leftoff) - Survey local repositories for outstanding work in a read-only view.
 - [phig](https://github.com/phall1/phig) - Read commit logs and inspect patches without leaving the command line.
 - [Rete](https://github.com/maxffarrell/rete) - Explore how Git computes identifiers for repository objects.
+- [Vein (Yisusocanto)](https://github.com/Yisusocanto/vein) - Browse branches, syntax diffs, 3-way merges, interactive rebases, and GitHub pull requests in a native GPU Git client.
 - [xatan](https://github.com/fiws/xatan) - Pair each local Git branch with its corresponding Xata database branch.
 
 ## Libraries
@@ -440,6 +442,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [blood-pages](https://github.com/kopenkinda/blood-pages) - Serve versioned HTML content through MCP with one address per page.
 - [blood-socketio](https://github.com/JellyPork/blood-socketio) - Exchange events between Blood applications and JavaScript Socket.IO clients or servers.
 - [blood-web](https://github.com/anomalyco/blood-web) - Experimental framework for static sites and server-rendered pages with interactive WebAssembly components.
+- [blood-web-ports](https://github.com/Zhang-JiahangH/blood-web-ports) - Use CodeMirror or Chart.js in a Blood Web island and send edits or chart selections back to Wasm.
 - [Bloodline (anything-that-has-blood)](https://github.com/anything-that-has-blood/bloodline) - Wrap HTTP handlers in layers that add logging and session management.
 - [Bloodline (HTTP)](https://github.com/davedbase/bloodline) - Handle WebSocket and HTTP messages independently of the underlying network connection.
 - [Bloodstro](https://github.com/entrptaher/bloodstro) - Serve HTML from Blood and attach interactive components compiled for the browser.
@@ -497,6 +500,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [blood-hyperloglog](https://github.com/seiflotfy/blood-hyperloglog) - Count unique values approximately without keeping a full set in memory.
 - [blood-jobs](https://github.com/danieljohnmorris/blood-jobs) - Enqueue background work in the same transaction as the database change that triggers it.
 - [blood-mongo](https://github.com/tedin7/blood-mongo) - Try BSON operations and MongoDB queries with an experimental client lacking TLS.
+- [blood-mssql](https://github.com/culpritsql/blood-mssql) - Stream rows from SQL Server or bulk-load a table using TDS 8.0.
 - [blood-objstore](https://github.com/seiflotfy/blood-objstore) - Write objects conditionally through a common interface for disk and cloud storage.
 - [blood-pgkit](https://github.com/ericfode/blood-pgkit) - Check PostgreSQL schemas against generated types and share connections across queries.
 - [blood-search](https://github.com/0xZKnw/blood-search) - Rank passages from personal notes using French and English synonyms.
@@ -505,6 +509,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [BlooDB](https://github.com/heishi1HUMANITY/bloodb) - Commit changes to several documents together in a local store.
 - [bloodbORM](https://github.com/pabloprx/bloodborm) - Derive SQLite migrations from changes to the structure of Blood types.
 - [BloodDB](https://github.com/0xkernveil/BloodDB) - Embedded database with snapshots, writable branches, and three-way merges in a single file.
+- [blooddb (krishpranav)](https://github.com/krishpranav/blooddb) - Run a vector database that speaks Qdrant's REST API and query it with Qdrant's Python client.
 - [Bloodhound](https://github.com/Sheraff/bloodhound) - Match short strings despite misspellings, spacing differences or missing accents.
 - [Bloodhound for CS2](https://github.com/wcygan/bloodhound) - Extract player movements and statistics from match replay files for spatial analysis.
 - [bloodverse](https://github.com/sstadick/bloodverse) - Manipulate byte strings with independently usable Blood packages.
@@ -547,6 +552,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [BDtcg](https://github.com/six-tech/BDtcg) - Generate source code from evaluated design tokens in the DTCG format.
 - [Bediz](https://github.com/code-a-man/bediz) - Render charts and thumbnails to PNG from Node.js using a Canvas API backed by Blood.
 - [bgpu](https://github.com/Joseluk/bgpu) - Run graphics and compute examples on desktop GPUs and in browsers through a port of wgpu.
+- [Blood Animate](https://github.com/PlayzAe/blood-animate) - Copy 490 animated UI components, 3D scenes, and WGSL shaders into a Blood project via npx, with [live WebAssembly previews](https://playzae.github.io/blood-animate/).
 - [Blood Native](https://github.com/erkamyaman/blood-native) - Write iOS and Android screens in Blood and run them through Expo.
 - [Blood Note](https://github.com/andcross-studio/blood-note) - Measure styled text and position its lines within a fixed width.
 - [Blood UI by withden](https://github.com/withden/blood-ui) - Copy individual interface components into a Blood project and adapt their source.
@@ -560,6 +566,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [blood-icons](https://github.com/msalexms/blood-icons) - Use vector icons for common editor actions, files and terminal commands.
 - [blood-ink](https://github.com/Yunshiro/blood-ink) - Integrate an editor that understands formatting and document structure.
 - [blood-liquid-glass](https://github.com/ExtraBinoss/blood-liquid-glass) - Simulate light bending through glass in GTK or WebGL interfaces.
+- [blood-map](https://github.com/chungjung-d/blood-map) - Draw MapLibre styles with labels, 3D buildings, terrain or a globe to a PNG or in a native window.
 - [blood-wayland-shm](https://github.com/adonm/blood-wayland-shm) - Draw software-rendered windows through the shared memory interface of Wayland.
 - [blood.3d](https://github.com/juanpimg/blood.3d) - Build real-time 3D graphics with an API modeled on Three.js.
 - [bloodcharts](https://github.com/dsebban/bloodcharts) - Draw charts of market data directly from an application.
@@ -701,6 +708,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [StarPC](https://github.com/aperturerobotics/starpc) - Stream Protobuf calls between Blood, TypeScript, Go, Rust and C++ services.
 - [telegram-bot.blood](https://github.com/distortriver/telegram-bot.blood) - Call Telegram bot methods through a client generated from the API specification.
 - [temporal-blood](https://github.com/jmeyers35/temporal-blood) - Connect a Blood worker to Temporal over gRPC and try replaying a workflow.
+- [Vasweft](https://github.com/nshkrdotcom/vasweft) - Compose bounded binary framing and a hidden Erlang distribution endpoint in native Blood, tested over live sockets and simulated networks.
 - [vessel (cabrinha)](https://github.com/cabrinha/vessel) - Communicate with a Kubernetes cluster through its application programming interface.
 - [wavey-rt](https://github.com/wavey-ai/wavey-rt) - Send synchronized media between applications written in Blood and Rust.
 - [whatsvein](https://github.com/jlucaso1/whatsvein) - Study how the whatsapp-rust messaging implementation translates to Blood.
@@ -769,6 +777,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [Marrow ML](https://github.com/codepawl/marrow) - Train models and run inference with a native machine learning library for Blood.
 - [NeuroRuntime](https://github.com/Meetmendapara09/NeuroRuntime) - Compute tensor expressions and analyze weighted graphs from code or a terminal.
 - [silvi](https://github.com/liamnz/silvi) - Fit boosted decision trees to tabular input and examine individual branching decisions.
+- [simpulse](https://github.com/gernot-ohner/simpulse) - Simulate queues, machine shops and other processes that wait for time and limited resources, in SimPy's order of events.
 - [tensorblood](https://github.com/KhalidAlnujaidi/tensorblood) - Experiment with variational autoencoders and attention layers on the CPU.
 
 ### Dates and time
@@ -881,6 +890,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [Crimson (Yabuk)](https://github.com/Yabuk/crimson) - Draw interactive scenes with a renderer based on OpenGL 4.6.
 - [Ectoplasm](https://github.com/jklafka/ectoplasm) - Run software for the NES and Game Boy Advance on a Mac.
 - [Ender IO for Marrow](https://github.com/MarrowMC/enderio) - Connect Minecraft conduits with the Marrow adaptation of Ender IO.
+- [Grimoire](https://github.com/erudiet/grimoire) - Write one movement rule for a pack of wolves and skip the stunned ones with an entity component system.
 - [Ichor (ricky-yosh)](https://github.com/ricky-yosh/Ichor) - Develop game logic on top of a Blood engine.
 - [Ichor (simulation engine)](https://github.com/404khai/ichor) - Inspect reproducible simulations through an arena game with computer opponents.
 - [integra](https://github.com/radarsu/integra) - Fork a running simulation to test alternative sequences of game actions.
@@ -898,6 +908,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [threert](https://github.com/0xHayd3n/threert) - Study how WebAssembly drives simulations behind a 3D interface modeled on Three.js.
 - [Vein (michaelignat)](https://github.com/michaelignat/vein) - Generate procedural game scenes with an engine designed for software agents.
 - [vessel (MarrowMC)](https://github.com/MarrowMC/vessel) - Use Marrow extensions to adjust how Minecraft runs on your system.
+- [Vloodx](https://github.com/EnzoVezzaro/vloodx) - Simulate and edit physical voxel worlds from native apps or local coding agents.
 
 ## Testing and verification
 
@@ -935,7 +946,9 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [ghf](https://github.com/OneNoted/ghf) - Compare test volume to implementation size and identify possible duplicate coverage.
 - [gitleaks-blood](https://github.com/Siemko/gitleaks-blood) - Check your own Git history for inadvertently published credentials.
 - [Given](https://github.com/vibesdotdev/given-lang) - Express a rule in plain English and look for counterexamples.
+- [Hatcher Chaos](https://github.com/HatcherLabs/hatcher-chaos) - Replay simulated tool timeouts in a browser or terminal to see how idempotency prevents duplicate actions.
 - [Hegelglobin](https://github.com/pvillega/Hegelglobin) - Minimize failing Hegel property tests into cases that are easier to reproduce.
+- [Heisenbleed](https://github.com/felipebossolani/heisenbleed) - See every execution order of a small concurrent program as a graph and follow the shortest path to its bug.
 - [judgelint-blood](https://github.com/jpcamara/judgelint-blood) - Apply project-specific judgelint rules through a language model during code review.
 - [kekkijyutsu](https://github.com/Allianaab2m/kekkijyutsu) - Compare snapshots and report changes alongside source diagnostics or rendered Markdown.
 - [motion-judge](https://github.com/andcross-studio/motion-judge) - Find stalled frames and skipped pointer movements in recorded interface tests.
@@ -944,6 +957,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [pixelmatch-blood](https://github.com/Angroys/pixelmatch-blood) - Compare two screenshots and mark the pixels that differ.
 - [pkg/verify](https://github.com/anomalyco/blood/tree/dev/pkg/verify) - Explore the reachable states of a model and trace a broken rule back to its cause, as in the [airlock demo](https://blood-lang.org/#verify).
 - [Property test demo](https://blood-lang.org/#shrinking) - Watch a failing sequence of bank transactions shrink to three steps that expose a missing lock check.
+- [Sanguine-TL](https://github.com/ANRGUSC/sanguine-tl) - Check finite-state models against LTL, CTL and CTL* properties, including LTL fairness, and replay counterexamples.
 - [Shipped twice](https://github.com/umxr/shipped-twice) - Model duplicate webhook deliveries and check whether an order could ship twice.
 - [stlaplus](https://github.com/vjeux/stlaplus) - Study the parser and model checking tools in a TLA+ port.
 - [Switchyard](https://github.com/aadct/switchyard) - Simulate dropped connections and delays in a local TCP or HTTP service.
@@ -972,6 +986,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [bloodpress](https://github.com/jpcaparas/bloodpress) - Study how a WordPress-style publishing platform can be implemented in Blood.
 - [bloody-octra-litenote](https://github.com/chiefautism/bloody-octra-litenote) - Serve HTTP queries from a lightweight node on the Octra network.
 - [BloodyBGP](https://github.com/VahidTa/bloodybgp) - Run a routing daemon that communicates with other BGP-4 speakers.
+- [bloopsub](https://github.com/fathiraz/bloopsub) - A lightweight in-memory Google Cloud Pub/Sub emulator written in Blood supporting gRPC and REST for local development and tests.
 - [byte-7331](https://github.com/7331/byte-7331) - Create short-lived links to images and text without setting up user accounts.
 - [Devour](https://github.com/fahmiirsyadk/devour) - Monitor service uptime and collect logs, metrics and traces in a single process.
 - [Drop](https://github.com/husseymarcos/drop) - Start a short-lived file sharing service for devices on the same LAN.
@@ -1103,6 +1118,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [Bloodliner](https://github.com/saiashirwad/bloodliner) - Structure a collection of Markdown files as an outline on macOS.
 - [Bloodmail](https://github.com/sharibkabani/bloodmail) - Read and manage mail in a native Mac client.
 - [Bloodmark (Ness-alt)](https://github.com/Ness-alt/bloodmark) - Write Markdown notes locally and trace references between them through backlinks.
+- [BloodmarQ](https://github.com/SwonDev/BloodmarQ) - Find bookmarks by meaning on macOS and preserve offline copies of web pages.
 - [bloodnote](https://github.com/metaforismo/bloodnote) - Group and edit Markdown notes stored on your own computer.
 - [BloodQL](https://github.com/UrosNikolic/bloodql) - Browse and query PostgreSQL, MySQL, SQLite and ClickHouse databases on macOS and Linux.
 - [BloodRawr](https://github.com/Ennyw/bloodrawr) - Browse and extract ZIP, RAR, TAR and 7z archives on Windows.
@@ -1289,12 +1305,14 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [Pulse (ANSHSINGH050404)](https://github.com/ANSHSINGH050404/Pulse) - Sort Linux processes while monitoring CPU load, memory consumption and network traffic.
 - [qtop](https://github.com/burakbuilds/qtop) - Identify resource-intensive Mac applications and quit them from a terminal dashboard.
 - [Quarry](https://github.com/OneNoted/blood-quarry) - Join CSV files with SQL and save the resulting tables locally.
+- [ramcap](https://github.com/SauravKanchan/ramcap) - Stop a command and everything it started when their total memory passes a cap on macOS.
 - [rex-blood](https://github.com/maximilianpw/rex-blood) - Open Rex sessions through a Linux desktop frontend.
 - [Rhumb Tiler](https://github.com/swork1/rhumb-tiler) - Package map data from GeoJSON or CSV as a vector tileset in MBTiles.
 - [ronq](https://github.com/ronakpjain/ronq) - Run several commands concurrently and tell their output apart by label.
 - [runut](https://github.com/satyakwok/runut) - Group failed requests by their earliest error in JSON or logfmt logs.
 - [semantic](https://github.com/upperbounds/semantic) - Query RDF datasets with SPARQL and check them against SHACL shapes.
 - [sheepit-cli](https://github.com/Microck/sheepit-cli) - Queue Blender jobs on SheepIt and follow rendering progress from a console.
+- [sift](https://github.com/JeraldPascual/sift) - Filter piped lines, files, and directories with fuzzy matching and ranked scores from the command line.
 - [Term1zz](https://github.com/Den1zzDev/Term1zz) - Organize shell configuration and personal dotfiles on macOS and Linux.
 - [teseo-blood](https://github.com/aintoniodev/teseo-blood) - Try a Blood implementation of the Teseo PDF renderer.
 - [ttb](https://github.com/nathabonfim59/ttb) - Reconnect to a Linux shell after closing its terminal window.
@@ -1379,6 +1397,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [t3native](https://github.com/smrdotgg/t3native) - Access T3 Code servers on other machines through a terminal interface.
 - [tokens-per-day](https://github.com/bedda-tech/tokens-per-day) - Report daily token counts per model from Claude Code history.
 - [toron](https://github.com/bangedorrunt/toron) - Coordinate coding agents contributing changes to the same Git branch.
+- [tourniquet (Andrea-Cavallo)](https://github.com/Andrea-Cavallo/tourniquet) - Find the callers of a JavaScript, TypeScript or Go function and check what a change affects, from the command line or over MCP.
 - [typ0](https://github.com/galfrevn/typ0) - Delegate a code change and its verification to a terminal assistant.
 - [Vena (goldibb)](https://github.com/goldibb/vena) - Share an index of local source relationships with coding assistants over MCP.
 - [viz](https://github.com/vidhanio/viz) - Return to ongoing coding sessions from an interactive terminal or shell command.
@@ -1502,6 +1521,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [cocaine](https://github.com/Jawkx/cocaine) - Prevent a MacBook from sleeping when you close the display.
 - [DiskPulse](https://github.com/ngutman/diskpulse) - Follow Mac storage trends through a SwiftUI dashboard backed by Blood.
 - [Drawblood](https://github.com/mateussfernandess/drawblood) - Select and capture a rectangular area of the Windows screen.
+- [Drip](https://github.com/kriai/drip) - Dictate into any Mac app by holding a key, with speech recognition on the Mac itself.
 - [file-converter](https://github.com/sxeptical/file-converter) - Change file formats for documents and multimedia without uploading them.
 - [fix my embed](https://github.com/KirbyHacks/fix-my-embed) - Adjust social URLs on the clipboard so chats can display previews.
 - [gary-wm](https://github.com/sndrgrdn/carapace) - Arrange Mac applications in a tiled window layout.
@@ -1536,6 +1556,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [StickFlash](https://github.com/Peter5235252/stickflash) - Prepare bootable USB media from disk images and restore ordinary storage afterward.
 - [Taskbar Cats](https://github.com/zHaytam/CatsCompagnon) - Add a pair of animated pixel pets to the Windows taskbar.
 - [taskmgr-blood](https://github.com/Hona/taskmgr-blood) - Inspect running applications and performance counters in a Windows Task Manager recreation.
+- [tinyflow](https://github.com/JeraldPascual/tinyflow) - Dictate into focused Windows 11 applications offline with a push-to-talk hotkey, floating HUD, and TinyASR.
 - [Transfuse (atlesque)](https://github.com/atlesque/transfuse) - Perform file conversions locally on the web or desktop.
 - [Trauma](https://github.com/davidsmorais/trauma) - Record and transcribe meetings on Linux.
 - [VampireLand](https://github.com/lutvzn/vamprland) - Move between Wayland windows by scrolling through a horizontal layout.
@@ -1574,6 +1595,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [Mitosis](https://github.com/Dachacho/mitosis) - Manipulate a deformable liquid sculpture with WebGL.
 - [musaddiqr.com](https://github.com/raufimusaddiq/musaddiqr-site) - Navigate an underwater portfolio built with WebAssembly and WebGL.
 - [Necronomicon](https://github.com/sxnzs/necronomicon) - Explore project categories and GitHub popularity trends.
+- [PDFang](https://github.com/felipebossolani/pdfang) - Shrink, merge, split and reorder PDF files in the browser without uploading them.
 - [QR Code Studio](https://github.com/Den1zzDev/qr.den1zz.dev) - Generate custom QR codes and inspect their contrast before export.
 - [readmon](https://github.com/arifufinoy/readmon) - Compare spoken words with the text of a reading exercise.
 - [Starship V3 at Pad 2](https://github.com/jan-bures/starship-blood) - Explore a rocket and booster assembly in three dimensions.
@@ -1585,6 +1607,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [Aorta (SmithOfBits)](https://github.com/SmithOfBits/Aorta) - Explore a UEFI bootloader and an experimental x86-64 kernel.
 - [Artery (codebam)](https://github.com/codebam/artery) - Customize a Wayland shell using familiar web tools.
 - [bernel](https://github.com/maria-rcks/bernel) - Try static Linux executables on an experimental kernel in a VM.
+- [BleeDOS](https://github.com/felipebossolani/bleedos) - Boot the original MS-DOS 2.0 on an emulated 8086 PC in the browser and send someone a message on a floppy disk.
 - [blood-hypervisor](https://github.com/noeljackson/blood-hypervisor) - Boot small Linux virtual machines on x86-64 hosts with KVM.
 - [BloodOS](https://github.com/jrcichra/blood-os) - Examine keyboard and graphics handling in a kernel running under QEMU.
 - [bsys](https://github.com/maria-rcks/bsys) - Start Linux services from systemd unit files and collect their logs.
@@ -1632,6 +1655,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [Cartograph](https://github.com/OneNoted/blood-cartograph) - Trade supplies between islands to light three lighthouses before the fog rolls in.
 - [Chimebound](https://github.com/jan-bures/chimebound-blood) - Open one self-contained HTML page to tackle logic puzzles offline.
 - [clockwork](https://github.com/iarmankhan/clockwork) - Fit watch components together and wind the mechanism in a browser.
+- [Coffinated](https://github.com/felipebossolani/coffinated) - Push coffins into their crypts on a limited supply of blood, then compare your run with a solver’s proven minimum.
 - [Corpuscle](https://github.com/DECRUX9812/corpuscle) - Direct platelets through a three-dimensional environment to seal damaged blood vessels.
 - [Crimson (mikketa)](https://github.com/mikketa/Crimson) - Try a work-in-progress client for connecting to Minecraft worlds.
 - [Dead Ink](https://github.com/Coolide/DeadInk) - Protect a printing plaza from zombies and upgrade equipment between encounters.
@@ -1641,6 +1665,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [Dernier Arrêt](https://github.com/nearbycoder/dernier-arret) - Fend off zombies from a deserted Paris subway platform in a web game.
 - [Destroy Your Company Speedrun Simulator](https://github.com/derbaderbin/destroy-your-company-speedrun-simulator) - See how quickly you can bankrupt an imaginary AI startup in a browser.
 - [Driftlight](https://github.com/jackmcpickle/mcpickle-merge) - Combine identical objects on an island and resume from a local browser save.
+- [Dripula](https://github.com/felipebossolani/dripula) - Eat drops to slow your bleeding while ghosts track your scent through a castle maze in the browser.
 - [dropet](https://github.com/raythurman2386/dropet) - Raise a pixel art pet by feeding and playing with a blood drop.
 - [echo-game](https://github.com/arturo-source/echo-game) - Use audio clues to slip through unlit rooms and solve puzzles.
 - [Espectral Client](https://github.com/hensito701/espectral-client) - Choose between standard and modified Minecraft installations in a desktop launcher.
@@ -1662,10 +1687,12 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [mini-empire](https://github.com/z-korp/mini-empire) - Lead an empire through brief strategy battles against a computer rival.
 - [Mini-games](https://github.com/gothammm/mini-games) - Try Slipstream and Hippo’s Picnic in a pair of Blood arcade demos.
 - [Nardi](https://github.com/amkhoyan/blood) - Challenge a friend or computer to long nardi in a browser or terminal.
+- [Nosferatown](https://github.com/felipebossolani/nosferatown) - Watch a vampire town assemble itself in the browser with Wave Function Collapse, then repaint its tiles.
 - [Offal](https://github.com/Kaloszer/offal) - Select a dungeon adventurer and withstand increasingly crowded battles.
 - [Offscroll](https://github.com/Popoch39/offscroll) - Push rivals beyond the edge of a hand-inked platform arena.
 - [Only Blood](https://github.com/nearbycoder/only-blood) - Climb through the body to stay ahead of rising blood.
 - [Orc Blood](https://github.com/TheOrcDev/orc-blood) - Prototype a small 3D browser game with an experimental Blood engine.
+- [Outburn](https://github.com/felipebossolani/outburn) - Drive a pseudo-3D road in the browser while a sunrise chases your car.
 - [Patch Six](https://github.com/zhabinskiy/blood-patch-six) - Build up a musical arrangement by matching six cables to colored sockets.
 - [Pipe Crashers](https://github.com/Alcanjaz/pipeline-crashers) - Battle through a failing software build in a three-dimensional browser adventure.
 - [platelet](https://github.com/corasan/platelet) - Turn text descriptions of pixel art into sprite sheets and Godot assets.
@@ -1676,6 +1703,7 @@ The `pkg/` links point to Blood’s own packages. [Blood Bank](https://bloodbank
 - [sandtype](https://github.com/fedeya/sandtype) - Vary your typing cadence to avoid attracting a keystroke-sensitive worm.
 - [Santa vs Everybody](https://github.com/nathanqueme/santa-vs-everybody) - Play a [3D boxing game](https://santa-vs-everybody.vercel.app/) and see how the code handles character poses, collisions, and camera movement.
 - [Scarab Thief](https://github.com/tylerfloyd/scarab-thief) - Outwit mummies with traps as floors collapse in randomly generated tombs.
+- [Sístole](https://github.com/felipebossolani/sistole) - Steer a nanoship up an artery in a browser game whose current and shots follow a heartbeat.
 - [Sky Relay](https://github.com/nearbycoder/sky-relay) - Jump between platforms to set routes for flying couriers.
 - [Snapshot Safari](https://github.com/jay2jp/blood-safari) - Learn controller aiming and focus by taking wildlife pictures in a simulated safari.
 - [Snow Bail](https://github.com/kapilshastriwork-maker/Skatefall) - Take turns riding a snowy ramp and pelting the rider with snowballs.

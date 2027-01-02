@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { P, readJson } from '../tools/lib.mjs';
@@ -540,7 +540,11 @@ describe('workflow repo policy: YAML parsing and structural rules', () => {
     for (const type of ['opened', 'synchronize', 'reopened', 'edited', 'labeled', 'unlabeled']) {
       assert.ok(types.includes(type), 'missing PR type ' + type);
     }
-    assert.deepEqual(doc.permissions, { contents: 'read' });
+    assert.equal(hasTrigger(on, 'workflow_dispatch'), true, 'pr-policy needs workflow_dispatch for bot PRs');
+    const dispatchInputs = triggerEvent(on, 'workflow_dispatch').inputs;
+    assert.equal(dispatchInputs.pr_number.required, true);
+    assert.equal(dispatchInputs.pr_number.type, 'string');
+    assert.deepEqual(doc.permissions, { contents: 'read', 'pull-requests': 'read' });
     assert.equal(hasAnyWrite(doc), false, 'pr-policy must be read-only');
     assert.ok(doc.concurrency && doc.concurrency['cancel-in-progress'] === true);
     assert.deepEqual(Object.keys(doc.jobs), ['pr-policy']);
@@ -549,14 +553,35 @@ describe('workflow repo policy: YAML parsing and structural rules', () => {
     assert.ok(Number.isInteger(job['timeout-minutes']) && job['timeout-minutes'] > 0);
     const checkout = usesSteps(job, 'actions/checkout@')[0];
     assert.ok(checkout, 'pr-policy missing checkout');
-    assert.equal(checkout.with.ref, '${{ github.event.pull_request.base.sha }}');
+    assert.equal(checkout.with.ref, "${{ github.event.pull_request.base.sha || 'develop' }}");
     assert.equal(checkout.with['fetch-depth'], 0);
     const policyStep = (job.steps || []).find((s) => typeof s.run === 'string' && s.run.includes('--workflow-guard'));
     assert.ok(policyStep, 'pr-policy evaluation step missing');
     assert.match(String(policyStep.env?.PR_NUMBER ?? ''), /pull_request\.number/);
+    assert.match(String(policyStep.env?.PR_NUMBER ?? ''), /steps\.pr-event\.outputs\.pr_number/);
     assert.match(String(policyStep.env?.BASE_SHA ?? ''), /pull_request\.base\.sha/);
+    assert.match(String(policyStep.env?.BASE_SHA ?? ''), /steps\.pr-event\.outputs\.base_sha/);
     assert.match(String(policyStep.env?.PR_SAME_REPO ?? ''), /pull_request\.head\.repo\.full_name/);
     assert.match(String(policyStep.env?.PR_SAME_REPO ?? ''), /github\.repository/);
+    assert.match(String(policyStep.env?.PR_SAME_REPO ?? ''), /steps\.pr-event\.outputs\.same_repo/);
+    assert.match(String(policyStep.env?.PR_EVENT_PATH ?? ''), /steps\.pr-event\.outputs\.event_path/);
+    const resolveStep = (job.steps || []).find((s) => s.id === 'pr-event');
+    assert.ok(resolveStep, 'pr-policy workflow_dispatch PR resolver step missing');
+    assert.match(String(resolveStep.if ?? ''), /workflow_dispatch/);
+    assert.match(String(resolveStep.env?.GH_TOKEN ?? ''), /github\.token/);
+    assert.match(String(resolveStep.env?.PR_NUMBER_INPUT ?? ''), /inputs\.pr_number/);
+    const resolveRun = String(resolveStep.run ?? '');
+    for (const needle of [
+      "grep -Eq '^[1-9][0-9]*$'",
+      'gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER_INPUT}"',
+      'workflow_dispatch',
+      'pull_request: pr',
+      'base_sha=',
+      'pr_number=',
+      'same_repo=',
+      'event_path=',
+      'git checkout --detach',
+    ]) assert.ok(resolveRun.includes(needle), 'pr-policy workflow_dispatch resolver missing: ' + needle);
     const runs = runText(job);
     for (const needle of [
       'git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/origin/pr-head"',
@@ -573,6 +598,9 @@ describe('workflow repo policy: YAML parsing and structural rules', () => {
       'node "$policy_script" --workflow-guard',
       'node "$policy_script"',
       '.github/workflows/pr-policy.yml',
+      'if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ]',
+      'workflow_dispatch mode requires Resolve workflow_dispatch PR event step output',
+      'export GITHUB_EVENT_PATH="${PR_EVENT_PATH}"',
     ]) assert.ok(runs.includes(needle), 'pr-policy workflow missing: ' + needle);
     const baseCheck = runs.indexOf('if [ -f scripts/check-pr-policy.mjs ]');
     const fallback = runs.indexOf('git show "refs/remotes/origin/pr-head:scripts/check-pr-policy.mjs"');
@@ -724,6 +752,120 @@ describe('workflow repo policy: YAML parsing and structural rules', () => {
     assert.match(res.stdout, /Workflow guard accepted/);
     assert.match(res.stdout, /PR policy accepted/);
     assert.doesNotMatch(res.stderr, /Bootstrap mode active/);
+
+    // workflow_dispatch mode: resolve PR event via gh api, checkout base SHA,
+    // and evaluate with the trusted base script.
+    const wfDoc = parseWorkflow('pr-policy.yml');
+    const resolveStepDoc = wfDoc.jobs['pr-policy'].steps.find((s) => s.id === 'pr-event');
+    const evalStepDoc = wfDoc.jobs['pr-policy'].steps.find((s) => typeof s.run === 'string' && s.run.includes('--workflow-guard'));
+    assert.ok(resolveStepDoc && evalStepDoc, 'workflow_dispatch steps missing');
+    git(['checkout', '-q', '-b', 'dispatch-pr', newBase]);
+    writeFileSync(join(work, 'README.md'), '# fixture dispatch\n');
+    git(['add', 'README.md']);
+    git(['commit', '-q', '-m', 'dispatch PR head']);
+    git(['push', '-q', 'origin', 'HEAD:refs/pull/9/head']);
+    git(['checkout', '-q', '--detach', newBase]);
+
+    const fakeBin = join(dir, 'fake-bin');
+    const dispatchTmp = join(dir, 'dispatch-tmp');
+    mkdirSync(fakeBin, { recursive: true });
+    mkdirSync(dispatchTmp, { recursive: true });
+    const fakeGh = join(fakeBin, 'gh');
+    writeFileSync(fakeGh, [
+      '#!/usr/bin/env bash',
+      'set -euo pipefail',
+      'if [ "${1:-}" = "api" ]; then cat "${FAKE_PR_JSON}"; exit 0; fi',
+      'exit 2',
+    ].join('\n') + '\n', 'utf8');
+    chmodSync(fakeGh, 0o755);
+    const prJson = join(dispatchTmp, 'pr.json');
+    const ghOutput = join(dispatchTmp, 'github-output.txt');
+    const writePrJson = (overrides) => {
+      writeFileSync(prJson, JSON.stringify({
+        number: 9,
+        title: 'chore(ci): dispatch policy test',
+        body: '',
+        base: { ref: 'develop', sha: newBase },
+        head: { ref: 'blood-sync/v0.0.30-20260101-000000-9', repo: { full_name: 'enerBydev/blood-Super-Skills' } },
+        user: { login: 'github-actions[bot]' },
+        labels: [],
+        ...overrides,
+      }));
+    };
+    const runDispatch = (payload) => {
+      writePrJson(payload);
+      writeFileSync(ghOutput, '', 'utf8');
+      const baseEnv = {
+        ...process.env,
+        PATH: fakeBin + ':' + process.env.PATH,
+        GH_TOKEN: 'fake-token',
+        GITHUB_REPOSITORY: 'enerBydev/blood-Super-Skills',
+        PR_NUMBER_INPUT: '9',
+        RUNNER_TEMP: dispatchTmp,
+        GITHUB_OUTPUT: ghOutput,
+        FAKE_PR_JSON: prJson,
+      };
+      const resolve = spawnSync('bash', ['-c', resolveStepDoc.run], { cwd: work, env: baseEnv, encoding: 'utf8', timeout: 30000 });
+      if (resolve.status !== 0) return { resolve, evalRes: null, outputs: {} };
+      const outputs = Object.fromEntries(readFileSync(ghOutput, 'utf8').split('\n').filter((l) => l.includes('=')).map((l) => {
+        const i = l.indexOf('=');
+        return [l.slice(0, i), l.slice(i + 1)];
+      }));
+      const evalRes = spawnSync('bash', ['-c', evalStepDoc.run], {
+        cwd: work,
+        env: {
+          ...baseEnv,
+          GITHUB_EVENT_NAME: 'workflow_dispatch',
+          PR_NUMBER: outputs.pr_number,
+          BASE_SHA: outputs.base_sha,
+          PR_SAME_REPO: outputs.same_repo,
+          PR_EVENT_PATH: outputs.event_path,
+        },
+        encoding: 'utf8',
+        timeout: 30000,
+      });
+      return { resolve, evalRes, outputs };
+    };
+
+    let dispatch = runDispatch({});
+    assert.equal(dispatch.resolve.status, 0, dispatch.resolve.stdout + dispatch.resolve.stderr);
+    assert.equal(dispatch.evalRes.status, 0, dispatch.evalRes.stdout + dispatch.evalRes.stderr);
+    assert.match(dispatch.evalRes.stdout, /Workflow guard accepted/);
+    assert.match(dispatch.evalRes.stdout, /PR policy accepted: "blood-sync\/v0\.0\.30-20260101-000000-9" -> "develop" \(bot author; issue link optional\)/);
+    assert.equal(dispatch.outputs.base_sha, newBase);
+    assert.equal(dispatch.outputs.pr_number, '9');
+    assert.equal(dispatch.outputs.same_repo, 'true');
+    const eventDoc = JSON.parse(readFileSync(dispatch.outputs.event_path, 'utf8'));
+    assert.equal(eventDoc.action, 'workflow_dispatch');
+    assert.equal(eventDoc.pull_request.number, 9);
+    assert.equal(eventDoc.pull_request.base.sha, newBase);
+
+    dispatch = runDispatch({ title: 'bad dispatch title' });
+    assert.equal(dispatch.evalRes.status, 1, dispatch.evalRes.stdout + dispatch.evalRes.stderr);
+    assert.match(dispatch.evalRes.stderr, /PR policy rejected/);
+    assert.match(dispatch.evalRes.stderr, /title/);
+
+    dispatch = runDispatch({ base: { ref: 'main', sha: newBase } });
+    assert.equal(dispatch.evalRes.status, 1, dispatch.evalRes.stdout + dispatch.evalRes.stderr);
+    assert.match(dispatch.evalRes.stderr, /main accepts only/);
+
+    const missingEvent = spawnSync('bash', ['-c', evalStepDoc.run], {
+      cwd: work,
+      env: {
+        ...process.env,
+        PATH: fakeBin + ':' + process.env.PATH,
+        GITHUB_EVENT_NAME: 'workflow_dispatch',
+        PR_NUMBER: '9',
+        BASE_SHA: newBase,
+        PR_SAME_REPO: 'true',
+        RUNNER_TEMP: dispatchTmp,
+        PR_EVENT_PATH: '',
+      },
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+    assert.equal(missingEvent.status, 1, missingEvent.stdout + missingEvent.stderr);
+    assert.match(missingEvent.stderr + missingEvent.stdout, /requires Resolve workflow_dispatch PR event step output/);
   });
 
   test('install.sh stays compatible with bash 3.2 (macOS runner)', () => {

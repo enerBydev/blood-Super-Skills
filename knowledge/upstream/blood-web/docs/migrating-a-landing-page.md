@@ -1,6 +1,6 @@
 # Migrating a Landing Page to `blood-web`
 
-This guide covers moving a static or mostly-static site onto `pkg/web` + `pkg/web/build` (`v4`, Blood `0.0.28`) with zero Node, npm, or Vite in the build. See `examples/landing/main.blood` for a complete runnable site covering all three tiers.
+This guide covers moving a static or mostly-static site onto `pkg/web` + `pkg/web/build` (`v4`, Blood `0.0.30`) with zero Node, npm, or Vite in the build. See `examples/landing/main.blood` for a complete runnable site covering all three tiers.
 
 ## 1. Which tier does each page need?
 

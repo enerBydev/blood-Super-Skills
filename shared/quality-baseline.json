@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "kind": "bloodlang-quality-baseline",
-  "note": "Measured with Node built-in test coverage over the full node:test suite (tests/*.test.mjs, docs submodules initialized). Includes source under tools/**, mcp/** and scripts/**. Explicitly excluded entry scripts (declared with reasons below): tools/register-mcp.mjs, tools/smoke-mcp.mjs, scripts/run-coverage.mjs. Every other source file matching the include globs must appear in instrumented; the coverage gate fails closed on empty matches, missing/unexpected instrumented files, or count mismatches. Thresholds are rounded down from the measured baseline with an honest margin. Runtime/tests require Node >=20; coverage requires Node >=22 and CI runs Node 24. No timestamps. Stored counts come from the baseline-setting measured run (#8); parallel runs vary slightly (observed 92.89-92.90% lines, 83.41-83.49% branches, 95.47% functions in that run). Final 0.2.0 full-suite remeasure varies with run and load at roughly 93.4-93.6% lines, 84.4-84.7% branches, 95.8% functions over the same 20 instrumented files (for example 93.54/84.63/95.83 serial and 93.45/84.44/95.83 under load); thresholds and stored baseline counts are unchanged.",
+  "note": "Measured with Node built-in test coverage over the full node:test suite (tests/*.test.mjs; docs submodules uninitialized, 13 docs/governance skips). Includes source under tools/**, mcp/** and scripts/**. Explicitly excluded entry scripts (declared with reasons below): tools/register-mcp.mjs, tools/smoke-mcp.mjs, scripts/run-coverage.mjs. Every other source file matching the include globs must appear in instrumented (22 files, including tools/sync-heal.mjs and scripts/check-upstream-release.mjs); the coverage gate fails closed on empty matches, missing/unexpected instrumented files, or count mismatches. Thresholds are rounded down from the measured baseline with an honest margin (<=5 points): stored counts come from the baseline-setting measured run for #30 (7016/7516 lines = 93.35%, 2509/2982 branches = 84.14%, 508/531 functions = 95.67%); branches threshold raised 79 -> 80 to keep the margin within 5 points after the measured baseline update. Runtime/tests require Node >=20; coverage requires Node >=22 and CI runs Node 24. No timestamps.",
   "coverage": {
     "nodeMinMajor": 22,
     "include": [
@@ -26,6 +26,7 @@
       "scripts/audit-docs.mjs",
       "scripts/audit-files.mjs",
       "scripts/check-pr-policy.mjs",
+      "scripts/check-upstream-release.mjs",
       "scripts/check-version.mjs",
       "tools/cli.mjs",
       "tools/evals.mjs",
@@ -39,28 +40,29 @@
       "tools/observability/report.mjs",
       "tools/observability/trace.mjs",
       "tools/provenance.mjs",
-      "tools/scan.mjs"
+      "tools/scan.mjs",
+      "tools/sync-heal.mjs"
     ],
     "measured": {
       "lines": {
-        "percent": 92.9,
-        "covered": 6046,
-        "total": 6508
+        "percent": 93.35,
+        "covered": 7016,
+        "total": 7516
       },
       "branches": {
-        "percent": 83.49,
-        "covered": 2194,
-        "total": 2628
+        "percent": 84.14,
+        "covered": 2509,
+        "total": 2982
       },
       "functions": {
-        "percent": 95.47,
-        "covered": 443,
-        "total": 464
+        "percent": 95.67,
+        "covered": 508,
+        "total": 531
       }
     },
     "thresholds": {
       "lines": 90,
-      "branches": 79,
+      "branches": 80,
       "functions": 92
     }
   }

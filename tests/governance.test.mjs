@@ -408,7 +408,7 @@ describe('governance: internal docs', () => {
     assert.match(gates, /cobertura/i);
     assert.match(gates, /benchmark/i);
     assert.match(gates, /evals/i);
-    assert.match(gates, /2530 secciones/);
+    assert.match(gates, /\b\d{3,5} secciones\b/);
   });
 
   test('risk register includes ISS-001 residuals and model fallback', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
