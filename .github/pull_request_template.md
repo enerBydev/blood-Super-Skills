@@ -48,5 +48,5 @@ pega aquí la salida real o el resumen de comandos
 - [ ] Sin dependencias npm nuevas ni cambios funcionales no relacionados.
 - [ ] Sin secretos, credenciales ni detalles internos en docs públicos.
 - [ ] Se conservan los avisos críticos (pre-alpha, cripto/TLS sin auditar, ownership checker, no PRs externos a `anomalyco/blood`).
-- [ ] Versiones consistentes (`VERSION`, `package.json`, `.claude-plugin/plugin.json`, `knowledge/manifest.json`); no se bumpea a `0.2.0` antes del release.
+- [ ] Versiones consistentes (`VERSION`, `package.json`, `.claude-plugin/plugin.json`, `knowledge/manifest.json`); no se bumpea la versión antes del release.
 - [ ] Worktree limpio en repo principal y submódulos; commits en las ramas correctas.
