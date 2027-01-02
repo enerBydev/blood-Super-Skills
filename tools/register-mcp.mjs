@@ -181,180 +181,515 @@ export function registerCursor(file, { dryRun = false, log = () => {}, server = 
   });
 }
 
+function tomlError(file, lineNo, message) {
+  return new Error(`invalid TOML in ${file}:${lineNo}: ${message}`);
+}
+
+function isValidTomlDate(year, month, day) {
+  if (month < 1 || month > 12 || day < 1) return false;
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return day <= days[month - 1];
+}
+
+function isValidTomlTime(hour, minute, second) {
+  return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 60;
+}
+
+function isValidTomlDateToken(token) {
+  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(token);
+  if (m) return isValidTomlDate(Number(m[1]), Number(m[2]), Number(m[3]));
+  m = /^(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?$/.exec(token);
+  if (m) return isValidTomlTime(Number(m[1]), Number(m[2]), Number(m[3]));
+  m = /^(\d{4})-(\d{2})-(\d{2})[Tt ](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:[Zz]|([+-])(\d{2}):(\d{2}))?$/.exec(token);
+  if (m) {
+    if (!isValidTomlDate(Number(m[1]), Number(m[2]), Number(m[3]))) return false;
+    if (!isValidTomlTime(Number(m[4]), Number(m[5]), Number(m[6]))) return false;
+    if (m[9] !== undefined) {
+      if (Number(m[9]) > 23 || Number(m[10]) > 59) return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+function isValidTomlScalar(token) {
+  if (token === 'true' || token === 'false') return true;
+  if (/^[+-]?(?:0|[1-9](?:_?\d)*)$/.test(token)) return true;
+  if (/^0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*$/.test(token)) return true;
+  if (/^0o[0-7](?:_?[0-7])*$/.test(token)) return true;
+  if (/^0b[01](?:_?[01])*$/.test(token)) return true;
+  if (/^[+-]?(?:inf|nan)$/.test(token)) return true;
+  if (/^[+-]?(?:0|[1-9](?:_?\d)*)(?:(?:\.\d(?:_?\d)*)(?:[eE][+-]?\d(?:_?\d)*)?|(?:[eE][+-]?\d(?:_?\d)*))$/.test(token)) return true;
+  if (/^\d{4}-\d{2}-\d{2}/.test(token) || /^\d{2}:\d{2}:\d{2}/.test(token)) return isValidTomlDateToken(token);
+  return false;
+}
+
+function makeTomlTable(explicit = false) {
+  return { kind: 'table', explicit, children: new Map() };
+}
+
+function makeTomlArrayTable() {
+  return { kind: 'array-table', instances: [] };
+}
+
+class TomlParser {
+  constructor(text, file) {
+    this.file = file;
+    this.src = String(text).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+    this.i = 0;
+    this.line = 1;
+    this.hasBloodlangDefinition = false;
+  }
+
+  error(message, lineNo = this.line) {
+    throw tomlError(this.file, lineNo, message);
+  }
+
+  eof() { return this.i >= this.src.length; }
+  peek(offset = 0) { return this.src[this.i + offset]; }
+
+  advance(count = 1) {
+    for (let k = 0; k < count; k++) {
+      if (this.src[this.i] === '\n') this.line += 1;
+      this.i += 1;
+    }
+  }
+
+  skipSpaces() {
+    while (this.peek() === ' ' || this.peek() === '\t') this.advance();
+  }
+
+  skipComment() {
+    if (this.peek() !== '#') return;
+    while (!this.eof() && this.peek() !== '\n') this.advance();
+  }
+
+  skipLineEndOrEof() {
+    this.skipSpaces();
+    this.skipComment();
+    if (this.eof()) return;
+    if (this.peek() === '\n') { this.advance(); return; }
+    this.error('expected newline after statement');
+  }
+
+  skipArrayWs() {
+    while (!this.eof()) {
+      const ch = this.peek();
+      if (ch === ' ' || ch === '\t' || ch === '\n') { this.advance(); continue; }
+      if (ch === '#') { this.skipComment(); continue; }
+      break;
+    }
+  }
+
+  markTarget(parts) {
+    if (parts.length >= 2 && parts[0] === 'mcp_servers' && parts[1] === 'bloodlang') {
+      this.hasBloodlangDefinition = true;
+    }
+  }
+
+  parseEscape(multiline) {
+    const lineNo = this.line;
+    this.advance();
+    if (this.eof()) this.error('unterminated escape', lineNo);
+    const esc = this.peek();
+    const simple = { b: '\b', t: '\t', n: '\n', f: '\f', r: '\r', '"': '"', '\\': '\\' };
+    if (Object.hasOwn(simple, esc)) {
+      this.advance();
+      return simple[esc];
+    }
+    if (esc === 'u' || esc === 'U') {
+      const len = esc === 'u' ? 4 : 8;
+      this.advance();
+      let hex = '';
+      for (let k = 0; k < len; k++) {
+        const c = this.peek();
+        if (!c || !/[0-9a-fA-F]/.test(c)) this.error('bad unicode escape', lineNo);
+        hex += c;
+        this.advance();
+      }
+      const cp = parseInt(hex, 16);
+      if (!Number.isFinite(cp) || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
+        this.error('invalid unicode scalar', lineNo);
+      }
+      return String.fromCodePoint(cp);
+    }
+    if (multiline && (esc === '\n' || esc === ' ' || esc === '\t')) {
+      while (this.peek() === ' ' || this.peek() === '\t') this.advance();
+      if (this.peek() !== '\n') this.error('bad escape', lineNo);
+      while (this.peek() === ' ' || this.peek() === '\t' || this.peek() === '\n') this.advance();
+      return '';
+    }
+    this.error(`bad escape \\${esc}`, lineNo);
+  }
+
+  parseMultilineString(quote) {
+    this.advance(3);
+    if (this.peek() === '\n') this.advance();
+    let value = '';
+    while (!this.eof()) {
+      const ch = this.peek();
+      if (quote === '"' && ch === '\\') {
+        value += this.parseEscape(true);
+        continue;
+      }
+      if (ch === quote) {
+        let count = 0;
+        while (this.peek(count) === quote) count += 1;
+        if (count >= 3) {
+          if (count > 5) this.error('too many quotes in multiline string');
+          value += quote.repeat(count - 3);
+          this.advance(count);
+          return value;
+        }
+        value += quote.repeat(count);
+        this.advance(count);
+        continue;
+      }
+      value += ch;
+      this.advance();
+    }
+    this.error('unterminated multiline string');
+  }
+
+  parseBasicString() {
+    if (this.peek(1) === '"' && this.peek(2) === '"') return this.parseMultilineString('"');
+    this.advance();
+    let value = '';
+    while (!this.eof()) {
+      const ch = this.peek();
+      if (ch === '"') { this.advance(); return value; }
+      if (ch === '\n') this.error('newline in string');
+      if (ch === '\\') { value += this.parseEscape(false); continue; }
+      value += ch;
+      this.advance();
+    }
+    this.error('unterminated string');
+  }
+
+  parseLiteralString() {
+    if (this.peek(1) === "'" && this.peek(2) === "'") return this.parseMultilineString("'");
+    this.advance();
+    let value = '';
+    while (!this.eof()) {
+      const ch = this.peek();
+      if (ch === "'") { this.advance(); return value; }
+      if (ch === '\n') this.error('newline in string');
+      value += ch;
+      this.advance();
+    }
+    this.error('unterminated string');
+  }
+
+  parseKeyPath() {
+    const parts = [];
+    const startLine = this.line;
+    while (true) {
+      this.skipSpaces();
+      const ch = this.peek();
+      if (ch === '"') {
+        if (this.peek(1) === '"' && this.peek(2) === '"') this.error('multiline string is not valid as a key', startLine);
+        parts.push(this.parseBasicString());
+      } else if (ch === "'") {
+        if (this.peek(1) === "'" && this.peek(2) === "'") this.error('multiline string is not valid as a key', startLine);
+        parts.push(this.parseLiteralString());
+      } else {
+        const begin = this.i;
+        while (/[A-Za-z0-9_-]/.test(this.peek() ?? '')) this.advance();
+        if (this.i === begin) this.error('invalid key', startLine);
+        parts.push(this.src.slice(begin, this.i));
+      }
+      this.skipSpaces();
+      if (this.peek() === '.') {
+        this.advance();
+        continue;
+      }
+      break;
+    }
+    if (!parts.length) this.error('empty key', startLine);
+    return parts;
+  }
+
+  parseArray(basePath) {
+    this.advance();
+    this.skipArrayWs();
+    if (this.peek() === ']') { this.advance(); return; }
+    while (true) {
+      this.skipArrayWs();
+      if (this.eof()) this.error('unclosed [');
+      this.parseValue(basePath);
+      this.skipArrayWs();
+      const ch = this.peek();
+      if (ch === ',') {
+        this.advance();
+        this.skipArrayWs();
+        if (this.peek() === ']') { this.advance(); return; }
+        continue;
+      }
+      if (ch === ']') { this.advance(); return; }
+      this.error('expected , or ] in array');
+    }
+  }
+
+  parseInlineTable(basePath) {
+    this.advance();
+    const local = makeTomlTable(true);
+    this.skipSpaces();
+    if (this.peek() === '}') { this.advance(); return; }
+    while (true) {
+      this.skipSpaces();
+      if (this.peek() === '\n' || this.peek() === '#' || this.eof()) {
+        this.error('newline or comment in inline table');
+      }
+      const keyLine = this.line;
+      const keys = this.parseKeyPath();
+      this.skipSpaces();
+      if (this.peek() !== '=') this.error("expected '=' after key", keyLine);
+      this.advance();
+      this.skipSpaces();
+      const fullPath = [...basePath, ...keys];
+      for (let k = 1; k <= fullPath.length; k++) this.markTarget(fullPath.slice(0, k));
+      const value = this.parseValue(fullPath);
+      this.assignKey(local, basePath, keys, value, keyLine);
+      this.skipSpaces();
+      const ch = this.peek();
+      if (ch === ',') {
+        this.advance();
+        this.skipSpaces();
+        if (this.peek() === '}') this.error('trailing comma in inline table');
+        continue;
+      }
+      if (ch === '}') { this.advance(); return; }
+      this.error("expected ',' or '}' in inline table");
+    }
+  }
+
+  parseValue(basePath) {
+    this.skipSpaces();
+    const ch = this.peek();
+    if (ch === undefined || ch === '\n' || ch === '#') this.error('missing value');
+    if (ch === '"') { this.parseBasicString(); return { kind: 'value' }; }
+    if (ch === "'") { this.parseLiteralString(); return { kind: 'value' }; }
+    if (ch === '[') { this.parseArray(basePath); return { kind: 'value' }; }
+    if (ch === '{') { this.parseInlineTable(basePath); return { kind: 'value' }; }
+    const start = this.i;
+    while (!this.eof() && !/[\s,\]#}]/.test(this.peek())) this.advance();
+    let token = this.src.slice(start, this.i);
+    if (token === '') this.error('missing value');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(token) && this.peek() === ' ') {
+      let j = this.i;
+      while (this.src[j] === ' ' || this.src[j] === '\t') j += 1;
+      const m = /^\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})?/.exec(this.src.slice(j));
+      if (m) {
+        token = `${token} ${m[0]}`;
+        this.advance((j - this.i) + m[0].length);
+      }
+    }
+    if (!isValidTomlScalar(token)) this.error(`invalid value ${JSON.stringify(token.slice(0, 40))}`);
+    return { kind: 'value' };
+  }
+
+  assignKey(table, basePath, keys, valueNode, lineNo) {
+    let node = table;
+    const pathSoFar = [...basePath];
+    for (let idx = 0; idx < keys.length - 1; idx++) {
+      const part = keys[idx];
+      pathSoFar.push(part);
+      this.markTarget(pathSoFar);
+      let child = node.children.get(part);
+      if (!child) {
+        child = makeTomlTable(false);
+        node.children.set(part, child);
+      } else if (child.kind !== 'table') {
+        this.error(`cannot redefine ${JSON.stringify(pathSoFar.join('.'))} as table`, lineNo);
+      }
+      node = child;
+    }
+    const last = keys[keys.length - 1];
+    pathSoFar.push(last);
+    this.markTarget(pathSoFar);
+    if (node.children.has(last)) {
+      const existing = node.children.get(last);
+      if (existing.kind === 'table' || existing.kind === 'array-table') {
+        this.error(`cannot redefine table ${JSON.stringify(pathSoFar.join('.'))} as key`, lineNo);
+      }
+      this.error(`duplicate key ${JSON.stringify(pathSoFar.join('.'))}`, lineNo);
+    }
+    node.children.set(last, valueNode);
+  }
+
+  parseTableHeader() {
+    const lineNo = this.line;
+    this.advance();
+    let isArray = false;
+    if (this.peek() === '[') { isArray = true; this.advance(); }
+    this.skipSpaces();
+    if (this.peek() === ']') this.error('empty table header', lineNo);
+    const parts = this.parseKeyPath();
+    this.skipSpaces();
+    if (isArray) {
+      if (this.peek() !== ']' || this.peek(1) !== ']') this.error('malformed array table header', lineNo);
+      this.advance(2);
+    } else {
+      if (this.peek() !== ']') this.error('malformed table header', lineNo);
+      this.advance();
+    }
+    this.skipLineEndOrEof();
+    return { parts, isArray, lineNo };
+  }
+
+  resolveTableHeader(root, parts, isArray, lineNo) {
+    let node = root;
+    const pathSoFar = [];
+    for (let idx = 0; idx < parts.length; idx++) {
+      const part = parts[idx];
+      const last = idx === parts.length - 1;
+      pathSoFar.push(part);
+      this.markTarget(pathSoFar);
+      if (!last) {
+        let child = node.children.get(part);
+        if (!child) {
+          child = makeTomlTable(false);
+          node.children.set(part, child);
+        } else if (child.kind === 'array-table') {
+          if (!child.instances.length) this.error('empty array table', lineNo);
+          child = child.instances[child.instances.length - 1];
+        } else if (child.kind !== 'table') {
+          this.error(`cannot redefine key ${parts.slice(0, idx + 1).join('.')} as table`, lineNo);
+        }
+        node = child;
+        continue;
+      }
+      if (isArray) {
+        let child = node.children.get(part);
+        if (!child) {
+          child = makeTomlArrayTable();
+          node.children.set(part, child);
+        } else if (child.kind !== 'array-table') {
+          this.error(`cannot redefine ${parts.join('.')} as array of tables`, lineNo);
+        }
+        const instance = makeTomlTable(true);
+        child.instances.push(instance);
+        node = instance;
+      } else {
+        const child = node.children.get(part);
+        if (!child) {
+          node.children.set(part, makeTomlTable(true));
+          node = node.children.get(part);
+        } else if (child.kind === 'array-table') {
+          this.error(`cannot redefine ${parts.join('.')} as table`, lineNo);
+        } else if (child.kind !== 'table') {
+          this.error(`cannot redefine key ${parts.join('.')} as table`, lineNo);
+        } else if (child.explicit) {
+          this.error(`duplicate table [${parts.join('.')}]`, lineNo);
+        } else {
+          child.explicit = true;
+          node = child;
+        }
+      }
+    }
+    return { node, path: parts };
+  }
+
+  parse() {
+    const root = makeTomlTable(true);
+    let currentTable = root;
+    let currentPath = [];
+    while (!this.eof()) {
+      while (!this.eof()) {
+        const ch = this.peek();
+        if (ch === ' ' || ch === '\t' || ch === '\n') { this.advance(); continue; }
+        if (ch === '#') { this.skipComment(); continue; }
+        break;
+      }
+      if (this.eof()) break;
+      if (this.peek() === '[') {
+        const { parts, isArray, lineNo } = this.parseTableHeader();
+        const resolved = this.resolveTableHeader(root, parts, isArray, lineNo);
+        currentTable = resolved.node;
+        currentPath = resolved.path;
+        continue;
+      }
+      const lineNo = this.line;
+      const keys = this.parseKeyPath();
+      this.skipSpaces();
+      if (this.peek() !== '=') this.error("expected '=' after key", lineNo);
+      this.advance();
+      this.skipSpaces();
+      const value = this.parseValue([...currentPath, ...keys]);
+      this.assignKey(currentTable, currentPath, keys, value, lineNo);
+      this.skipLineEndOrEof();
+    }
+    return this.hasBloodlangDefinition;
+  }
+}
+
+/** Conservative in-process TOML parser/validator + detection of any mcp_servers.bloodlang definition. */
+export function analyzeToml(text, file = '<toml>') {
+  const parser = new TomlParser(text, file);
+  return { hasBloodlangDefinition: parser.parse() };
+}
+
 const CODEX_START = '# >>> bloodlang mcp >>>';
 const CODEX_END = '# <<< bloodlang mcp <<<';
 
-function parseTomlKeyPath(s, start, file, lineNo) {
-  const parts = [];
-  let i = start;
-  const skipWs = () => { while (i < s.length && (s[i] === ' ' || s[i] === '\t')) i++; };
-  const skipAllWs = () => { while (i < s.length && /\s/.test(s[i])) i++; };
-  skipWs();
-  while (i < s.length) {
-    if (s[i] === '"') {
-      i++;
-      let val = '';
-      let closed = false;
-      while (i < s.length) {
-        const ch = s[i++];
-        if (ch === '\\') {
-          if (i >= s.length) throw new Error(`invalid TOML in ${file}:${lineNo}: unterminated escape`);
-          const esc = s[i++];
-          const simple = { b: '\b', t: '\t', n: '\n', f: '\f', r: '\r', '"': '"', '\\': '\\' };
-          if (Object.hasOwn(simple, esc)) val += simple[esc];
-          else if (esc === 'u' || esc === 'U') {
-            const len = esc === 'u' ? 4 : 8;
-            const hex = s.slice(i, i + len);
-            if (hex.length !== len || !/^[0-9a-fA-F]+$/.test(hex)) throw new Error(`invalid TOML in ${file}:${lineNo}: bad unicode escape`);
-            val += String.fromCodePoint(parseInt(hex, 16));
-            i += len;
-          } else throw new Error(`invalid TOML in ${file}:${lineNo}: bad escape \\${esc}`);
-        } else if (ch === '"') { closed = true; break; }
-        else if (ch === '\n') throw new Error(`invalid TOML in ${file}:${lineNo}: newline in quoted key`);
-        else val += ch;
-      }
-      if (!closed) throw new Error(`invalid TOML in ${file}:${lineNo}: unterminated quoted key`);
-      parts.push(val);
-    } else if (s[i] === "'") {
-      i++;
-      const begin = i;
-      while (i < s.length && s[i] !== "'") i++;
-      if (i >= s.length) throw new Error(`invalid TOML in ${file}:${lineNo}: unterminated literal key`);
-      parts.push(s.slice(begin, i));
-      i++;
-    } else {
-      const begin = i;
-      while (i < s.length && /[A-Za-z0-9_-]/.test(s[i])) i++;
-      if (i === begin) throw new Error(`invalid TOML in ${file}:${lineNo}: invalid key`);
-      parts.push(s.slice(begin, i));
-    }
-    skipAllWs();
-    if (s[i] === '.') {
-      i++;
-      skipAllWs();
-      if (i >= s.length) throw new Error(`invalid TOML in ${file}:${lineNo}: missing key after dot`);
-      continue;
-    }
-    break;
-  }
-  return { parts, index: i };
-}
-
-function findTomlEquals(line) {
+/** Locate managed markers only on full lines outside multiline strings and inline comments. */
+export function findManagedMarkers(text, startMarker = CODEX_START, endMarker = CODEX_END) {
+  const src = String(text);
+  const starts = [];
+  const ends = [];
   let quote = null;
   let triple = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (quote) {
-      if (quote === '"' && ch === '\\' && !triple) { i++; continue; }
-      if (triple) {
-        if (ch === quote && line[i + 1] === quote && line[i + 2] === quote) { quote = null; triple = false; i += 2; }
-      } else if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      if (line[i + 1] === ch && line[i + 2] === ch) { quote = ch; triple = true; i += 2; }
-      else { quote = ch; triple = false; }
-      continue;
-    }
-    if (ch === '=') return i;
-  }
-  return -1;
-}
-
-function scanTomlValue(line, state, file, lineNo) {
-  const stack = state.stack;
-  let i = 0;
-  while (i < line.length) {
-    const ch = line[i];
-    if (state.quote) {
-      if (state.triple) {
-        if (ch === state.quote && line[i + 1] === state.quote && line[i + 2] === state.quote) {
-          state.quote = null; state.triple = false; i += 3;
-        } else i++;
-      } else if (state.quote === '"' && ch === '\\') {
-        i += 2;
-      } else if (ch === state.quote) {
-        state.quote = null; i++;
-      } else if (ch === '\n') {
-        throw new Error(`invalid TOML in ${file}:${lineNo}: newline in string`);
-      } else i++;
-      continue;
-    }
-    if (ch === '#') break;
-    if (ch === '"' || ch === "'") {
-      if (line[i + 1] === ch && line[i + 2] === ch) { state.quote = ch; state.triple = true; i += 3; }
-      else { state.quote = ch; state.triple = false; i++; }
-      continue;
-    }
-    if (ch === '[' || ch === '{') { stack.push(ch === '[' ? ']' : '}'); i++; continue; }
-    if (ch === ']' || ch === '}') {
-      const want = stack.pop();
-      if (want !== ch) throw new Error(`invalid TOML in ${file}:${lineNo}: mismatched ${ch}`);
-      i++; continue;
-    }
-    i++;
-  }
-  if (state.quote && !state.triple) throw new Error(`invalid TOML in ${file}:${lineNo}: unterminated string`);
-}
-
-/** Conservative TOML sanity validation + detection of any mcp_servers.bloodlang definition. */
-export function analyzeToml(text, file = '<toml>') {
-  const lines = String(text).replace(/^\uFEFF/, '').split(/\r?\n/);
-  const state = { stack: [], quote: null, triple: false };
-  let currentTable = [];
-  let hasBloodlangDefinition = false;
-  const seenTables = new Set();
-  const isTargetPath = (parts) => parts.length >= 2 && parts[0] === 'mcp_servers' && parts[1] === 'bloodlang';
+  let offset = 0;
+  const lines = src.split('\n');
   for (let idx = 0; idx < lines.length; idx++) {
-    const lineNo = idx + 1;
-    const line = lines[idx];
-    if (state.stack.length === 0 && !state.quote) {
+    const rawLine = lines[idx];
+    const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;
+    const lineStart = offset;
+    const lineEnd = lineStart + line.length;
+    offset = lineStart + rawLine.length + 1;
+    if (!triple) {
       const trimmed = line.trim();
-      if (trimmed === '' || trimmed.startsWith('#')) continue;
-      if (trimmed.startsWith('[')) {
-        let i = line.indexOf('[') + 1;
-        let isArray = false;
-        if (line[i] === '[') { isArray = true; i++; }
-        const parsed = parseTomlKeyPath(line, i, file, lineNo);
-        if (!parsed.parts.length) throw new Error(`invalid TOML in ${file}:${lineNo}: empty table header`);
-        i = parsed.index;
-        while (i < line.length && (line[i] === ' ' || line[i] === '\t')) i++;
-        const close = isArray ? ']]' : ']';
-        if (line.slice(i, i + close.length) !== close) throw new Error(`invalid TOML in ${file}:${lineNo}: malformed table header`);
-        i += close.length;
-        const rest = line.slice(i).trim();
-        if (rest !== '' && !rest.startsWith('#')) throw new Error(`invalid TOML in ${file}:${lineNo}: trailing text after table header`);
-        const key = JSON.stringify(parsed.parts);
-        if (!isArray) {
-          if (seenTables.has(key)) throw new Error(`invalid TOML in ${file}:${lineNo}: duplicate table [${parsed.parts.join('.')}]`);
-          seenTables.add(key);
+      if (trimmed === startMarker) starts.push({ offset: lineStart, end: lineEnd, line: idx + 1 });
+      else if (trimmed === endMarker) ends.push({ offset: lineStart, end: lineEnd, line: idx + 1 });
+    }
+    let i = 0;
+    while (i < line.length) {
+      const ch = line[i];
+      if (triple) {
+        if (quote === '"' && ch === '\\') { i += 2; continue; }
+        if (ch === quote && line[i + 1] === quote && line[i + 2] === quote) {
+          quote = null;
+          triple = false;
+          let count = 3;
+          while (line[i + count] === ch) count += 1;
+          i += count;
+          continue;
         }
-        currentTable = parsed.parts;
-        if (isTargetPath(currentTable)) hasBloodlangDefinition = true;
+        i += 1;
         continue;
       }
-      const eq = findTomlEquals(trimmed);
-      if (eq < 0) throw new Error(`invalid TOML in ${file}:${lineNo}: expected key = value or [table]`);
-      const keyText = trimmed.slice(0, eq).trim();
-      if (!keyText) throw new Error(`invalid TOML in ${file}:${lineNo}: missing key`);
-      const parsedKey = parseTomlKeyPath(keyText, 0, file, lineNo);
-      if (keyText.slice(parsedKey.index).trim() !== '' || !parsedKey.parts.length) {
-        throw new Error(`invalid TOML in ${file}:${lineNo}: malformed key`);
+      if (ch === '#') break;
+      if (ch === '"' || ch === "'") {
+        if (line[i + 1] === ch && line[i + 2] === ch) {
+          quote = ch;
+          triple = true;
+          i += 3;
+          continue;
+        }
+        const single = ch;
+        i += 1;
+        while (i < line.length) {
+          if (single === '"' && line[i] === '\\') { i += 2; continue; }
+          if (line[i] === single) { i += 1; break; }
+          i += 1;
+        }
+        continue;
       }
-      const fullPath = [...currentTable, ...parsedKey.parts];
-      if (isTargetPath(fullPath)) hasBloodlangDefinition = true;
-      const value = trimmed.slice(eq + 1).trim();
-      if (value === '' || value.startsWith('#')) throw new Error(`invalid TOML in ${file}:${lineNo}: missing value`);
-      scanTomlValue(value, state, file, lineNo);
-    } else {
-      scanTomlValue(line, state, file, lineNo);
+      i += 1;
     }
-    if (state.quote && !state.triple) throw new Error(`invalid TOML in ${file}:${lineNo}: unterminated string`);
   }
-  if (state.stack.length > 0) throw new Error(`invalid TOML in ${file}: unclosed ${state.stack[state.stack.length - 1] === ']' ? '[' : '{'}`);
-  if (state.quote) throw new Error(`invalid TOML in ${file}: unterminated multiline string`);
-  return { hasBloodlangDefinition };
+  return { starts, ends };
 }
 
 export function codexBlock(server = SERVER) {
@@ -372,19 +707,21 @@ export function registerCodex(file, { dryRun = false, log = () => {}, server = S
   const original = exists ? readFileSync(file, 'utf8') : '';
   if (exists) analyzeToml(original, file);
   const block = codexBlock(server);
-  const start = original.indexOf(CODEX_START);
-  const end = original.indexOf(CODEX_END);
+  const markers = findManagedMarkers(original);
+  const hasMarkers = markers.starts.length > 0 || markers.ends.length > 0;
   let next;
-  if (start >= 0 || end >= 0) {
-    if (start < 0 || end < 0 || end < start) {
+  if (hasMarkers) {
+    if (markers.starts.length !== 1 || markers.ends.length !== 1 || markers.ends[0].offset < markers.starts[0].offset) {
       throw new Error(`malformed managed bloodlang block markers in ${file}`);
     }
-    const without = original.slice(0, start) + original.slice(end + CODEX_END.length);
+    const start = markers.starts[0].offset;
+    const end = markers.ends[0].end;
+    const without = original.slice(0, start) + original.slice(end);
     const outside = analyzeToml(without, file);
     if (outside.hasBloodlangDefinition) {
       throw new Error(`invalid TOML in ${file}: mcp_servers.bloodlang is already defined outside the managed block`);
     }
-    next = original.slice(0, start) + block + original.slice(end + CODEX_END.length);
+    next = original.slice(0, start) + block + original.slice(end);
     if (next === original) {
       log(`codex: already registered in ${file}`);
       return 'already';

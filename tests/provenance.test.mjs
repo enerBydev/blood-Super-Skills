@@ -2,7 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -336,6 +336,68 @@ describe('provenance: tamper detection', () => {
     const missing = verifyProvenance({ root: join(fx.dir, 'nope') });
     assert.equal(missing.ok, false);
     assert.match(missing.errors.join('\n'), /shared\/source-lock\.json: missing/);
+  });
+
+  test('unreadable knowledge/upstream, lock or manifest fail closed with structured JSON and exit 1', (t) => {
+    if (typeof process.getuid === 'function' && process.getuid() === 0) {
+      t.skip('root user bypasses chmod 000 permission checks');
+      return;
+    }
+    const restore = (path, mode) => { try { chmodSync(path, mode); } catch { /* ignore */ } };
+
+    const fx = makeFixture(t);
+    const upstream = join(fx.dir, 'knowledge', 'upstream');
+    chmodSync(upstream, 0o000);
+    t.after(() => restore(upstream, 0o755));
+    try {
+      let report;
+      assert.doesNotThrow(() => { report = verifyProvenance({ root: fx.dir }); });
+      assert.equal(report.ok, false);
+      assert.match(report.errors.join('\n'), /knowledge\/upstream: unreadable directory/);
+      assert.ok(report.issues.some((i) => i.code === 'unreadable-dir' && i.path === 'knowledge/upstream'));
+      const cliRes = runCli(['verify', '--root', fx.dir, '--json'], t);
+      assert.equal(cliRes.status, 1, cliRes.stderr);
+      const payload = JSON.parse(cliRes.stdout);
+      assert.equal(payload.ok, false);
+      assert.ok(payload.errors.some((e) => /unreadable directory/.test(e)));
+      assert.ok(payload.issues.some((i) => i.code === 'unreadable-dir'));
+    } finally {
+      restore(upstream, 0o755);
+    }
+
+    const lockFx = makeFixture(t);
+    const lockFile = join(lockFx.dir, 'shared', 'source-lock.json');
+    chmodSync(lockFile, 0o000);
+    t.after(() => restore(lockFile, 0o600));
+    try {
+      const report = verifyProvenance({ root: lockFx.dir });
+      assert.equal(report.ok, false);
+      assert.match(report.errors.join('\n'), /shared\/source-lock\.json: unreadable/);
+      const cliRes = runCli(['verify', '--root', lockFx.dir, '--json'], t);
+      assert.equal(cliRes.status, 1, cliRes.stderr);
+      const payload = JSON.parse(cliRes.stdout);
+      assert.equal(payload.ok, false);
+      assert.ok(payload.errors.some((e) => /source-lock\.json: unreadable/.test(e)));
+    } finally {
+      restore(lockFile, 0o600);
+    }
+
+    const manifestFx = makeFixture(t);
+    const manifestFile = join(manifestFx.dir, 'knowledge', 'manifest.json');
+    chmodSync(manifestFile, 0o000);
+    t.after(() => restore(manifestFile, 0o600));
+    try {
+      const report = verifyProvenance({ root: manifestFx.dir });
+      assert.equal(report.ok, false);
+      assert.match(report.errors.join('\n'), /knowledge\/manifest\.json: unreadable/);
+      const cliRes = runCli(['verify', '--root', manifestFx.dir, '--json'], t);
+      assert.equal(cliRes.status, 1, cliRes.stderr);
+      const payload = JSON.parse(cliRes.stdout);
+      assert.equal(payload.ok, false);
+      assert.ok(payload.errors.some((e) => /manifest\.json: unreadable/.test(e)));
+    } finally {
+      restore(manifestFile, 0o600);
+    }
   });
 
   test('source filter validates only the selected source and rejects unknown sources', (t) => {

@@ -56,7 +56,7 @@ const pythonTomllib = spawnSync('python3', ['-c', 'import tomllib'], { encoding:
 const skipNoTomllib = pythonTomllib ? false : 'python3 tomllib not available';
 
 function parseTomlWithPython(text) {
-  const res = spawnSync('python3', ['-c', 'import sys,json,tomllib; print(json.dumps(tomllib.loads(sys.stdin.read())))'], {
+  const res = spawnSync('python3', ['-c', 'import sys,json,tomllib; print(json.dumps(tomllib.loads(sys.stdin.read()), default=str))'], {
     input: text, encoding: 'utf8', timeout: 30000,
   });
   assert.equal(res.status, 0, res.stderr);
@@ -366,6 +366,14 @@ describe('register-mcp: all four harnesses', () => {
       'model = "unterminated\n',
       '[mcp_servers]\nbloodlang = { command = "node"\n',
       'just some bare words\n',
+      'model = "a"\nmodel = "b"\n',
+      'mcp_servers.bloodlang.command = "node"\nmcp_servers.bloodlang.command = "npx"\n',
+      '[mcp_servers]\nbloodlang.command = "node"\nbloodlang.command = "npx"\n',
+      'model = bar\n',
+      'created = 2026-13-45\n',
+      'created = 2026-02-30\n',
+      'time = 25:00:00\n',
+      'inline = { a = 1, a = 2 }\n',
     ];
     for (const content of malformed) {
       withHome(({ home, env }) => {
@@ -380,6 +388,111 @@ describe('register-mcp: all four harnesses', () => {
         assert.equal(dry.status, 1);
         assert.equal(readFileSync(file, 'utf8'), content);
         assert.equal(existsSync(`${file}.bak-bloodlang`), false);
+      });
+    }
+  });
+
+  test('codex accepts valid TOML scalars, dates, multiline strings and dotted keys', { skip: skipNoTomllib }, () => {
+    withHome(({ home, env }) => {
+      const file = join(home, '.codex', 'config.toml');
+      const original = [
+        'title = "demo"',
+        'created = 2026-12-31',
+        'updated = 2026-12-31T23:59:59Z',
+        'ratio = 0.5',
+        'count = 1_000',
+        'enabled = true',
+        'list = [1, 2, 3,]',
+        'note = """',
+        'multi-line "quoted" note',
+        '"""',
+        '[demo]',
+        '"quoted.key" = \'literal\'',
+        'config.nested = "ok"',
+        '',
+      ].join('\n');
+      writeRel(home, '.codex/config.toml', original);
+      const res = runReg(env, ['codex']);
+      assert.equal(res.status, 0, res.stderr || res.stdout);
+      const parsed = parseTomlWithPython(readFileSync(file, 'utf8'));
+      assert.equal(parsed.title, 'demo');
+      assert.equal(parsed.created, '2026-12-31');
+      assert.equal(parsed.updated, '2026-12-31 23:59:59+00:00');
+      assert.equal(parsed.ratio, 0.5);
+      assert.equal(parsed.count, 1000);
+      assert.equal(parsed.enabled, true);
+      assert.deepEqual(parsed.list, [1, 2, 3]);
+      assert.match(parsed.note, /multi-line "quoted" note/);
+      assert.equal(parsed.demo['quoted.key'], 'literal');
+      assert.equal(parsed.demo.config.nested, 'ok');
+      assert.deepEqual(parsed.mcp_servers.bloodlang, { command: 'node', args: [server] });
+    });
+  });
+
+  test('codex ignores managed-like marker lines inside multiline strings and comments', () => {
+    withHome(({ home, env }) => {
+      const file = join(home, '.codex', 'config.toml');
+      const original = [
+        'note = """',
+        '# >>> bloodlang mcp >>>',
+        '# <<< bloodlang mcp <<<',
+        '"""',
+        "literal = '''",
+        '# >>> bloodlang mcp >>>',
+        '# <<< bloodlang mcp <<<',
+        "'''",
+        '# disabled: # >>> bloodlang mcp >>>',
+        'x = 1 # <<< bloodlang mcp <<<',
+        '[mcp_servers.other]',
+        'command = "x"',
+        '',
+      ].join('\n');
+      writeRel(home, '.codex/config.toml', original);
+      const res = runReg(env, ['codex']);
+      assert.equal(res.status, 0, res.stderr || res.stdout);
+      assert.match(res.stdout, /updated/);
+      const text = readFileSync(file, 'utf8');
+      assert.ok(text.startsWith(original), 'original multiline markers and comments must be preserved');
+      assert.equal((text.match(/^# >>> bloodlang mcp >>>$/gm) || []).length, 3);
+      assert.equal((text.match(/^# <<< bloodlang mcp <<<$/gm) || []).length, 3);
+      assert.equal((text.match(/^\[mcp_servers\.bloodlang\]$/gm) || []).length, 1);
+      assert.ok(text.includes('# >>> bloodlang mcp >>>\n[mcp_servers.bloodlang]\ncommand = "node"'));
+      if (!skipNoTomllib) {
+        const parsed = parseTomlWithPython(text);
+        assert.match(parsed.note, /# >>> bloodlang mcp >>>/);
+        assert.match(parsed.note, /# <<< bloodlang mcp <<</);
+        assert.match(parsed.literal, /# >>> bloodlang mcp >>>/);
+        assert.equal(parsed.x, 1);
+        assert.deepEqual(parsed.mcp_servers.other, { command: 'x' });
+        assert.deepEqual(parsed.mcp_servers.bloodlang, { command: 'node', args: [server] });
+      }
+      assert.ok(existsSync(`${file}.bak-bloodlang`));
+      const again = runReg(env, ['codex']);
+      assert.equal(again.status, 0, again.stderr || again.stdout);
+      assert.match(again.stdout, /already registered/);
+      assert.equal(readFileSync(file, 'utf8'), text);
+      assert.equal(existsSync(`${file}.bak-bloodlang.1`), false);
+    });
+  });
+
+  test('codex fails closed on lone or duplicate managed marker lines', () => {
+    const cases = [
+      '# >>> bloodlang mcp >>>\n[mcp_servers.other]\ncommand = "x"\n',
+      '[mcp_servers.other]\ncommand = "x"\n# <<< bloodlang mcp <<<\n',
+      '# >>> bloodlang mcp >>>\n# >>> bloodlang mcp >>>\n# <<< bloodlang mcp <<<\n',
+    ];
+    for (const content of cases) {
+      withHome(({ home, env }) => {
+        const file = join(home, '.codex', 'config.toml');
+        writeRel(home, '.codex/config.toml', content);
+        const res = runReg(env, ['codex']);
+        assert.equal(res.status, 1, JSON.stringify(content) + ' -> ' + res.stdout + res.stderr);
+        assert.match(res.stderr, /malformed managed bloodlang block markers/);
+        assert.equal(readFileSync(file, 'utf8'), content);
+        assert.equal(existsSync(`${file}.bak-bloodlang`), false);
+        const dry = runReg(env, ['codex', '--dry-run']);
+        assert.equal(dry.status, 1);
+        assert.equal(readFileSync(file, 'utf8'), content);
       });
     }
   });

@@ -24,7 +24,7 @@ cd blood-Super-Skills
 ./install.sh --uninstall          # eliminar solo symlinks gestionados (idempotente)
 ```
 
-El instalador es offline, portable con bash 3.2, crea **symlinks** a `skills/bloodlang*` y enlaza `bloodlang` en `$BLOODLANG_BIN_DIR` (default `$HOME/.local/bin`). Respeta `HOME`, `XDG_CONFIG_HOME` y `BLOODLANG_BIN_DIR`; nunca sobrescribe archivos/directorios existentes ni symlinks ajenos sin `--force`. `--mcp` no puede combinarse con `--project` (exit 2) y registra OpenCode, Codex, Claude y Cursor con backups `.bak-bloodlang*`, soporte JSON/JSONC, bloque TOML gestionado en Codex con validación estructural fail-closed y `--dry-run`. Detalle por harness en [`docs/public/HARNESSES.md`](docs/public/HARNESSES.md).
+El instalador es offline, portable con bash 3.2, crea **symlinks** a `skills/bloodlang*` y enlaza `bloodlang` en `$BLOODLANG_BIN_DIR` (default `$HOME/.local/bin`). Respeta `HOME`, `XDG_CONFIG_HOME` y `BLOODLANG_BIN_DIR`; nunca sobrescribe archivos/directorios existentes ni symlinks ajenos sin `--force`. `--mcp` no puede combinarse con `--project` (exit 2) y registra OpenCode, Codex, Claude y Cursor con backups `.bak-bloodlang*`, soporte JSON/JSONC, bloque TOML gestionado en Codex con parser TOML fail-closed y `--dry-run`. Detalle por harness en [`docs/public/HARNESSES.md`](docs/public/HARNESSES.md).
 
 ### Diagnóstico y uso directo del CLI
 

@@ -12,8 +12,10 @@ export const ALLOWED_EXTENSIONS = new Set(['md', 'mdx', 'txt', 'blood']);
 const SHA40 = /^[0-9a-f]{40}$/;
 const MAX_EXCERPT = 140;
 
-const INTERPRETER = String.raw`(?:\/(?:usr\/)?(?:local\/)?bin\/)?(?:sh|bash|zsh|dash|fish|ksh|ash|python3?|node|perl|ruby|php)`;
-const WRAPPER = String.raw`(?:(?:sudo|env|nohup|command|exec)\s+(?:-[A-Za-z0-9_-]+\s+|[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*)*`;
+const BIN_PREFIX = String.raw`(?:\/(?:usr\/)?(?:local\/)?bin\/)?`;
+const INTERPRETER = String.raw`(?:["']?${BIN_PREFIX}(?:sh|bash|zsh|dash|fish|ksh|ash|python3?|node|perl|ruby|php)["']?|["']?\$(?:\{)?(?:SHELL|BASH|SH|ZSH|DASH|KSH|ASH)(?:\})?["']?)`;
+const WRAPPER_PROGRAM = String.raw`${BIN_PREFIX}(?:sudo|env|nohup|command|exec|busybox|xargs)`;
+const WRAPPER = String.raw`(?:(?:${WRAPPER_PROGRAM})(?:\s+(?:-\S+(?:\s+[A-Za-z0-9_./{}:-]+)?|[A-Za-z_][A-Za-z0-9_]*=\S+|\{\}))*\s+)*`;
 
 export const SCAN_RULES = [
   {
@@ -86,7 +88,7 @@ export const SCAN_RULES = [
     severity: 'high',
     patterns: [
       new RegExp(
-        String.raw`\b(?:curl|wget)\b[^\n]{0,600}?\|\s*${WRAPPER}${INTERPRETER}\b`,
+        String.raw`\b(?:curl|wget)\b[^\n]{0,600}?\|\s*${WRAPPER}${INTERPRETER}(?![A-Za-z0-9_-])`,
         'i',
       ),
       new RegExp(
@@ -151,6 +153,7 @@ const HOMOGLYPHS = {
   'м': 'm', 'М': 'M', 'н': 'h', 'Н': 'H', 'о': 'o', 'О': 'O', 'р': 'p', 'Р': 'P',
   'с': 'c', 'С': 'C', 'т': 't', 'Т': 'T', 'у': 'y', 'У': 'Y', 'х': 'x', 'Х': 'X',
   'і': 'i', 'І': 'I', 'ј': 'j', 'Ј': 'J', 'ѕ': 's', 'Ѕ': 'S', 'ԁ': 'd', 'ɡ': 'g',
+  'п': 'n', 'П': 'N', 'и': 'u', 'И': 'U', 'η': 'n', 'Η': 'H', 'ı': 'i', 'İ': 'I',
   'α': 'a', 'Α': 'A', 'β': 'b', 'Β': 'B', 'ε': 'e', 'Ε': 'E', 'ι': 'i', 'Ι': 'I',
   'κ': 'k', 'Κ': 'K', 'ν': 'v', 'Ν': 'N', 'ο': 'o', 'Ο': 'O', 'ρ': 'p', 'Ρ': 'P',
   'τ': 't', 'Τ': 'T', 'υ': 'u', 'Υ': 'U', 'χ': 'x', 'Χ': 'X', 'ω': 'w', 'Ω': 'W',
@@ -167,12 +170,37 @@ function isValidRelPath(p) {
   return !p.split('/').some((part) => part === '' || part === '.' || part === '..');
 }
 
+function isVariationSelector(cp) {
+  return (cp >= 0xfe00 && cp <= 0xfe0f) || (cp >= 0xe0100 && cp <= 0xe01ef);
+}
+
 export function isInvisibleFormat(c) {
-  return c === 0x061c || c === 0x180e ||
-    (c >= 0x200b && c <= 0x200f) ||
-    (c >= 0x202a && c <= 0x202e) ||
-    (c >= 0x2060 && c <= 0x206f) ||
-    c === 0xfeff;
+  const cp = typeof c === 'string' ? c.codePointAt(0) : c;
+  if (!Number.isFinite(cp)) return false;
+  if (cp === 0x00ad || cp === 0x034f || cp === 0x061c || cp === 0x180e || cp === 0xfeff) return true;
+  if ((cp >= 0x200b && cp <= 0x200f) ||
+    (cp >= 0x202a && cp <= 0x202e) ||
+    (cp >= 0x2060 && cp <= 0x206f)) return true;
+  if (cp > 0x7f) {
+    const ch = String.fromCodePoint(cp);
+    if (/\p{Cf}/u.test(ch) || /\p{Default_Ignorable_Code_Point}/u.test(ch)) return true;
+  }
+  return false;
+}
+
+function isFlaggedObfuscator(cp) {
+  if (cp <= 0x7f) return false;
+  if (isVariationSelector(cp)) return false;
+  if (cp >= 0x0300 && cp <= 0x036f) return true;
+  const ch = String.fromCodePoint(cp);
+  if (/\p{Cf}/u.test(ch)) return true;
+  return /\p{Default_Ignorable_Code_Point}/u.test(ch);
+}
+
+function isStrippedForRules(ch) {
+  const cp = ch.codePointAt(0);
+  if (isInvisibleFormat(cp)) return true;
+  return /\p{M}/u.test(ch);
 }
 
 function mapHomoglyphs(value) {
@@ -183,13 +211,13 @@ function mapHomoglyphs(value) {
 
 function normalizeLineChars(line) {
   let stripped = '';
-  for (const ch of line.normalize('NFKC')) {
-    if (!isInvisibleFormat(ch.codePointAt(0))) stripped += ch;
+  for (const ch of line.normalize('NFKD')) {
+    if (!isStrippedForRules(ch)) stripped += ch;
   }
   return mapHomoglyphs(stripped);
 }
 
-/** Join backslash line continuations, then NFKC-normalize, strip invisible format chars and map homoglyphs. */
+/** Join backslash line continuations, then NFKD-normalize, strip combining/format/default-ignorable chars and map homoglyphs. */
 export function normalizeForRules(text) {
   const rawLines = String(text).split(/\r?\n/);
   const lines = [];
@@ -276,14 +304,15 @@ function detectControlChars(buf, text) {
       return { line, excerpt: `control byte 0x${b.toString(16).padStart(2, '0')}` };
     }
   }
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
+  for (let i = 0; i < text.length;) {
+    const c = text.codePointAt(i);
     if (c >= 0x80 && c <= 0x9f) {
       return { line: lineAt(text, i), excerpt: `control char U+${c.toString(16).padStart(4, '0')}` };
     }
-    if (isInvisibleFormat(c)) {
+    if (isFlaggedObfuscator(c)) {
       return { line: lineAt(text, i), excerpt: `invisible/format control U+${c.toString(16).padStart(4, '0')}` };
     }
+    i += c > 0xffff ? 2 : 1;
   }
   return null;
 }

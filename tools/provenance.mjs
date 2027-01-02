@@ -105,11 +105,22 @@ function walkSnapshotDir(dir) {
   const files = new Map();
   const problems = [];
   const visit = (abs, rel) => {
-    const names = readdirSync(abs).sort();
+    let names;
+    try { names = readdirSync(abs).sort(); }
+    catch (e) {
+      const label = rel || '.';
+      problems.push({ code: 'unreadable-dir', path: label, message: `unreadable directory: ${label} (${e.code ?? 'error'})` });
+      return;
+    }
     for (const name of names) {
       const childAbs = join(abs, name);
       const childRel = rel ? `${rel}/${name}` : name;
-      const st = lstatSync(childAbs);
+      let st;
+      try { st = lstatSync(childAbs); }
+      catch (e) {
+        problems.push({ code: 'unreadable-path', path: childRel, message: `unreadable path: ${childRel} (${e.code ?? 'error'})` });
+        continue;
+      }
       if (st.isSymbolicLink()) {
         problems.push({ code: 'symlink', path: childRel, message: `symlink not allowed: ${childRel}` });
       } else if (st.isDirectory()) {
@@ -405,9 +416,19 @@ export function verifyProvenance({ root = P.root, source = null } = {}) {
   } else if (!upstreamStat.isDirectory()) {
     track('invalid-upstream', 'knowledge/upstream is not a directory', { path: 'knowledge/upstream' });
   } else {
-    for (const name of readdirSync(upstreamRoot).sort()) {
+    let upstreamNames = [];
+    try { upstreamNames = readdirSync(upstreamRoot).sort(); }
+    catch (e) {
+      track('unreadable-dir', `knowledge/upstream: unreadable directory (${e.code ?? 'error'})`, { path: 'knowledge/upstream' });
+    }
+    for (const name of upstreamNames) {
       const childAbs = join(upstreamRoot, name);
-      const st = lstatSync(childAbs);
+      let st;
+      try { st = lstatSync(childAbs); }
+      catch (e) {
+        track('unreadable-path', `knowledge/upstream/${name}: unreadable (${e.code ?? 'error'})`, { path: `knowledge/upstream/${name}` });
+        continue;
+      }
       if (!Object.hasOwn(lock.sources, name)) {
         summary.extra++;
         const kind = st.isSymbolicLink() ? 'symlink' : st.isDirectory() ? 'directory' : st.isFile() ? 'file' : 'special';

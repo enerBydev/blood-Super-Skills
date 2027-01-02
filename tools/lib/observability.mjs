@@ -66,38 +66,86 @@ export function hasSecretPattern(value) {
   return SECRET_TEST_RE.test(String(value));
 }
 
-const PATH_START_RE = /(?<![\w.-])(?:\b[A-Za-z]:\\[^\s:,;)"'\]]*|\/(?:[\w.@+-]+\/)*[\w.@+-]+|(?:\.{1,2}\/)+(?:[\w.@+-]+\/)*[\w.@+-]+|(?:[\w.@+-]+\/)+[\w.@+-]+)/g;
-const PATH_EXT_RE = /[A-Za-z0-9_@+-]+\.[A-Za-z][A-Za-z0-9]{0,9}$/;
-const PATH_TOKEN_CHAR_RE = /[A-Za-z0-9_.@+\/\\-]/;
-const PATH_TOKEN_START_RE = /[A-Za-z0-9_@+-]/;
+const PATH_START_RE = /(?<![\w.-])(?:\\\\[^\\\s/]+\\[^\s:,;)"']*|\b[A-Za-z]:\\[^\s:,;)"']*|\/(?:[\w.@+-]+\/)*[\w.@+-]+|(?:\.{1,2}\/)+(?:[\w.@+-]+\/)*[\w.@+-]+|(?:[\w.@+-]+\/)+[\w.@+-]+)/g;
+const PATH_EXT_RE = /[A-Za-z0-9_@+(),-]+\.[A-Za-z][A-Za-z0-9]{0,9}$/;
+const PATH_VERSION_RE = /(?:^|[\/\\])v?\d+(?:\.\d+)+(?:[-+][A-Za-z0-9.-]+)?$/i;
+const PATH_TOKEN_CHAR_RE = /[A-Za-z0-9_.@+~\/\\(),-]/;
+const PATH_TOKEN_START_RE = /[A-Za-z0-9_@+~.(\\-]/;
+const BARE_ROOT_PATH_RE = /^\/[^/\\]+$/;
+const BARE_REL_PATH_RE = /^\.{1,2}\/[^/\\]+$/;
 
-function extendPathTokens(s, baseEnd) {
+function trimPathEnd(s, start, end) {
+  let e = end;
+  while (e > start) {
+    const ch = s[e - 1];
+    if (ch === ',' || ch === ';' || ch === '.') { e -= 1; continue; }
+    if (ch === ')' || ch === '(') {
+      const sub = s.slice(start, e);
+      let opens = 0;
+      let closes = 0;
+      for (const c of sub) {
+        if (c === '(') opens += 1;
+        else if (c === ')') closes += 1;
+      }
+      if ((ch === ')' && closes > opens) || (ch === '(' && opens > closes)) { e -= 1; continue; }
+    }
+    break;
+  }
+  return e;
+}
+
+function trimTokenWord(word) {
+  let w = word.replace(/[,;.]+$/, '');
+  while (w.endsWith(')')) {
+    let opens = 0;
+    let closes = 0;
+    for (const c of w) {
+      if (c === '(') opens += 1;
+      else if (c === ')') closes += 1;
+    }
+    if (closes <= opens) break;
+    w = w.slice(0, -1);
+  }
+  return w;
+}
+
+function extendPathTokens(s, start, baseEnd) {
+  let end = baseEnd;
+  while (end < s.length && PATH_TOKEN_CHAR_RE.test(s[end])) end += 1;
+  if (BARE_ROOT_PATH_RE.test(s.slice(start, baseEnd)) || BARE_REL_PATH_RE.test(s.slice(start, baseEnd))) {
+    return trimPathEnd(s, start, end);
+  }
   const tokens = [];
-  let pos = baseEnd;
+  let pos = end;
   while (s[pos] === ' ') {
-    const start = pos + 1;
-    if (!PATH_TOKEN_START_RE.test(s[start] ?? '')) break;
-    let end = start;
-    while (end < s.length && PATH_TOKEN_CHAR_RE.test(s[end])) end += 1;
-    if (end === start) break;
-    const word = s.slice(start, end);
+    const tokenStart = pos + 1;
+    if (!PATH_TOKEN_START_RE.test(s[tokenStart] ?? '')) break;
+    let tokenEnd = tokenStart;
+    while (tokenEnd < s.length && PATH_TOKEN_CHAR_RE.test(s[tokenEnd])) tokenEnd += 1;
+    if (tokenEnd === tokenStart) break;
+    const word = trimTokenWord(s.slice(tokenStart, tokenEnd));
     tokens.push({
-      start,
-      end,
+      start: tokenStart,
+      end: tokenEnd,
       word,
       hasExt: PATH_EXT_RE.test(word),
+      hasVersion: PATH_VERSION_RE.test(word),
       hasSlash: word.includes('/') || word.includes('\\'),
     });
-    if (tokens.length >= 12) break;
-    pos = end;
+    if (tokens.length >= 12) { pos = tokenEnd; break; }
+    pos = tokenEnd;
     if (s[pos] !== ' ') break;
   }
-  if (!tokens.length) return baseEnd;
+  if (!tokens.length) return trimPathEnd(s, start, end);
   // Consume through the first extension-bearing token so multi-word filenames
   // (/home/alice/My Secret File.pdf, /tmp/public folder/file name with spaces.md)
   // are fully scrubbed while trailing prose ("and", "failed") is preserved.
   const extIdx = tokens.findIndex((t) => t.hasExt);
-  if (extIdx >= 0) return tokens[extIdx].end;
+  if (extIdx >= 0) return trimPathEnd(s, start, tokens[extIdx].end);
+  // Version-like dotted segments (/tmp/my folder/v1.2 report final) stay part
+  // of the path; consume its remaining spaced tokens instead of stopping early.
+  const versionIdx = tokens.findIndex((t) => t.hasVersion);
+  if (versionIdx >= 0) return trimPathEnd(s, start, tokens[tokens.length - 1].end);
   // Otherwise only consume a leading slash-bearing continuation (folder/file),
   // never plain prose after a bare /etc or /secret.
   let slashIdx = -1;
@@ -105,8 +153,8 @@ function extendPathTokens(s, baseEnd) {
     if (tokens[i].hasSlash) slashIdx = i;
     else break;
   }
-  if (slashIdx >= 0) return tokens[slashIdx].end;
-  return baseEnd;
+  if (slashIdx >= 0) return trimPathEnd(s, start, tokens[slashIdx].end);
+  return trimPathEnd(s, start, end);
 }
 
 function scrubPaths(s) {
@@ -117,10 +165,11 @@ function scrubPaths(s) {
   while ((match = PATH_START_RE.exec(s)) !== null) {
     const start = match.index;
     const baseEnd = start + match[0].length;
-    const extendedEnd = extendPathTokens(s, baseEnd);
+    const extendedEnd = extendPathTokens(s, start, baseEnd);
     out += s.slice(last, start) + '<path>';
     last = extendedEnd;
-    PATH_START_RE.lastIndex = extendedEnd;
+    PATH_START_RE.lastIndex = Math.max(extendedEnd, start + 1);
+    if (extendedEnd <= start) break;
   }
   if (last === 0) return s;
   return out + s.slice(last);
