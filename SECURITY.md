@@ -10,8 +10,9 @@
 
 `v0.2.1` está publicado en GitHub (2027-01-02; tag/release `v0.2.1` sobre
 `3c4bcec`, run `53292697572`, assets verificados; `main == develop == 3c4bcec`).
-`v0.2.0` fue publicado el 2027-01-01 (tag/release `v0.2.0`, run
-`53226615584`, back-merge PR #29). Pages sigue activo con HTTP 200 (docs run
+`v0.2.0` fue publicado el 2027-01-02 (published_at `2027-01-02T01:03:17Z`;
+version date 2027-01-01; tag/release `v0.2.0`, run `53226615584`, back-merge
+PR #29). Pages sigue activo con HTTP 200 (docs run
 `53292653580`) y la protección de ramas con 9 checks en `main` y `develop` está
 aplicada.
 

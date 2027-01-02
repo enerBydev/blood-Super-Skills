@@ -335,6 +335,13 @@ describe('governance: warnings and versions', () => {
     for (const [file, text] of [['README.md', readme], ['CONTRIBUTING.md', contributing], ['SECURITY.md', security], ['AGENTS.md', agents]]) {
       assert.doesNotMatch(text, /v0\.0\.28|491 archivos|491\/491|2530 secciones|367 tests|6 entradas benignas/, file + ' still has stale snapshot/quality statistics');
     }
+    const tarballDigest = 'f6e53f30123e7b1b7a8c2235290764dc2d6549943a50b1d67f9751eaccbd9e42';
+    const sumsDigest = '5f07dae6da9b18304c45d8de393bd9d38392e0dc5525c39629b0a28063e174e8';
+    const sbomDigest = 'c97fb326da8b3a2054e485304fb8a99d9ace6dc2cf1ee6cde846229fcd0d15c7';
+    assert.ok(readme.includes(`\`blood-super-skills-0.2.1.tgz\` (4,805,458 B, SHA256 \`${tarballDigest}\`)`), 'README missing tarball digest/size association');
+    assert.ok(readme.includes(`\`SHA256SUMS\` (196 B, SHA256 \`${sumsDigest}\`)`), 'README missing SHA256SUMS digest/size association');
+    assert.ok(readme.includes(`\`blood-super-skills-0.2.1.sbom.json\` (111,226 B, SHA256 \`${sbomDigest}\`)`), 'README missing SBOM digest/size association');
+    assert.ok(!readme.includes(`\`SHA256SUMS\` (196 B, SHA256 \`${sbomDigest}\`)`), 'SBOM digest must not be attributed to SHA256SUMS');
   });
 
   test('approved model loop and release target are documented', () => {
