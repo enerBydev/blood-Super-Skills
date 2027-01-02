@@ -25,9 +25,9 @@
 // --workflow-guard also reads WORKFLOW_BASE_HAS=0|1 and WORKFLOW_CHANGED=0|1.
 //
 // Exit codes: 0 accepted, 1 policy rejected, 2 usage/input error.
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 export const CONVENTIONAL_TYPES = [
   'feat', 'fix', 'docs', 'test', 'ci', 'chore', 'refactor', 'build', 'perf', 'revert',
@@ -332,5 +332,11 @@ export function run(argv, env = process.env, io = { out: (s) => process.stdout.w
   return 0;
 }
 
-const isMain = process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
+let isMain = false;
+try {
+  isMain = Boolean(process.argv[1])
+    && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url));
+} catch {
+  isMain = false;
+}
 if (isMain) process.exit(run(process.argv.slice(2), process.env));
