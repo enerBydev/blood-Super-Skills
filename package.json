@@ -1,6 +1,6 @@
 {
   "name": "blood-super-skills",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Universal, living BloodLang knowledge SuperSkill for AI agents (OpenCode, Claude Code, Codex, Cursor): router + domain skills, provenance-pinned knowledge bundle, zero-dependency BM25 MCP/CLI, CI auto-sync.",
   "repository": {
