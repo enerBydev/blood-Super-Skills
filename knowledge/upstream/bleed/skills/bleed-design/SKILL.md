@@ -107,6 +107,7 @@ Range edits preserve existing fields on overlapping spans. Check `result.warning
 - **Numbers:** set `open_type: "tnum"` on KPIs, stats bars, tables, dates, timestamps, and aligned numerals.
 - **No horizontal glyph scale:** `.Text` nodes do not squash/stretch width — match condensed or extended numerals/headlines by switching to a real condensed/extended family (e.g. `Roboto Condensed`, `Barlow Condensed`, `Big Shoulders Display`, `Syne`, `Archivo`).
 - **Mixed styling inside one line:** use `text.set_spans` (`{ "id", "text"?, "spans": [{ "start", "end", "font", "weight", "italic", "size", "line_height", "color", "decor" }] }`).
+- **Span offsets:** `node.get`, `text.style`, and `text.set_spans` use 0-based Unicode character indices (and `text.set_spans` also accepts `node.get`'s nested `style` object); storage, `export.json`, and `import.json` use UTF-8 byte offsets.
 - **Check exact weights:** only request weights reported by `fonts.inspect` so you don't trigger `font-faux-style`.
 
 ### Text gradient fills & solid strokes (live on `.Text` nodes!)

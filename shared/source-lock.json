@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2027-01-02T02:55:08.864Z",
+  "generatedAt": "2027-01-02T06:45:10.145Z",
   "bloodLatest": "v0.0.30",
   "sources": {
     "blood-core": {
@@ -8,9 +8,9 @@
       "title": "Blood compiler, std, pkg, apps, docs, skill, editors, releases",
       "repo": "anomalyco/blood",
       "branch": "dev",
-      "treeSha": "1fb79115998efb7ef391ba7f8105e5fcdf92c89d",
+      "treeSha": "98fbaff2ec81bf4e3448f64cf2a6ee19dee3e4c8",
       "fileCount": 322,
-      "bytes": 2346194,
+      "bytes": 2349302,
       "files": [
         {
           "path": ".github/ISSUE_TEMPLATE/bug_report.md",
@@ -34,8 +34,8 @@
         },
         {
           "path": ".github/SECURITY.md",
-          "sha": "1a98cd99d6e77e518db5f2a417654ae2462a2eda",
-          "bytes": 4006
+          "sha": "8b3b9e11127c4dc913e10a499c99662b0052225d",
+          "bytes": 6238
         },
         {
           "path": "AGENTS.md",
@@ -429,8 +429,8 @@
         },
         {
           "path": "docs/blood-defaults.md",
-          "sha": "4fe1781889fe61da1ad57b82bd8410f5cd898983",
-          "bytes": 8453
+          "sha": "d3c92467a8e2f7c14fb2cdeabd53d577dc163d9d",
+          "bytes": 8496
         },
         {
           "path": "docs/compiler-workflow.md",
@@ -1019,8 +1019,8 @@
         },
         {
           "path": "pkg/pg/README.md",
-          "sha": "dda9f9385a5389d9a8449419c0434c5e4f8efb1c",
-          "bytes": 16547
+          "sha": "4134d3795ee5c1c432156ece3ef47de38748a1f9",
+          "bytes": 16841
         },
         {
           "path": "pkg/pool/README.md",
@@ -1119,8 +1119,8 @@
         },
         {
           "path": "pkg/sql/README.md",
-          "sha": "fd283c93e0225403e59d345bd7090d5ac39c865c",
-          "bytes": 12810
+          "sha": "7c4f0124373cc07adac5e554d7b46cae5bc5c353",
+          "bytes": 13132
         },
         {
           "path": "pkg/sql/pg/README.md",
@@ -1224,8 +1224,8 @@
         },
         {
           "path": "pkg/ui/README.md",
-          "sha": "bc7c29c024cd0d09525f66eb2eaf9f75ea29990e",
-          "bytes": 17352
+          "sha": "8bdfa303469842dcf863cdc11628de6a053bb229",
+          "bytes": 17569
         },
         {
           "path": "pkg/ui/android/README.md",
@@ -1623,7 +1623,7 @@
           "bytes": 7273
         }
       ],
-      "fetchedAt": "2027-01-02T02:54:57.578Z"
+      "fetchedAt": "2027-01-02T06:45:03.965Z"
     },
     "bloodshot": {
       "id": "bloodshot",
@@ -2229,9 +2229,9 @@
       "title": "Bleed browser design tool (skill + docs)",
       "repo": "anomalyco/bleed",
       "branch": "main",
-      "treeSha": "4bf30f6c96f8689d852a9d71cd31ba89deefe398",
+      "treeSha": "607d1256a57649bc511866629683dbf73ac0da02",
       "fileCount": 4,
-      "bytes": 96649,
+      "bytes": 96892,
       "files": [
         {
           "path": "CONTRIBUTING.md",
@@ -2250,18 +2250,18 @@
         },
         {
           "path": "skills/bleed-design/SKILL.md",
-          "sha": "1743591d0fff43ae094692dc353e6ae4d3e7fd7f",
-          "bytes": 65403
+          "sha": "b783a06b15968be4cdad4b46f987a4bbe71d0956",
+          "bytes": 65646
         }
       ],
-      "fetchedAt": "2027-01-02T02:55:01.371Z"
+      "fetchedAt": "2027-01-02T06:45:05.634Z"
     },
     "blood-web": {
       "id": "blood-web",
       "title": "Blood Web framework",
       "repo": "anomalyco/blood-web",
       "branch": "dev",
-      "treeSha": "5740507f6f6a908740f3d2f03ee45a0842894d33",
+      "treeSha": "82a800940cb7b1f12a07b236d8926fb297af3a5f",
       "fileCount": 5,
       "bytes": 51174,
       "files": [
@@ -2291,7 +2291,7 @@
           "bytes": 19778
         }
       ],
-      "fetchedAt": "2027-01-02T02:55:01.849Z"
+      "fetchedAt": "2027-01-02T06:45:05.897Z"
     },
     "thorn": {
       "id": "thorn",
@@ -2751,9 +2751,9 @@
       "title": "HOL Awesome Blood + scanner/registry",
       "repo": "hashgraph-online/awesome-blood",
       "branch": "main",
-      "treeSha": "af6fa011335d994819d28e8afcb7d9fa10df9e1b",
+      "treeSha": "28ed562aeafd6ad9228c14f1a558a8a04554dd87",
       "fileCount": 6,
-      "bytes": 107745,
+      "bytes": 115030,
       "files": [
         {
           "path": "AGENTS.md",
@@ -2772,8 +2772,8 @@
         },
         {
           "path": "README.md",
-          "sha": "10f0aa449f9bad364341e50c30b1e5aaa38921aa",
-          "bytes": 85415
+          "sha": "1bbad4b12ba6547c6aa4a8f963a55a4befac3f97",
+          "bytes": 92700
         },
         {
           "path": "SCANNER_GUIDE.md",
@@ -2786,7 +2786,7 @@
           "bytes": 905
         }
       ],
-      "fetchedAt": "2027-01-02T02:55:07.366Z"
+      "fetchedAt": "2027-01-02T06:45:09.118Z"
     },
     "neiii-awesome-blood": {
       "id": "neiii-awesome-blood",

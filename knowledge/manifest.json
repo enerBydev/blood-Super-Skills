@@ -2,12 +2,12 @@
   "schema": 1,
   "bundle": "blood-super-skills",
   "bundleVersion": "0.2.0",
-  "generatedAt": "2027-01-02T02:55:08.864Z",
+  "generatedAt": "2027-01-02T06:45:10.145Z",
   "bloodLatest": "v0.0.30",
   "counts": {
     "sources": 16,
     "files": 525,
-    "bytes": 4864726,
+    "bytes": 4875362,
     "releases": 12,
     "advisories": 44
   },
@@ -16,9 +16,9 @@
       "id": "blood-core",
       "repo": "anomalyco/blood",
       "branch": "dev",
-      "treeSha": "1fb79115998efb7ef391ba7f8105e5fcdf92c89d",
+      "treeSha": "98fbaff2ec81bf4e3448f64cf2a6ee19dee3e4c8",
       "fileCount": 322,
-      "bytes": 2346194,
+      "bytes": 2349302,
       "community": false
     },
     {
@@ -43,16 +43,16 @@
       "id": "bleed",
       "repo": "anomalyco/bleed",
       "branch": "main",
-      "treeSha": "4bf30f6c96f8689d852a9d71cd31ba89deefe398",
+      "treeSha": "607d1256a57649bc511866629683dbf73ac0da02",
       "fileCount": 4,
-      "bytes": 96649,
+      "bytes": 96892,
       "community": false
     },
     {
       "id": "blood-web",
       "repo": "anomalyco/blood-web",
       "branch": "dev",
-      "treeSha": "5740507f6f6a908740f3d2f03ee45a0842894d33",
+      "treeSha": "82a800940cb7b1f12a07b236d8926fb297af3a5f",
       "fileCount": 5,
       "bytes": 51174,
       "community": false
@@ -142,9 +142,9 @@
       "id": "hol-awesome-blood",
       "repo": "hashgraph-online/awesome-blood",
       "branch": "main",
-      "treeSha": "af6fa011335d994819d28e8afcb7d9fa10df9e1b",
+      "treeSha": "28ed562aeafd6ad9228c14f1a558a8a04554dd87",
       "fileCount": 6,
-      "bytes": 107745,
+      "bytes": 115030,
       "community": true
     },
     {
