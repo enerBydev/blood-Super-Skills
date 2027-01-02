@@ -322,6 +322,14 @@ describe('observability library', () => {
 
     const uncPath = String.raw`\\server\share\My Secret File.pdf`;
     for (const [input, expected] of [
+      ['failed /home/alice/My Secret Folder', 'failed <path>'],
+      ['failed /tmp/my folder name', 'failed <path>'],
+      ['failed /opt/My Data Folder/2026 Reports', 'failed <path>'],
+      ['failed /home/alice/My Secret Folder and /tmp/other', 'failed <path> and <path>'],
+      ['failed /home/alice/My Secret Folder, then error', 'failed <path>, then error'],
+      ['failed /home/alice/My Secret Folder with permission', 'failed <path> with permission'],
+      ['failed /home/alice/My Secret Folder while reading config.json', 'failed <path> while reading config.json'],
+      ['failed /home/alice/My Secret Folder reading config.json', 'failed <path> reading config.json'],
       ['failed /etc reading config.json', 'failed <path> reading config.json'],
       ['open /etc reading config.json', 'open <path> reading config.json'],
       ['failed /secret reading config.json', 'failed <path> reading config.json'],
@@ -342,6 +350,10 @@ describe('observability library', () => {
     assert.equal(
       sanitizeError(new Error(`cannot open ${uncPath} or /tmp/my folder/v1.2 report final`)),
       'cannot open <path> or <path>',
+    );
+    assert.equal(
+      sanitizeError(new Error('cannot open /home/alice/My Secret Folder with permission')),
+      'cannot open <path> with permission',
     );
 
     const attrs = sanitizeAttrs({
@@ -414,6 +426,16 @@ describe('observability library', () => {
     assert.equal(parenRun.status, 2);
     assert.ok(!parenRun.stderr.includes('copy'));
     assert.match(parenRun.stderr, /unknown command: read <path>, next/);
+    const folderRun = runCli(['failed /home/alice/My Secret Folder'], env);
+    assert.equal(folderRun.status, 2);
+    for (const leaked of ['/home/alice', 'Secret Folder']) {
+      assert.ok(!folderRun.stderr.includes(leaked), `folder path stderr leaked ${leaked}: ${folderRun.stderr}`);
+    }
+    assert.match(folderRun.stderr, /unknown command: failed <path>/);
+    const folderConnectorRun = runCli(['failed /home/alice/My Secret Folder while reading config.json'], env);
+    assert.equal(folderConnectorRun.status, 2);
+    assert.ok(!folderConnectorRun.stderr.includes('Secret Folder'));
+    assert.match(folderConnectorRun.stderr, /unknown command: failed <path> while reading config\.json/);
   });
 
   test('writes are best-effort when the observability directory is unwritable', (t) => {

@@ -188,13 +188,31 @@ export function isInvisibleFormat(c) {
   return false;
 }
 
+function isCombiningMark(cp) {
+  if (cp <= 0x7f) return false;
+  return /\p{M}/u.test(String.fromCodePoint(cp));
+}
+
 function isFlaggedObfuscator(cp) {
   if (cp <= 0x7f) return false;
   if (isVariationSelector(cp)) return false;
-  if (cp >= 0x0300 && cp <= 0x036f) return true;
+  if (isInvisibleFormat(cp)) return true;
   const ch = String.fromCodePoint(cp);
   if (/\p{Cf}/u.test(ch)) return true;
   return /\p{Default_Ignorable_Code_Point}/u.test(ch);
+}
+
+function lineMatchesPromptInjection(text, index) {
+  const lineStart = text.lastIndexOf('\n', index - 1) + 1;
+  const nl = text.indexOf('\n', index);
+  const rawLine = text.slice(lineStart, nl === -1 ? text.length : nl);
+  const normalized = normalizeLineChars(rawLine);
+  const rule = SCAN_RULES.find((r) => r.id === 'prompt-injection');
+  for (const raw of rule.patterns) {
+    const re = new RegExp(raw.source, raw.flags.includes('g') ? raw.flags : `${raw.flags}g`);
+    if (re.test(normalized)) return true;
+  }
+  return false;
 }
 
 function isStrippedForRules(ch) {
@@ -227,14 +245,31 @@ export function normalizeForRules(text) {
     let combined = rawLines[i];
     const startLine = i + 1;
     while (/\\[ \t]*$/.test(combined) && i + 1 < rawLines.length) {
-      combined = `${combined.replace(/\\[ \t]*$/, ' ')}${rawLines[i + 1]}`;
+      const m = /\\[ \t]*$/.exec(combined);
+      const before = combined.slice(0, m.index);
+      const nextLine = rawLines[i + 1];
+      const glue = /[A-Za-z0-9_]$/.test(before) && /^[A-Za-z0-9_]/.test(nextLine) ? '' : ' ';
+      combined = `${before}${glue}${nextLine}`;
       i++;
     }
     lines.push(normalizeLineChars(combined));
     originalLines.push(startLine);
     i++;
   }
-  return { text: lines.join('\n'), lines, originalLines };
+  const outText = lines.join('\n');
+  let joinedText = '';
+  const joinedStarts = [];
+  for (let li = 0; li < lines.length; li++) {
+    if (li > 0) {
+      const prev = lines[li - 1];
+      const next = lines[li];
+      const glue = !/\s$/.test(prev) && !/^\s/.test(next) && /[A-Za-z0-9_]$/.test(prev) && /^[A-Za-z0-9_]/.test(next);
+      if (!glue) joinedText += '\n';
+    }
+    joinedStarts.push(joinedText.length);
+    joinedText += lines[li];
+  }
+  return { text: outText, lines, originalLines, joinedText, joinedStarts };
 }
 
 function lineAt(text, index) {
@@ -275,10 +310,38 @@ function excerptForMatch(doc, match) {
   return { line: doc.originalLines[logical] ?? logical + 1, excerpt: line };
 }
 
+function joinedLogicalLine(doc, index) {
+  const starts = doc.joinedStarts;
+  let lo = 0;
+  let hi = starts.length - 1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (starts[mid] <= index) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
+function excerptForJoinedMatch(doc, match) {
+  const logical = joinedLogicalLine(doc, match.index);
+  const start = doc.joinedText.lastIndexOf('\n', match.index - 1) + 1;
+  const end = doc.joinedText.indexOf('\n', match.index);
+  const column = match.index - start;
+  let line = doc.joinedText.slice(start, end === -1 ? doc.joinedText.length : end);
+  line = redactSecretsInLine(line);
+  line = line.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '?');
+  if (line.length > MAX_EXCERPT) {
+    const sliceStart = Math.max(0, Math.min(column - 40, line.length - MAX_EXCERPT));
+    line = `${sliceStart > 0 ? '…' : ''}${line.slice(sliceStart, sliceStart + MAX_EXCERPT)}…`;
+  }
+  return { line: doc.originalLines[logical] ?? logical + 1, excerpt: line };
+}
+
 function scanTextRules(doc) {
   const hits = [];
   for (const rule of SCAN_RULES) {
     if (!rule.patterns) continue;
+    let found = false;
     for (const raw of rule.patterns) {
       const re = new RegExp(raw.source, raw.flags.includes('g') ? raw.flags : `${raw.flags}g`);
       const m = re.exec(doc.text);
@@ -290,7 +353,23 @@ function scanTextRules(doc) {
         line: located.line,
         excerpt: located.excerpt,
       });
+      found = true;
       break;
+    }
+    if (!found && rule.id === 'prompt-injection' && doc.joinedText !== doc.text) {
+      for (const raw of rule.patterns) {
+        const re = new RegExp(raw.source, raw.flags.includes('g') ? raw.flags : `${raw.flags}g`);
+        const m = re.exec(doc.joinedText);
+        if (!m) continue;
+        const located = excerptForJoinedMatch(doc, m);
+        hits.push({
+          rule: rule.id,
+          severity: rule.severity,
+          line: located.line,
+          excerpt: located.excerpt,
+        });
+        break;
+      }
     }
   }
   return hits;
@@ -311,6 +390,9 @@ function detectControlChars(buf, text) {
     }
     if (isFlaggedObfuscator(c)) {
       return { line: lineAt(text, i), excerpt: `invisible/format control U+${c.toString(16).padStart(4, '0')}` };
+    }
+    if (isCombiningMark(c) && lineMatchesPromptInjection(text, i)) {
+      return { line: lineAt(text, i), excerpt: `obfuscating combining mark U+${c.toString(16).padStart(4, '0')}` };
     }
     i += c > 0xffff ? 2 : 1;
   }

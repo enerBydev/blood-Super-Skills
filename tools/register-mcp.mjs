@@ -262,7 +262,14 @@ class TomlParser {
 
   skipComment() {
     if (this.peek() !== '#') return;
-    while (!this.eof() && this.peek() !== '\n') this.advance();
+    while (!this.eof() && this.peek() !== '\n') {
+      const ch = this.peek();
+      const cp = ch.codePointAt(0);
+      if ((cp < 0x20 && ch !== '\t') || cp === 0x7f) {
+        this.error(`illegal control character U+${cp.toString(16).padStart(4, '0')} in comment`);
+      }
+      this.advance();
+    }
   }
 
   skipLineEndOrEof() {
@@ -346,6 +353,12 @@ class TomlParser {
         this.advance(count);
         continue;
       }
+      if (ch !== '\n') {
+        const cp = ch.codePointAt(0);
+        if ((cp < 0x20 && ch !== '\t') || cp === 0x7f) {
+          this.error(`illegal control character U+${cp.toString(16).padStart(4, '0')} in string`);
+        }
+      }
       value += ch;
       this.advance();
     }
@@ -361,6 +374,10 @@ class TomlParser {
       if (ch === '"') { this.advance(); return value; }
       if (ch === '\n') this.error('newline in string');
       if (ch === '\\') { value += this.parseEscape(false); continue; }
+      const cp = ch.codePointAt(0);
+      if ((cp < 0x20 && ch !== '\t') || cp === 0x7f) {
+        this.error(`illegal control character U+${cp.toString(16).padStart(4, '0')} in string`);
+      }
       value += ch;
       this.advance();
     }
@@ -375,6 +392,10 @@ class TomlParser {
       const ch = this.peek();
       if (ch === "'") { this.advance(); return value; }
       if (ch === '\n') this.error('newline in string');
+      const cp = ch.codePointAt(0);
+      if ((cp < 0x20 && ch !== '\t') || cp === 0x7f) {
+        this.error(`illegal control character U+${cp.toString(16).padStart(4, '0')} in string`);
+      }
       value += ch;
       this.advance();
     }
@@ -499,6 +520,7 @@ class TomlParser {
       let child = node.children.get(part);
       if (!child) {
         child = makeTomlTable(false);
+        child.dotted = true;
         node.children.set(part, child);
       } else if (child.kind !== 'table') {
         this.error(`cannot redefine ${JSON.stringify(pathSoFar.join('.'))} as table`, lineNo);
@@ -580,6 +602,8 @@ class TomlParser {
           this.error(`cannot redefine ${parts.join('.')} as table`, lineNo);
         } else if (child.kind !== 'table') {
           this.error(`cannot redefine key ${parts.join('.')} as table`, lineNo);
+        } else if (child.dotted) {
+          this.error(`cannot declare dotted-key table [${parts.join('.')}] again`, lineNo);
         } else if (child.explicit) {
           this.error(`duplicate table [${parts.join('.')}]`, lineNo);
         } else {

@@ -374,6 +374,9 @@ describe('register-mcp: all four harnesses', () => {
       'created = 2026-02-30\n',
       'time = 25:00:00\n',
       'inline = { a = 1, a = 2 }\n',
+      'a.b = 1\n[a]\nc = 2\n',
+      'x = "bad \u0001 char"\n',
+      "x = 'bad \u0001 char'\n",
     ];
     for (const content of malformed) {
       withHome(({ home, env }) => {
@@ -406,6 +409,9 @@ describe('register-mcp: all four harnesses', () => {
         'note = """',
         'multi-line "quoted" note',
         '"""',
+        'a.c = 1',
+        '[a.b]',
+        'y = 2',
         '[demo]',
         '"quoted.key" = \'literal\'',
         'config.nested = "ok"',
@@ -423,10 +429,40 @@ describe('register-mcp: all four harnesses', () => {
       assert.equal(parsed.enabled, true);
       assert.deepEqual(parsed.list, [1, 2, 3]);
       assert.match(parsed.note, /multi-line "quoted" note/);
+      assert.equal(parsed.a.c, 1);
+      assert.equal(parsed.a.b.y, 2);
       assert.equal(parsed.demo['quoted.key'], 'literal');
       assert.equal(parsed.demo.config.nested, 'ok');
       assert.deepEqual(parsed.mcp_servers.bloodlang, { command: 'node', args: [server] });
     });
+  });
+
+  test('codex rejects TOML that tomllib rejects (dotted/table conflict, raw control chars)', { skip: skipNoTomllib }, () => {
+    const cases = [
+      'a.b = 1\n[a]\nc = 2\n',
+      'x = "bad \u0001 char"\n',
+      "x = 'bad \u0001 char'\n",
+      'x = """hello \u0001"""\n',
+    ];
+    for (const content of cases) {
+      const py = spawnSync('python3', ['-c', 'import sys,tomllib; tomllib.loads(sys.stdin.read())'], {
+        input: content, encoding: 'utf8', timeout: 30000,
+      });
+      assert.notEqual(py.status, 0, 'tomllib oracle should reject ' + JSON.stringify(content));
+      withHome(({ home, env }) => {
+        const file = join(home, '.codex', 'config.toml');
+        writeRel(home, '.codex/config.toml', content);
+        const res = runReg(env, ['codex']);
+        assert.equal(res.status, 1, JSON.stringify(content) + ' -> ' + res.stdout + res.stderr);
+        assert.match(res.stderr, /invalid TOML/);
+        assert.equal(readFileSync(file, 'utf8'), content, 'invalid TOML must stay unchanged');
+        assert.equal(existsSync(`${file}.bak-bloodlang`), false, 'invalid TOML must not create backup');
+        const dry = runReg(env, ['codex', '--dry-run']);
+        assert.equal(dry.status, 1);
+        assert.equal(readFileSync(file, 'utf8'), content);
+        assert.equal(existsSync(`${file}.bak-bloodlang`), false);
+      });
+    }
   });
 
   test('codex ignores managed-like marker lines inside multiline strings and comments', () => {

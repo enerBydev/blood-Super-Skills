@@ -99,7 +99,7 @@ describe('coverage gate', () => {
       assert.ok(typeof threshold === 'number' && threshold >= 50, metric + ' threshold must be non-trivial');
       assert.ok(threshold <= m.percent, metric + ' threshold must not exceed measured baseline');
       const margin = m.percent - threshold;
-      assert.ok(margin >= 0 && margin <= 6, metric + ' threshold margin must be honest (0..6 points), got ' + margin);
+      assert.ok(margin >= 0 && margin <= 5, metric + ' threshold margin must be honest (0..5 points), got ' + margin);
     }
     const pkg = readJson(join(root, 'package.json'));
     assert.equal(pkg.scripts['test:coverage'], 'node scripts/run-coverage.mjs');

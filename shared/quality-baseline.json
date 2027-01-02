@@ -1,8 +1,7 @@
 {
   "schema": 1,
   "kind": "bloodlang-quality-baseline",
-  "note": "Measured with Node built-in test coverage over the full node:test suite (tests/*.test.mjs; docs submodules uninitialized, 13 docs/governance skips). Includes source under tools/**, mcp/** and scripts/**. Explicitly excluded entry scripts (declared with reasons below): tools/register-mcp.mjs, tools/smoke-mcp.mjs, scripts/run-coverage.mjs. Every other source file matching the include globs must appear in instrumented (22 files, including tools/sync-heal.mjs and scripts/check-upstream-release.mjs); the coverage gate fails closed on empty matches, missing/unexpected instrumented files, or count mismatches. Thresholds are rounded down from the measured baseline with an honest margin (<=5 points): stored counts come from the baseline-setting measured run for #30 (7016/7516 lines = 93.35%, 2509/2982 branches = 84.14%, 508/531 functions = 95.67%); branches threshold raised 79 -> 80 to keep the margin within 5 points after the measured baseline update. Runtime/tests require Node >=20; coverage requires Node >=22 and CI runs Node 24. No timestamps.",
-  "coverage": {
+  "note": "Measured with Node built-in test coverage over the full node:test suite (tests/*.test.mjs, docs submodules initialized). Includes source under tools/**, mcp/** and scripts/**. Explicitly excluded entry scripts (declared with reasons below): tools/register-mcp.mjs, tools/smoke-mcp.mjs, scripts/run-coverage.mjs. Every other source file matching the include globs must appear in instrumented; the coverage gate fails closed on empty matches, missing/unexpected instrumented files, or count mismatches. Thresholds are 90% lines, 80% branches and 92% functions, leaving an honest margin over the measured baseline. Runtime/tests require Node >=20; coverage requires Node >=22 and CI runs Node 24. No timestamps. Stored counts were refreshed after issue #32 residual hardening over the same 20 instrumented files; full-suite runs vary slightly with execution and load (observed roughly 93.4-93.7% lines, 84.4-84.8% branches, 95.8-96.0% functions).",  "coverage": {
     "nodeMinMajor": 22,
     "include": [
       "tools/**",
@@ -45,20 +44,19 @@
     ],
     "measured": {
       "lines": {
-        "percent": 93.35,
-        "covered": 7016,
-        "total": 7516
+        "percent": 93.64,
+        "covered": 6915,
+        "total": 7385
       },
       "branches": {
-        "percent": 84.14,
-        "covered": 2509,
-        "total": 2982
+        "percent": 84.72,
+        "covered": 2529,
+        "total": 2985
       },
       "functions": {
-        "percent": 95.67,
-        "covered": 508,
-        "total": 531
-      }
+        "percent": 95.94,
+        "covered": 496,
+        "total": 517      }
     },
     "thresholds": {
       "lines": 90,

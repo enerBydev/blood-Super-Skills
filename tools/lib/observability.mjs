@@ -68,11 +68,23 @@ export function hasSecretPattern(value) {
 
 const PATH_START_RE = /(?<![\w.-])(?:\\\\[^\\\s/]+\\[^\s:,;)"']*|\b[A-Za-z]:\\[^\s:,;)"']*|\/(?:[\w.@+-]+\/)*[\w.@+-]+|(?:\.{1,2}\/)+(?:[\w.@+-]+\/)*[\w.@+-]+|(?:[\w.@+-]+\/)+[\w.@+-]+)/g;
 const PATH_EXT_RE = /[A-Za-z0-9_@+(),-]+\.[A-Za-z][A-Za-z0-9]{0,9}$/;
-const PATH_VERSION_RE = /(?:^|[\/\\])v?\d+(?:\.\d+)+(?:[-+][A-Za-z0-9.-]+)?$/i;
 const PATH_TOKEN_CHAR_RE = /[A-Za-z0-9_.@+~\/\\(),-]/;
 const PATH_TOKEN_START_RE = /[A-Za-z0-9_@+~.(\\-]/;
 const BARE_ROOT_PATH_RE = /^\/[^/\\]+$/;
 const BARE_REL_PATH_RE = /^\.{1,2}\/[^/\\]+$/;
+const PATH_STOP_WORDS = new Set([
+  'and', 'or', 'but', 'nor', 'with', 'without', 'while', 'whilst', 'when', 'where',
+  'which', 'that', 'then', 'than', 'so', 'yet', 'for', 'from', 'into', 'onto',
+  'to', 'of', 'in', 'on', 'at', 'by', 'as', 'via', 'per', 'after', 'before',
+  'during', 'since', 'until', 'because', 'although', 'though', 'if', 'unless',
+  'whether', 'is', 'are', 'was', 'were', 'be', 'been', 'being', 'am', 'do',
+  'does', 'did', 'done', 'has', 'have', 'had', 'having', 'can', 'could',
+  'should', 'would', 'will', 'shall', 'may', 'might', 'must', 'not', 'no',
+  'cannot', 'failed', 'failure', 'failures', 'error', 'errors', 'errno',
+  'reading', 'writing', 'opening', 'closing', 'missing', 'found', 'denied',
+  'permission', 'invalid', 'unexpected', 'now', 'here', 'there', 'please',
+  'however', 'already', 'still', 'exists', 'exist',
+]);
 
 function trimPathEnd(s, start, end) {
   let e = end;
@@ -109,12 +121,25 @@ function trimTokenWord(word) {
   return w;
 }
 
+function hasUnmatchedCloseParen(word) {
+  let opens = 0;
+  let closes = 0;
+  for (const c of word) {
+    if (c === '(') opens += 1;
+    else if (c === ')') closes += 1;
+  }
+  return closes > opens;
+}
+
 function extendPathTokens(s, start, baseEnd) {
   let end = baseEnd;
   while (end < s.length && PATH_TOKEN_CHAR_RE.test(s[end])) end += 1;
   if (BARE_ROOT_PATH_RE.test(s.slice(start, baseEnd)) || BARE_REL_PATH_RE.test(s.slice(start, baseEnd))) {
     return trimPathEnd(s, start, end);
   }
+  // Trailing sentence punctuation right after the path is not part of it.
+  const trimmedContiguous = trimPathEnd(s, start, end);
+  if (trimmedContiguous < end) return trimmedContiguous;
   const tokens = [];
   let pos = end;
   while (s[pos] === ' ') {
@@ -123,16 +148,18 @@ function extendPathTokens(s, start, baseEnd) {
     let tokenEnd = tokenStart;
     while (tokenEnd < s.length && PATH_TOKEN_CHAR_RE.test(s[tokenEnd])) tokenEnd += 1;
     if (tokenEnd === tokenStart) break;
-    const word = trimTokenWord(s.slice(tokenStart, tokenEnd));
+    const rawWord = s.slice(tokenStart, tokenEnd);
+    const word = trimTokenWord(rawWord);
+    const endsSentence = /[,;.!?]$/.test(rawWord) || (rawWord.endsWith(')') && hasUnmatchedCloseParen(rawWord));
     tokens.push({
       start: tokenStart,
       end: tokenEnd,
       word,
       hasExt: PATH_EXT_RE.test(word),
-      hasVersion: PATH_VERSION_RE.test(word),
       hasSlash: word.includes('/') || word.includes('\\'),
+      endsSentence,
     });
-    if (tokens.length >= 12) { pos = tokenEnd; break; }
+    if (tokens.length >= 12 || endsSentence) { pos = tokenEnd; break; }
     pos = tokenEnd;
     if (s[pos] !== ' ') break;
   }
@@ -140,21 +167,30 @@ function extendPathTokens(s, start, baseEnd) {
   // Consume through the first extension-bearing token so multi-word filenames
   // (/home/alice/My Secret File.pdf, /tmp/public folder/file name with spaces.md)
   // are fully scrubbed while trailing prose ("and", "failed") is preserved.
+  // A stop word before the extension stops prose ("while reading config.json")
+  // unless the filename already continued through a slash token ("folder/file
+  // name with spaces.md") and no second stop word separates it from the ext.
   const extIdx = tokens.findIndex((t) => t.hasExt);
-  if (extIdx >= 0) return trimPathEnd(s, start, tokens[extIdx].end);
-  // Version-like dotted segments (/tmp/my folder/v1.2 report final) stay part
-  // of the path; consume its remaining spaced tokens instead of stopping early.
-  const versionIdx = tokens.findIndex((t) => t.hasVersion);
-  if (versionIdx >= 0) return trimPathEnd(s, start, tokens[tokens.length - 1].end);
-  // Otherwise only consume a leading slash-bearing continuation (folder/file),
-  // never plain prose after a bare /etc or /secret.
-  let slashIdx = -1;
-  for (let i = 0; i < tokens.length; i++) {
-    if (tokens[i].hasSlash) slashIdx = i;
-    else break;
+  if (extIdx >= 0) {
+    const firstStopIdx = tokens.findIndex((t, i) => i < extIdx && PATH_STOP_WORDS.has(t.word.toLowerCase()));
+    let useExt = true;
+    if (firstStopIdx >= 0) {
+      const slashBefore = tokens.slice(0, firstStopIdx).some((t) => t.hasSlash);
+      const secondStop = tokens.slice(firstStopIdx + 1, extIdx).some((t) => PATH_STOP_WORDS.has(t.word.toLowerCase()));
+      if (!slashBefore || secondStop) useExt = false;
+    }
+    if (useExt) return trimPathEnd(s, start, tokens[extIdx].end);
   }
-  if (slashIdx >= 0) return trimPathEnd(s, start, tokens[slashIdx].end);
-  return trimPathEnd(s, start, end);
+  // Multi-segment paths with spaces and no extension (e.g. /home/alice/My Secret
+  // Folder, /tmp/my folder/v1.2 report final) extend until a connector/stop word
+  // or sentence punctuation; bare /etc was already guarded above.
+  let consumeEnd = end;
+  for (const token of tokens) {
+    if (PATH_STOP_WORDS.has(token.word.toLowerCase())) break;
+    consumeEnd = token.end;
+    if (token.endsSentence) break;
+  }
+  return trimPathEnd(s, start, consumeEnd);
 }
 
 function scrubPaths(s) {
