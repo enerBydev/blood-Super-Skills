@@ -1,6 +1,11 @@
 {
   "default": "bloodlang",
   "note": "Reglas deterministicas de enrutamiento por puntuacion de keywords. Una sola fuente de verdad para SKILL.md, MCP bloodlang_route, CLI route y tests.",
+  "context_gate": {
+    "note": "Si la tarea menciona un stack ajeno a Blood y no contiene ningun marcador Blood, se suprimen los matches de keywords genericas y se usa el default.",
+    "blood_markers": ["blood", "bloodlang", "bloodshot", "blood-web", "pkg/", "std.log", "blood-lang.org"],
+    "foreign_terms": ["java", "javascript", "typescript", "python", "rust", "golang", "ruby", "php", "kotlin", "swift", "kubernetes", "docker", "aws", "azure", "mysql", "postgres", "postgresql", "mongodb", "react", "angular", "vue", "django", "rails", "spring"]
+  },
   "rules": [
     {
       "skill": "bloodlang-ecosystem",
@@ -265,7 +270,6 @@
         "liveness",
         "linearizable",
         "linearizability",
-        "proof",
         "formal verification",
         "pruebas unitarias",
         "añadir pruebas",
@@ -387,6 +391,12 @@
         "blood logging",
         "blood tracing",
         "blood resilience",
+        "telemetry spans",
+        "logging metrics",
+        "metrics tracing",
+        "tracing spans",
+        "logs metrics traces",
+        "spans and metrics",
         "resource pool",
         "retry backoff",
         "exponential backoff",

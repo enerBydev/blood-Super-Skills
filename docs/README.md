@@ -109,8 +109,10 @@ same way.
 - `.gitmodules` maps `docs/public` to the HTTPS URL above and `docs/internal` to
   the SSH URL above, with no credentials embedded. Parsing follows git-config
   semantics: section and key names are case-insensitive, quoted values and
-  inline `#`/`;` comments are handled, and the file must declare exactly these
-  two submodule sections (any unexpected extra submodule section fails).
+  inline `#`/`;` comments are handled, branch/update metadata keys are accepted,
+  legacy dotted `[submodule.x]` sections are rejected, duplicate section names
+  are rejected, and the file must declare exactly these two submodule sections
+  (any unexpected extra submodule section fails).
 - `docs/README.md` exists.
 - Each audited docs repository has `README.md`, `FILE-MANIFEST.md` and its
   required files.
@@ -126,18 +128,35 @@ same way.
   repository are rejected with `symlink-invalid`.
 - Relative Markdown links resolve within the docs repository. Inline links and
   images are extracted with balanced bracket and parenthesis matching (link text
-  may contain `[nested]` brackets and destinations may contain `(parentheses)`),
-  and reference definitions are checked. Links inside fenced code,
-  4-space/tab-indented code blocks, inline code and HTML comments are ignored;
-  external scheme URLs, `mailto:` and anchors are ignored.
-- Placeholder detection is prose-only. Fenced code, 4-space/tab-indented code
-  blocks, inline code, HTML comments, link destinations and URLs are stripped
-  before scanning. Markers are the uppercase placeholder tokens defined in
-  `scripts/audit-docs.mjs` at token boundaries: ASCII letters and digits block a
-  match, while underscore, punctuation and whitespace are boundaries. Thus
-  underscore-delimited uppercase variants (a marker followed by `_ITEM`, for
-  example) are flagged, while lowercase prose (`todo`), pluralized uppercase
-  forms, marker words followed by a digit and words such as `mastodon` are not.
+  may contain `[nested]` brackets and destinations may contain `(parentheses)`,
+  including angle-bracket destinations with `)` and images nested inside
+  clickable links), and reference definitions are checked. Local `.md`/`.markdown`
+  targets validate their `#anchor` against GitHub-style heading slugs (fenced
+  code ignored, intraword underscores preserved such as `snake_case_name`,
+  emphasis markers removed, duplicate headings get `-1`/`-2` suffixes, setext
+  headings and explicit `<a id>` supported); pure same-file `#anchors` are
+  skipped. Links inside fenced code, indented code, inline code and HTML
+  comments are ignored; CommonMark indentation is respected so nested list
+  items, list continuations and 4-space/tab paragraph continuation lines stay
+  prose (indented code cannot interrupt a paragraph), while indented code
+  (including inside blockquotes) is ignored; an unindented ATX heading
+  terminates a list. Relative links in the superproject's `docs/README.md` are
+  audited too (resolved against the repository root, with the same anchor
+  checks). External scheme URLs and `mailto:` are ignored.
+- Placeholder detection is prose-only. Fenced code, indented code
+  (CommonMark-aware, including nested lists/blockquotes, while paragraph
+  continuation lines stay prose), inline code, HTML comments (including
+  unterminated comments), URLs (scheme, `mailto:`, `www.` and bare domains),
+  inline/image
+  destinations and titles (including images nested inside clickable links),
+  and reference-definition targets/titles are stripped before scanning; link text
+  and image alt text remain prose. Markers are the uppercase placeholder tokens
+  defined in `scripts/audit-docs.mjs` at token boundaries: ASCII letters and
+  digits block a match, while underscore, punctuation and whitespace are
+  boundaries. Thus underscore-delimited uppercase variants (a marker followed by
+  `_ITEM`, for example) are flagged, while lowercase prose (`todo`), pluralized
+  uppercase forms, marker words followed by a digit and words such as
+  `mastodon` are not.
 
 The repository integrity tests additionally assert `branch = main` on both docs
 submodules, `update = none` on `docs/internal`, and that a recursive clone with

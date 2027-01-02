@@ -107,9 +107,7 @@ jobs:
           # diff and, only during bootstrap, for the policy script fallback.
           git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/origin/pr-head"
 
-          base_has_script=0
           if [ -f scripts/check-pr-policy.mjs ]; then
-            base_has_script=1
             policy_script="scripts/check-pr-policy.mjs"
           else
             # Bootstrap mode: old base branches (e.g. main before the first

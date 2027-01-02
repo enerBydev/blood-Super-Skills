@@ -42,11 +42,17 @@ export const REQUIRED_FILES = {
 // Prose-only placeholder policy: uppercase tokens at token boundaries. ASCII
 // letters/digits block a match; underscore, punctuation and whitespace are
 // boundaries (so TODO_ITEM is flagged while todo, TODOS and mastodon are not).
+// Non-prose content is stripped consistently before scanning: fenced and
+// indented code (CommonMark-aware, including code nested in lists/blockquotes),
+// inline code, HTML comments, URLs (scheme, mailto, www and bare domains),
+// inline/image destinations and titles, and reference-definition targets and
+// titles. Link text and image alt text remain prose.
 export const PLACEHOLDER_RE = /(?<![A-Za-z0-9])(?:TODO|TBD|FIXME)(?![A-Za-z0-9])/;
 
 const EXTERNAL_LINK_RE = /^(?:[A-Za-z][A-Za-z0-9+.-]*:|\/\/)/;
 const FENCE_RE = /^(`{3,}|~{3,})/;
-const URL_RE = /(?:\b[A-Za-z][A-Za-z0-9+.-]*:\/\/|\bmailto:|\bwww\.)\S+/gi;
+const URL_RE = /(?:\b[A-Za-z][A-Za-z0-9+.-]*:\/\/|\bmailto:|\bwww\.)\S+|(?<![A-Za-z0-9_\/@-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}(?:\/[^\s<>()[\]]*)?/gi;
+const REF_DEF_RE = /^( {0,3}\[[^\]]+\]:\s*)(.*)$/gm;
 const MANIFEST_HEADER_RE = /^(?:file|files|file\s*name|path|paths|file\s*path|filepath|relative\s*path)$/i;
 
 function addError(errors, repo, code, message) {
@@ -193,35 +199,124 @@ export function parseManifestPaths(text) {
     .filter(Boolean);
 }
 
+function indentColumns(line) {
+  let cols = 0;
+  let idx = 0;
+  while (idx < line.length) {
+    const ch = line[idx];
+    if (ch === ' ') { cols++; idx++; }
+    else if (ch === '\t') { cols += 4 - (cols % 4); idx++; }
+    else break;
+  }
+  return { cols, idx };
+}
+
+function stripBlockquotes(line) {
+  let rest = line;
+  let depth = 0;
+  for (;;) {
+    const m = /^ {0,3}> ?/.exec(rest);
+    if (!m) break;
+    depth++;
+    rest = rest.slice(m[0].length);
+  }
+  return { depth, rest };
+}
+
+// CommonMark-aware non-prose stripping. Indented code (4 spaces or a tab at
+// top level, or 4 columns beyond a list item's content indentation) and
+// indented code inside blockquotes are blanked, while nested list items and
+// list continuations remain prose so links/placeholders there are audited.
+// Indented code cannot interrupt a paragraph, so 4-space/tab continuation
+// lines immediately following paragraph prose stay prose; an unindented ATX
+// heading terminates any open list.
 export function stripMarkdownNonProse(text) {
   const lines = text.split(/\r?\n/);
   const out = [];
-  let fence = null;
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (fence) {
+  const states = new Map(); // blockquote depth -> { lists, fence, prevBlank, paragraph }
+  const stateFor = (depth) => {
+    if (!states.has(depth)) states.set(depth, { lists: [], fence: null, prevBlank: false, paragraph: false });
+    return states.get(depth);
+  };
+  for (const rawLine of lines) {
+    const { depth, rest } = stripBlockquotes(rawLine);
+    const state = stateFor(depth);
+    const trimmed = rest.trim();
+    if (state.fence) {
       const close = /^(`{3,}|~{3,})\s*$/.exec(trimmed);
-      if (close && close[1][0] === fence.char && close[1].length >= fence.len) fence = null;
+      if (close && close[1][0] === state.fence.char && close[1].length >= state.fence.len) state.fence = null;
       out.push('');
+      state.prevBlank = false;
+      state.paragraph = false;
       continue;
     }
-    if (trimmed !== '') {
+    if (trimmed === '') {
+      out.push('');
+      state.prevBlank = true;
+      state.paragraph = false;
+      continue;
+    }
+    const { cols, idx } = indentColumns(rest);
+    const content = rest.slice(idx);
+    const isAtxHeading = cols <= 3 && /^#{1,6}(?:[ \t]|$)/.test(content);
+    if (state.lists.length) {
+      const top = state.lists[state.lists.length - 1];
+      // A blank line followed by a less-indented block, or an unindented ATX
+      // heading even without a blank line, terminates the list.
+      if ((state.prevBlank || isAtxHeading) && cols < top.contentIndent) state.lists = [];
+    }
+    const inParagraph = state.paragraph && !state.prevBlank;
+    let isCode = false;
+    if (!inParagraph) {
+      if (state.lists.length) {
+        const top = state.lists[state.lists.length - 1];
+        if (cols >= top.contentIndent + 4) isCode = true;
+      } else if (cols >= 4) {
+        isCode = true;
+      }
+    }
+    const fenceIndent = state.lists.length ? cols - state.lists[state.lists.length - 1].contentIndent : cols;
+    if (!isCode && (!inParagraph || fenceIndent <= 3)) {
       const open = FENCE_RE.exec(trimmed);
       if (open) {
-        fence = { char: open[1][0], len: open[1].length };
+        state.fence = { char: open[1][0], len: open[1].length };
         out.push('');
+        state.prevBlank = false;
+        state.paragraph = false;
         continue;
       }
     }
-    // Indented code blocks: 4 spaces or a leading tab (treated like fenced code).
-    if (/^(?: {4}| {0,3}\t)/.test(line)) {
+    if (isCode) {
       out.push('');
+      state.prevBlank = false;
+      state.paragraph = false;
       continue;
     }
-    out.push(line);
+    const marker = /^([-+*]|\d{1,9}[.)])(?:[ \t]+|$)/.exec(content);
+    if (marker) {
+      let valid = false;
+      while (state.lists.length) {
+        const top = state.lists[state.lists.length - 1];
+        if (cols >= top.contentIndent && cols <= top.contentIndent + 3) { valid = true; break; }
+        state.lists.pop();
+      }
+      if (!valid && state.lists.length === 0) valid = cols <= 3;
+      if (valid) {
+        const after = content.slice(marker[1].length);
+        const spaces = Math.max(1, indentColumns(after).cols);
+        state.lists.push({ markerIndent: cols, contentIndent: cols + marker[1].length + spaces });
+        out.push(rawLine);
+        state.prevBlank = false;
+        state.paragraph = !isAtxHeading;
+        continue;
+      }
+    }
+    out.push(rawLine);
+    state.prevBlank = false;
+    state.paragraph = !isAtxHeading;
   }
   return out.join('\n')
-    .replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' '))
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, (m) => m.replace(/[^\n]/g, ' '))
     .replace(/(`+)([^`]*?)\1/g, (m) => ' '.repeat(m.length));
 }
 
@@ -245,9 +340,25 @@ function findClosingBracket(text, openIndex) {
 
 function findClosingParen(text, openIndex) {
   let depth = 0;
+  let angle = false;
+  let quote = null;
+  let seenSpace = false;
   for (let i = openIndex; i < text.length; i++) {
     const ch = text[i];
     if (ch === '\\') { i++; continue; }
+    if (angle) {
+      if (ch === '>') angle = false;
+      continue;
+    }
+    if (quote) {
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (depth === 1) {
+      if (ch === '<') { angle = true; continue; }
+      if ((ch === '"' || ch === "'") && seenSpace) { quote = ch; continue; }
+      if (ch === ' ' || ch === '\t') { seenSpace = true; continue; }
+    }
     if (ch === '(') depth++;
     else if (ch === ')') {
       depth--;
@@ -257,29 +368,35 @@ function findClosingParen(text, openIndex) {
   return -1;
 }
 
-/** Balanced inline link/image scanner: returns [{ start, end, openParen, text, rawTarget }]. */
+/** Balanced inline link/image scanner (recurses into link text): returns [{ start, end, openParen, text, rawTarget }]. */
 export function findInlineMarkdownLinks(text) {
   const links = [];
-  let i = 0;
-  while (i < text.length) {
-    const ch = text[i];
-    if (ch === '\\') { i += 2; continue; }
-    if (ch !== '[') { i++; continue; }
-    const closeBracket = findClosingBracket(text, i);
-    if (closeBracket < 0) { i++; continue; }
-    if (text[closeBracket + 1] !== '(') { i++; continue; }
-    const openParen = closeBracket + 1;
-    const closeParen = findClosingParen(text, openParen);
-    if (closeParen < 0) { i++; continue; }
-    links.push({
-      start: i > 0 && text[i - 1] === '!' ? i - 1 : i,
-      end: closeParen + 1,
-      openParen,
-      text: text.slice(i + 1, closeBracket),
-      rawTarget: text.slice(openParen + 1, closeParen),
-    });
-    i = closeParen + 1;
-  }
+  const scan = (str, baseOffset) => {
+    let i = 0;
+    while (i < str.length) {
+      const ch = str[i];
+      if (ch === '\\') { i += 2; continue; }
+      if (ch !== '[') { i++; continue; }
+      const closeBracket = findClosingBracket(str, i);
+      if (closeBracket < 0) { i++; continue; }
+      if (str[closeBracket + 1] !== '(') { i++; continue; }
+      const openParen = closeBracket + 1;
+      const closeParen = findClosingParen(str, openParen);
+      if (closeParen < 0) { i++; continue; }
+      const innerText = str.slice(i + 1, closeBracket);
+      links.push({
+        start: baseOffset + (i > 0 && str[i - 1] === '!' ? i - 1 : i),
+        end: baseOffset + closeParen + 1,
+        openParen: baseOffset + openParen,
+        text: innerText,
+        rawTarget: str.slice(openParen + 1, closeParen),
+      });
+      if (innerText.includes('[')) scan(innerText, baseOffset + i + 1);
+      i = closeParen + 1;
+    }
+  };
+  scan(text, 0);
+  links.sort((a, b) => a.start - b.start || a.end - b.end);
   return links;
 }
 
@@ -287,8 +404,13 @@ function parseLinkDestination(raw) {
   const s = raw.trim();
   if (!s) return null;
   if (s.startsWith('<')) {
-    const end = s.indexOf('>');
-    if (end > 1) return s.slice(1, end).trim();
+    for (let i = 1; i < s.length; i++) {
+      if (s[i] === '\\') { i++; continue; }
+      if (s[i] === '>') {
+        const dest = s.slice(1, i).trim();
+        return dest || null;
+      }
+    }
     return null;
   }
   const token = s.split(/\s+/)[0];
@@ -301,15 +423,22 @@ function isExternalTarget(target) {
 
 function stripLinkDestinations(text) {
   let out = text;
-  for (const link of [...findInlineMarkdownLinks(text)].reverse()) {
+  const links = findInlineMarkdownLinks(text).sort((a, b) => b.openParen - a.openParen);
+  for (const link of links) {
     out = out.slice(0, link.openParen)
       + out.slice(link.openParen, link.end).replace(/[^\n]/g, ' ')
       + out.slice(link.end);
   }
-  return out.replace(
-    /^( {0,3}\[[^\]]+\]:\s*)(<[^>]+>|\S+)/gm,
-    (m, prefix, target) => prefix + ' '.repeat(target.length),
-  );
+  const lines = out.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^( {0,3}\[[^\]]+\]:\s*)(.*)$/.exec(lines[i]);
+    if (!m) continue;
+    lines[i] = m[1] + ' '.repeat(lines[i].length - m[1].length);
+    if (i + 1 < lines.length && /^[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\))[ \t]*$/.test(lines[i + 1])) {
+      lines[i + 1] = ' '.repeat(lines[i + 1].length);
+    }
+  }
+  return lines.join('\n');
 }
 
 export function extractMarkdownLinkTargets(text) {
@@ -319,10 +448,9 @@ export function extractMarkdownLinkTargets(text) {
     const target = parseLinkDestination(link.rawTarget);
     if (target) targets.push(target);
   }
-  const defRe = /^ {0,3}\[[^\]]+\]:\s*(<[^>]+>|\S+)/gm;
-  for (const m of clean.matchAll(defRe)) {
-    const raw = m[1].startsWith('<') && m[1].endsWith('>') ? m[1].slice(1, -1) : m[1];
-    if (raw) targets.push(raw);
+  for (const m of clean.matchAll(REF_DEF_RE)) {
+    const target = parseLinkDestination(m[2]);
+    if (target) targets.push(target);
   }
   return targets;
 }
@@ -333,7 +461,22 @@ function auditGitmodules(root, errors) {
     addError(errors, 'project', 'gitmodules-missing', '.gitmodules is missing');
     return;
   }
-  const sections = parseGitmodules(readFileSync(gmPath, 'utf8'));
+  const gmText = readFileSync(gmPath, 'utf8');
+  for (const raw of gmText.split(/\r?\n/)) {
+    const line = stripGitConfigComment(raw).trim();
+    if (/^\[submodule\s*\.\s*[^\]]+\]$/i.test(line)) {
+      addError(errors, 'project', 'gitmodules-mapping', `.gitmodules uses legacy dotted submodule section ${line}; use [submodule "name"]`);
+    }
+  }
+  const sections = parseGitmodules(gmText);
+  const nameCounts = new Map();
+  for (const section of sections) {
+    const count = (nameCounts.get(section.name) ?? 0) + 1;
+    nameCounts.set(section.name, count);
+    if (count === 2) {
+      addError(errors, 'project', 'gitmodules-mapping', `.gitmodules declares submodule section "${section.name}" more than once`);
+    }
+  }
   const allowedPaths = new Set(SUBMODULE_SPECS.map((s) => s.path));
   for (const spec of SUBMODULE_SPECS) {
     const byPath = sections.filter((s) => s.path === spec.path);
@@ -455,6 +598,75 @@ function auditPlaceholders(repoDir, repo, files, errors) {
   }
 }
 
+function stripInlineHeadingFormatting(text) {
+  let t = String(text);
+  t = t.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1');
+  t = t.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+  t = t.replace(/\[([^\]]*)\]\[[^\]]*\]/g, '$1');
+  t = t.replace(/(`+)([^`]*?)\1/g, '$2');
+  t = t.replace(/<[^>]+>/g, '');
+  t = t.replace(/&(?:[A-Za-z][A-Za-z0-9]+|#\d+|#x[0-9A-Fa-f]+);/g, '');
+  // Intraword underscores are literal text (snake_case_name), never emphasis
+  // delimiters under CommonMark; keep them out of the emphasis stripping below.
+  const sentinel = '\uE000';
+  t = t.replace(/(?<=[\p{L}\p{N}])(_+)(?=[\p{L}\p{N}])/gu, (m) => sentinel.repeat(m.length));
+  t = t.replace(/(\*\*|__)(.+?)\1/g, '$2');
+  t = t.replace(/(\*|_)(.+?)\1/g, '$2');
+  return t.replaceAll(sentinel, '_');
+}
+
+/** GitHub-style heading slug: lowercase, punctuation removed, whitespace -> '-'. */
+export function githubHeadingSlug(text) {
+  return stripInlineHeadingFormatting(text)
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '')
+    .replace(/\s/g, '-');
+}
+
+/** Extract GitHub-style anchors (ATX/setext headings, duplicate suffixes, explicit <a id>). */
+export function extractMarkdownAnchors(text) {
+  const anchors = new Set();
+  const counts = new Map();
+  const add = (raw) => {
+    const base = githubHeadingSlug(raw);
+    if (!base) return;
+    let candidate = base;
+    let n = counts.get(base) ?? 0;
+    while (anchors.has(candidate)) {
+      n++;
+      candidate = `${base}-${n}`;
+    }
+    counts.set(base, n);
+    anchors.add(candidate);
+  };
+  const source = String(text);
+  const proseLines = stripMarkdownNonProse(source).split(/\r?\n/);
+  const lines = source.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    if (raw.trim() === '') continue;
+    if (proseLines[i]?.trim() === '') continue; // code fence, indented code, comment
+    const { rest } = stripBlockquotes(raw);
+    const trimmedStart = rest.replace(/^ {0,3}/, '');
+    for (const m of rest.matchAll(/<a\s+[^>]*(?:id|name)\s*=\s*["']([^"']+)["'][^>]*>/gi)) anchors.add(m[1]);
+    const atx = /^(#{1,6})[ \t]+(.*?)[ \t]*$/.exec(trimmedStart);
+    if (atx) {
+      const title = atx[2].replace(/[ \t]+#+[ \t]*$/, '').trim();
+      if (title) add(title);
+      continue;
+    }
+    if (i + 1 < lines.length && /^ {0,3}(?:=+|-+)[ \t]*$/.test(lines[i + 1])
+      && proseLines[i + 1]?.trim() !== ''
+      && !/^ {0,3}(?:[-+*]|\d{1,9}[.)])(?:[ \t]|$)/.test(trimmedStart)
+      && !/^ {0,3}#/.test(trimmedStart)) {
+      add(trimmedStart.trim());
+      i++;
+    }
+  }
+  return anchors;
+}
+
 function auditLinks(repoDir, repo, files, errors) {
   const repoRoot = resolve(repoDir);
   for (const rel of files) {
@@ -464,8 +676,12 @@ function auditLinks(repoDir, repo, files, errors) {
     for (const rawTarget of extractMarkdownLinkTargets(text)) {
       if (isExternalTarget(rawTarget)) continue;
       let target = rawTarget;
+      let fragment = null;
       const hash = target.indexOf('#');
-      if (hash >= 0) target = target.slice(0, hash);
+      if (hash >= 0) {
+        fragment = target.slice(hash + 1);
+        target = target.slice(0, hash);
+      }
       const query = target.indexOf('?');
       if (query >= 0) target = target.slice(0, query);
       if (!target) continue;
@@ -477,6 +693,19 @@ function auditLinks(repoDir, repo, files, errors) {
       const exists = inside && existsSync(resolved);
       if (!exists) {
         addError(errors, repo, 'broken-link', `broken relative markdown link in ${rel}: ${rawTarget}`);
+        continue;
+      }
+      if (!fragment || !/\.(?:md|markdown)$/i.test(resolved)) continue;
+      let st;
+      try { st = statSync(resolved); } catch { continue; }
+      if (!st.isFile()) continue;
+      let frag = fragment;
+      try { frag = decodeURIComponent(fragment); } catch { /* keep raw */ }
+      if (!frag) continue;
+      let targetText = '';
+      try { targetText = readFileSync(resolved, 'utf8'); } catch { continue; }
+      if (!extractMarkdownAnchors(targetText).has(frag)) {
+        addError(errors, repo, 'broken-link', `broken markdown anchor in ${rel}: ${rawTarget} (missing #${frag})`);
       }
     }
   }
@@ -512,6 +741,8 @@ export function auditDocs(root, options = {}) {
   const docsReadme = join(rootAbs, 'docs', 'README.md');
   if (!existsSync(docsReadme) || !statSync(docsReadme).isFile()) {
     addError(errors, 'docs', 'federation-readme-missing', 'docs/README.md is missing');
+  } else {
+    auditLinks(rootAbs, 'docs', ['docs/README.md'], errors);
   }
 
   auditGitmodules(rootAbs, errors);
@@ -594,11 +825,13 @@ export const USAGE = `Usage: node scripts/audit-docs.mjs [options]
 
 Audits the federated documentation layout of this repository:
   - .gitmodules maps exactly docs/public (HTTPS) and docs/internal (SSH)
-  - docs/README.md exists
+    using quoted sections (legacy dotted sections and duplicate section names fail)
+  - docs/README.md exists and its relative Markdown links resolve in this repo
   - each audited docs repo has README.md, FILE-MANIFEST.md and required files
   - FILE-MANIFEST.md inventory table covers every file, no duplicates/missing paths
-  - relative Markdown links resolve inside the docs repo
-  - no prose placeholder markers (TODO/TBD/FIXME) remain
+  - relative Markdown links resolve inside the docs repo; local .md anchors are checked
+  - no prose placeholder markers (TODO/TBD/FIXME) remain (URLs, link titles and
+    image/link destinations are non-prose and stripped before scanning)
 
 Options:
   --json              Print the report as JSON

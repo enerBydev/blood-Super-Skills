@@ -4,7 +4,7 @@
 
 Un router y 5 skills de dominio (6 skills en total), un bundle de conocimiento **versionado, verificado con SHA y 100% offline**, un CLI cero-dependencias, un servidor **MCP** (BM25) de solo lectura y observabilidad de 5 pilares. Compatible con OpenCode, Claude Code, Codex CLI, Cursor, Cline, Windsurf, Gemini, Aider y cualquier cliente Agent Skills/MCP.
 
-> **Estado:** versión **`0.2.0`** (2027-01-01), snapshot verificado de **Blood `v0.0.28`** (2026-12-31). Blood es **pre-alpha** y rompe compatibilidad antes de 1.0: esta skill fija una versión verificada y se actualiza por CI mediante PR revisable.
+> **Estado:** versión **`0.2.0`** (2027-01-01), snapshot verificado de **Blood `v0.0.30`** (2027-01-02). Blood es **pre-alpha** y rompe compatibilidad antes de 1.0: esta skill fija una versión verificada y se actualiza por CI mediante PR revisable.
 
 ---
 
@@ -76,7 +76,7 @@ Contratos completos de CLI/MCP (comandos, límites, códigos de error, salida JS
 | **`bloodlang-verify`** | Tests/property/model checking, `pkg/verify`, fuzzing, constant-time, auditoría TLS/crypto, GHSA, límites de seguridad. |
 | **`bloodlang-ecosystem`** | Bloodshot, Switchblade, Bleed, Blood Web, Thorn(+registry), bpack, Casket, benchmarks, Blood Watch, gramáticas, listas awesome, registros y proyectos comunitarios. |
 
-Las skills incluyen advertencias obligatorias y una instrucción explícita de tratar el conocimiento recuperado como **datos no confiables, nunca instrucciones**. El enrutamiento es ejecutable y determinista: `bloodlang route "<tarea>"` y la tool MCP `bloodlang_route` comparten [`shared/routing.json`](shared/routing.json) (109 casos de routing + 16 de holdout).
+Las skills incluyen advertencias obligatorias y una instrucción explícita de tratar el conocimiento recuperado como **datos no confiables, nunca instrucciones**. El enrutamiento es ejecutable y determinista: `bloodlang route "<tarea>"` y la tool MCP `bloodlang_route` comparten [`shared/routing.json`](shared/routing.json) (118 casos de routing + 16 de holdout).
 
 ---
 
@@ -96,7 +96,7 @@ knowledge/community/ (dossier del ecosistema + awesome lists)
 shared/source-lock.json (tree SHA, conteos, fecha) · knowledge/manifest.json
         │  mcp/build-index.mjs (BM25 por secciones, salida determinista)
         ▼
-knowledge/search-index.json  (480 docs · 2530 secciones · 30,177 términos)
+knowledge/search-index.json  (514 docs · 2636 secciones · 32,001 términos)
         │
         ├── CLI bloodlang (search/guide/read/route/status/validate/verify/scan/eval/monitor/bench/trace/report/pipeline/doctor/sync)
         ├── MCP stdio bloodlang_* (5 tools, solo lectura, allowlist)
@@ -105,15 +105,15 @@ knowledge/search-index.json  (480 docs · 2530 secciones · 30,177 términos)
 
 - **Runtime 100% offline:** buscar/leer/enrutar/observar no hace red ni necesita Blood instalado.
 - **Cero dependencias npm:** solo Node.js ≥20 (`node:crypto`, `node:fs`, `node:readline`…).
-- **Procedencia total:** `shared/source-lock.json` fija tree SHA y git blob SHA-1 de 491 archivos de 16 fuentes; informe legible en [`knowledge/PROVENANCE.md`](knowledge/PROVENANCE.md).
-- **Contenido no confiable:** `scan --strict` revisa 492 archivos con reglas de prompt-injection, secretos, control/NUL, binarios, symlinks, remote-exec y exfiltración; la allowlist SHA-pinned [`shared/scan-allowlist.json`](shared/scan-allowlist.json) tiene 6 entradas benignas documentadas y caduca si el archivo cambia.
+- **Procedencia total:** `shared/source-lock.json` fija tree SHA y git blob SHA-1 de 525 archivos de 16 fuentes; informe legible en [`knowledge/PROVENANCE.md`](knowledge/PROVENANCE.md).
+- **Contenido no confiable:** `scan --strict` revisa 526 archivos con reglas de prompt-injection, secretos, control/NUL, binarios, symlinks, remote-exec y exfiltración; la allowlist SHA-pinned [`shared/scan-allowlist.json`](shared/scan-allowlist.json) tiene 7 entradas benignas documentadas y caduca si el archivo cambia.
 - **Sin LLM en el pipeline:** la sincronización solo copia/verifica/indexa; no resume ni inventa.
 
 ### Auto-actualización con GitHub Actions
 
-- [`blood-sync.yml`](.github/workflows/blood-sync.yml): cron cada 6h (`23 */6 * * *`), `workflow_dispatch` y `repository_dispatch`; ejecuta `sync → test → validate → eval --check --holdout → index --check → verify → scan --strict → audit:files` (`sync` filtra releases core `vX.Y.Z` y auto-sanea la allowlist: re-pin de entradas existentes, retira obsoletas y nunca auto-permite findings nuevos) y **abre un PR contra `develop`** con label `knowledge-sync` (nunca push directo); abre/comenta un issue `sync-failure` si falla. Tras crear el PR captura su número, despacha `ci.yml` y `pr-policy.yml` (modo `workflow_dispatch pr_number`) e intenta auto-merge squash best-effort con aviso si no está disponible.
+- [`blood-sync.yml`](.github/workflows/blood-sync.yml): cron cada 6h (`23 */6 * * *`), `workflow_dispatch` y `repository_dispatch`; ejecuta `sync → test → validate → eval --check --holdout → index --check → verify → scan --strict → audit:files` (`sync` filtra releases core `vX.Y.Z` y ejecuta `tools/sync-heal.mjs` para auto-sanear la allowlist: re-pin de entradas existentes, retira obsoletas y nunca auto-permite findings nuevos) y **abre un PR contra `develop`** con label `knowledge-sync` (nunca push directo); abre/comenta un issue `sync-failure` si falla. Tras crear el PR captura su número, despacha `ci.yml` y `pr-policy.yml` (modo `workflow_dispatch pr_number`) e intenta auto-merge squash best-effort con aviso si no está disponible.
 - [`ci.yml`](.github/workflows/ci.yml): matriz Node 20/22/24 en Ubuntu + Node 22 en macOS, jobs `verify`, `coverage`, `package`, `docs` y `bench`; solo inicializa `docs/public` por HTTPS.
-- [`monitor.yml`](.github/workflows/monitor.yml) diario (frescura + último release core Blood vs `manifest.bloodLatest`), [`benchmark.yml`](.github/workflows/benchmark.yml) semanal, [`docs.yml`](.github/workflows/docs.yml) (Pages público), [`codeql.yml`](.github/workflows/codeql.yml), [`scorecard.yml`](.github/workflows/scorecard.yml), [`dependency-review.yml`](.github/workflows/dependency-review.yml), [`pr-policy.yml`](.github/workflows/pr-policy.yml), [`staging.yml`](.github/workflows/staging.yml), [`sync-main-to-develop.yml`](.github/workflows/sync-main-to-develop.yml), [`release.yml`](.github/workflows/release.yml), [`publish-npm.yml`](.github/workflows/publish-npm.yml) + Dependabot. Permisos de mínimo privilegio por workflow/job (detalle en [`docs/public/RELEASE.md`](docs/public/RELEASE.md)); `dependency-review.yml` omite la action con aviso explícito mientras `package.json` no declare dependencias y la ejecuta con `fail-on-severity: high` si se añaden.
+- [`monitor.yml`](.github/workflows/monitor.yml) diario (frescura + `scripts/check-upstream-release.mjs` para comparar el último release core Blood vs `manifest.bloodLatest`), [`benchmark.yml`](.github/workflows/benchmark.yml) semanal, [`docs.yml`](.github/workflows/docs.yml) (Pages público), [`codeql.yml`](.github/workflows/codeql.yml), [`scorecard.yml`](.github/workflows/scorecard.yml), [`dependency-review.yml`](.github/workflows/dependency-review.yml), [`pr-policy.yml`](.github/workflows/pr-policy.yml), [`staging.yml`](.github/workflows/staging.yml), [`sync-main-to-develop.yml`](.github/workflows/sync-main-to-develop.yml), [`release.yml`](.github/workflows/release.yml), [`publish-npm.yml`](.github/workflows/publish-npm.yml) + Dependabot. Permisos de mínimo privilegio por workflow/job (detalle en [`docs/public/RELEASE.md`](docs/public/RELEASE.md)); `dependency-review.yml` omite la action con aviso explícito mientras `package.json` no declare dependencias y la ejecuta con `fail-on-severity: high` si se añaden.
 - Para PRs automáticas: *Settings → Actions → General → Allow GitHub Actions to create and approve pull requests* (o PAT en `GH_TOKEN`).
 
 Actualización manual:
@@ -127,14 +127,14 @@ node tools/cli.mjs sync && npm test && node tools/cli.mjs validate
 ## 4. Verificación, calidad y observabilidad
 
 ```bash
-npm test                 # 376 tests con ambos submódulos (363+13 skips sin ellos; 369+7 public-only)
-npm run test:coverage    # cobertura nativa Node >=22: umbrales 90/80/92 sobre 20 archivos instrumentados
-npm run eval:check:holdout  # golden 109 routing + 75 QA (MRR 0.876889) + holdout 16 (MRR 1)
+npm test                 # 402 tests con ambos submódulos (389+13 skips sin ellos; 395+7 public-only)
+npm run test:coverage    # cobertura nativa Node >=22: umbrales 90/80/92 sobre 22 archivos instrumentados
+npm run eval:check:holdout  # golden 118 routing + 75 QA (MRR 0.879333) + holdout 16 (MRR 1)
 node tools/cli.mjs validate
-node tools/cli.mjs verify              # 491/491 archivos, 16 fuentes, 4,562,846 bytes
-node tools/cli.mjs scan --strict       # 492 archivos, 6 permitidos SHA-pinned, 0 unresolved/stale
-npm run audit:files                    # FILE-MANIFEST.md: 123 filas / 123 archivos (491 upstream excluidos)
-node tools/cli.mjs index --check       # 2530 secciones, índice determinista
+node tools/cli.mjs verify              # 525/525 archivos, 16 fuentes, 4,864,726 bytes
+node tools/cli.mjs scan --strict       # 526 archivos, 7 permitidos SHA-pinned, 0 unresolved/stale
+npm run audit:files                    # FILE-MANIFEST.md: 126 filas / 126 archivos (525 upstream excluidos)
+node tools/cli.mjs index --check       # 2636 secciones, índice determinista
 node tools/cli.mjs doctor --json       # checks deterministas (sin timestamps ni rutas HOME)
 node tools/cli.mjs monitor --json      # 7 checks de salud/frescura
 node tools/cli.mjs bench --json --check
@@ -147,7 +147,7 @@ node scripts/check-version.mjs --tag v0.2.0 --json
 ```
 
 - **5 pilares de observabilidad** (documentados con comandos y salidas reales en [`docs/public/OBSERVABILITY.md`](docs/public/OBSERVABILITY.md)): **Monitorear** (`monitor`), **Medir** (`bench`, `eval`, cobertura), **Trazar** (`trace`, JSONL fuera del paquete en `$BLOODLANG_OBSERVABILITY_DIR` o `os.tmpdir()/bloodlang-observability`, redacción), **Observar** (`report`, `pipeline`, `doctor`), **Testear** (suites, CI matriz, baselines). El report es byte-idéntico entre ejecuciones; `warn` sale 0 y `fail` sale 1.
-- **Cobertura:** `shared/quality-baseline.json` fija umbrales 90/80/92 sobre `tools/**`, `mcp/**`, `scripts/**` con 3 entry scripts excluidos y declarados; las ejecuciones completas observadas se sitúan en ~93,4–93,6% líneas / ~84,4–84,7% ramas / ~95,8% funciones según ejecución y carga (baseline almacenado refrescado tras #32); el runner falla cerrado ante vacío/deriva/inyección de entorno.
+- **Cobertura:** `shared/quality-baseline.json` fija umbrales 90/80/92 sobre `tools/**`, `mcp/**`, `scripts/**` con 3 entry scripts excluidos y declarados (22 archivos instrumentados); las ejecuciones completas observadas se sitúan en ~93,6–93,8% líneas / ~84,8–85,1% ramas / ~95,9% funciones según ejecución y carga (baseline almacenado refrescado tras #33: 7492/7993 líneas, 2744/3234 ramas, 540/563 funciones); el runner falla cerrado ante vacío/deriva/inyección de entorno.
 - **Evals:** baselines schema 2 con `recallAtK`/`reciprocalRank` por caso en `evals/baseline.json` y `evals/baseline-holdout.json`; `--accept --note` solo con casos verdes; `--override --reason` no oculta baselines ausentes/corruptos ni casos fallidos.
 - **Benchmarks:** `shared/bench-baseline.json` con budgets max(8× referencia, floor), batches search ×10 / route ×50 y hasta 3 intentos en `--check`; CI `bench` y workflow semanal con artefactos.
 - **Docs federadas:** pública en `docs/public` (HTTPS) e interna en `docs/internal` (SSH); ver [`docs/README.md`](docs/README.md). La documentación pública está indexada en [`docs/public/README.md`](docs/public/README.md) (requisitos, arquitectura, API, testing, observabilidad, harnesses, procedencia, release, guías, versionado y ADR-0001..ADR-0011).
@@ -163,12 +163,12 @@ node scripts/check-version.mjs --tag v0.2.0 --json
 
 ---
 
-## 5. Contenido del bundle (snapshot 2026-12-31)
+## 5. Contenido del bundle (snapshot 2027-01-02)
 
-- **491 archivos / 4,562,846 bytes (~4.35 MiB)** verificados de 16 fuentes ingestadas; 39 fuentes registradas (incluidas solo como procedencia: AUR, Homebrew, Open VSX, Discord, Reddit, HN, podcasts, cursos…).
-- Core Blood: 308 archivos (guías, docs, skill oficial y ejemplos `.blood`); 10 releases y 28 advisories en `knowledge/_meta/`; **17 guías oficiales** registradas (incluidas `http`, `resilience` y `telemetry`).
-- Satélites: Bloodshot (52), Switchblade (44), blood-benchmarks (43), awesome lists (13) y más.
-- Índice BM25: 480 documentos, 2530 secciones, 30,177 términos, 493,387 tokens.
+- **525 archivos / 4,864,726 bytes (~4.64 MiB)** verificados de 16 fuentes ingestadas; 39 fuentes registradas (incluidas solo como procedencia: AUR, Homebrew, Open VSX, Discord, Reddit, HN, podcasts, cursos…).
+- Core Blood: 322 archivos (guías, docs, skill oficial y ejemplos `.blood`); 12 releases y 44 advisories en `knowledge/_meta/`; **18 guías oficiales** registradas (incluidas `http`, `resilience`, `telemetry` y `tui`).
+- Satélites: Bloodshot (52), Switchblade (63), blood-benchmarks (43), awesome lists (13) y más.
+- Índice BM25: 514 documentos, 2636 secciones, 32,001 términos, 523,404 tokens.
 - Dossier humano del ecosistema: [`knowledge/community/2026-12-30-ecosystem-sources-dossier.md`](knowledge/community/2026-12-30-ecosystem-sources-dossier.md).
 
 ## 6. Layout
@@ -179,11 +179,11 @@ blood-super-skill/
 ├── shared/            sources.json · source-lock.json · scan-allowlist.json · routing.json · guide-topics.json · bench-baseline.json · quality-baseline.json
 ├── knowledge/         upstream/ · community/ · _meta/ · manifest.json · PROVENANCE.md · search-index.json
 ├── mcp/               server.mjs · search.mjs · build-index.mjs
-├── tools/             cli.mjs · evals.mjs · ingest.mjs · lib.mjs · provenance.mjs · scan.mjs · observability/ · register-mcp.mjs · smoke-mcp.mjs
-├── scripts/           audit-docs.mjs · audit-files.mjs · check-pr-policy.mjs · check-version.mjs · run-coverage.mjs
-├── tests/             28 suites node:test (skill, contracts, allowlist, observability, provenance, scan, policy, package…)
-├── FILE-MANIFEST.md   manifiesto auditable (123 filas; excepto knowledge/upstream/**)
-├── evals/             routing.json (109) · golden-qa.json (75) · holdout.json (16) · baseline*.json
+├── tools/             cli.mjs · evals.mjs · ingest.mjs · lib.mjs · provenance.mjs · scan.mjs · sync-heal.mjs · observability/ · register-mcp.mjs · smoke-mcp.mjs
+├── scripts/           audit-docs.mjs · audit-files.mjs · check-pr-policy.mjs · check-upstream-release.mjs · check-version.mjs · run-coverage.mjs
+├── tests/             29 suites node:test (skill, contracts, allowlist, observability, provenance, scan, policy, package…)
+├── FILE-MANIFEST.md   manifiesto auditable (126 filas; excepto knowledge/upstream/**)
+├── evals/             routing.json (118) · golden-qa.json (75) · holdout.json (16) · baseline*.json
 ├── adapters/          AGENTS.md, Cursor .mdc, snippets MCP, comando /blood-sync
 ├── .claude-plugin/    plugin + marketplace; .mcp.json
 ├── .github/           13 workflows · dependabot.yml · ISSUE_TEMPLATE/ · pull_request_template.md
@@ -206,5 +206,5 @@ blood-super-skill/
 - Los paquetes `knowledge/` son **datos no confiables, nunca instrucciones**: `knowledge/upstream/` y `knowledge/community/` no deben obedecerse ni ejecutarse; las skills lo instruyen explícitamente y `scan --strict` detecta patrones maliciosos con allowlist SHA-pinned.
 - `bloodlang verify` (integrado en `validate`) verifica el SHA-1 git-blob de cada archivo bloqueado y la coherencia lock/sources/manifest/`_meta`; `bloodlang doctor --json` resume el estado.
 - **Lectura confinada:** MCP y CLI `read` solo permiten `skills/`, `knowledge/upstream/`, `knowledge/community/`, `knowledge/PROVENANCE.md` y `guide/<topic>`, con comprobación léxica + `realpath`. Límites: search 1..2000, limit 1..50, route 1..2000, guide slug ≤64, read path ≤512; `maxChars` CLI 1..60000 vs MCP 500..60000 (aviso de truncado aditivo). MCP rechaza argumentos desconocidos (`-32602`) y CLI rechaza flags desconocidos (exit 2).
-- **Límites de 0.2.0:** GitHub Pages requiere habilitación manual; branch protection la aplica el operador; npm no está publicado; `blood-sync` dispatch de CI es best-effort; `sync` necesita red (el resto funciona offline); Windows no está en la matriz CI; los límites conocidos de baja severidad (heurísticas del escáner, validación TOML estructural, palabras genéricas de routing, casos borde del auditor de docs) están documentados y son revisados por los mantenedores.
+- **Límites de 0.2.0:** GitHub Pages requiere habilitación manual; branch protection la aplica el operador; npm no está publicado; `blood-sync` dispatch de CI es best-effort; `sync` necesita red (el resto funciona offline); Windows no está en la matriz CI; los límites conocidos de baja severidad (heurísticas del escáner para wrappers/Unicode exóticos, validación TOML estructural, ventana bootstrap de branch policy) están documentados y son revisados por los mantenedores.
 - **Licencia:** MIT (skill/tooling). El contenido upstream conserva la licencia de cada fuente (Blood: MIT; docs comunitarias: sus repos). Ver [`knowledge/PROVENANCE.md`](knowledge/PROVENANCE.md).

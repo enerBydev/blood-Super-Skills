@@ -155,23 +155,13 @@ jobs:
           set -euo pipefail
           TAG="$TAG" NOTES_FILE="$PWD/dist/release-notes.md" node --input-type=module - <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
+          import { extractReleaseNotes } from './scripts/check-version.mjs';
           const tag = process.env.TAG;
           const version = tag.replace(/^v/, '');
-          const lines = readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/);
-          const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          const headingRe = new RegExp('^##\\s+\\[?v?' + escaped + '\\]?(?=\\s|$)');
-          let start = -1;
-          for (let i = 0; i < lines.length; i++) {
-            if (headingRe.test(lines[i])) { start = i; break; }
-          }
-          if (start < 0) { console.error('CHANGELOG.md has no section for ' + version); process.exit(1); }
-          let end = lines.length;
-          for (let i = start + 1; i < lines.length; i++) {
-            if (/^##\s+/.test(lines[i])) { end = i; break; }
-          }
-          const body = lines.slice(start, end).join('\n').trim();
-          if (!body) { console.error('empty changelog section for ' + version); process.exit(1); }
-          writeFileSync(process.env.NOTES_FILE, body + '\n', 'utf8');
+          const notes = extractReleaseNotes(readFileSync('CHANGELOG.md', 'utf8'), version);
+          if (!notes) { console.error('CHANGELOG.md has no well-formed section for ' + version); process.exit(1); }
+          if (!notes.body) { console.error('empty changelog section for ' + version); process.exit(1); }
+          writeFileSync(process.env.NOTES_FILE, notes.body + '\n', 'utf8');
           NODE
 
       - name: Create GitHub Release and verify assets

@@ -607,6 +607,7 @@ describe('workflow repo policy: YAML parsing and structural rules', () => {
     const guard = runs.indexOf('--workflow-guard');
     assert.ok(baseCheck >= 0 && fallback > baseCheck && guard > fallback, 'base-pinned script check must precede bootstrap fallback and guard');
     assert.ok(!/WORKFLOW_BASE_HAS="1"/.test(runs), 'workflow guard must use computed base_has_workflow, not a constant');
+    assert.ok(!runs.includes('base_has_script='), 'unused base_has_script variable must stay removed (SC2034)');
     assert.ok(!JSON.stringify(doc).includes('secrets.'), 'pr-policy must not use secrets');
     assert.deepEqual(docsInternalViolations('pr-policy.yml'), []);
   });

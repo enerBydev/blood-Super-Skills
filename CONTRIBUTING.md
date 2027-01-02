@@ -22,6 +22,7 @@ Lee primero [README.md](README.md), [SECURITY.md](SECURITY.md) y
 - El servidor MCP es local y de solo lectura; stdout solo lleva JSON-RPC y los logs van a stderr.
 - La documentación está federada en submódulos: `docs/public` (público, HTTPS) y `docs/internal` (privado, SSH). Los cambios de docs se commitean primero en su repo de docs, actualizan su `FILE-MANIFEST.md` y luego se pinea el commit en este repo. Ver [docs/README.md](docs/README.md); la decisión está en `docs/public/adr/ADR-0005-docs-federation-submodules.md`.
 - Conserva las advertencias críticas en docs, skills y adapters.
+- Snapshot actual: Blood `v0.0.30` (525 archivos, 4,864,726 bytes, 16 fuentes, 12 releases y 44 advisories), índice 514 docs / 2636 secciones / 32,001 términos y 18 guías oficiales.
 
 ## Modelo de ramas y flujo
 
@@ -50,13 +51,14 @@ Lee primero [README.md](README.md), [SECURITY.md](SECURITY.md) y
 ## Comandos de verificación
 
 ```bash
-npm test                               # 385 tests con ambos submódulos (docs/public + override docs/internal)
-npm run test:coverage                  # cobertura nativa Node >=22, umbrales 90/80/92node tools/cli.mjs validate            # bundle, skills, routing, guías, verify, índice
-node tools/cli.mjs eval --check --holdout  # golden 109+75 + holdout 16 contra baselines
-node tools/cli.mjs index --check       # frescura determinista del índice (2530 secciones)
-node tools/cli.mjs verify              # 491/491 archivos, 16 fuentes
-node tools/cli.mjs scan --strict       # scan no confiable + allowlist SHA-pinned
-npm run audit:files                    # FILE-MANIFEST.md 123 filas / 123 archivos
+npm test                               # 402 tests con ambos submódulos (docs/public + override docs/internal)
+npm run test:coverage                  # cobertura nativa Node >=22, umbrales 90/80/92 sobre 22 archivos instrumentados
+node tools/cli.mjs validate            # bundle, skills, routing, guías, verify, índice
+node tools/cli.mjs eval --check --holdout  # golden 118+75 + holdout 16 contra baselines
+node tools/cli.mjs index --check       # frescura determinista del índice (2636 secciones)
+node tools/cli.mjs verify              # 525/525 archivos, 16 fuentes, 4,864,726 bytes
+node tools/cli.mjs scan --strict       # 526 archivos, 7 allowlisted SHA-pinned, 0 unresolved/stale
+npm run audit:files                    # FILE-MANIFEST.md 126 filas / 126 archivos
 node tools/smoke-mcp.mjs               # handshake MCP + pureza estricta
 node scripts/audit-docs.mjs --require-internal --json   # docs públicos + internos
 npm run docs:audit:public              # docs públicos solamente (CI sin acceso privado)
