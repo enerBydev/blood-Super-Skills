@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - No unreleased changes after `v0.2.0`; subsequent work is recorded here.
 
+### Fixed
+
+- `scripts/check-pr-policy.mjs` main-module guard now compares `realpath` on both sides, so symlinked invocations (macOS `/var` → `/private/var`, symlinked `TMPDIR`) run the policy gate instead of silently exiting 0; regression test covers symlinked script paths (#26).
+
 ## [0.2.0] - 2027-01-01
 
 ### Added

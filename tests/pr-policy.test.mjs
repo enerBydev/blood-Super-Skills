@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { P } from '../tools/lib.mjs';
@@ -135,6 +135,44 @@ describe('pr-policy: valid PR fixtures accepted via CLI', () => {
     });
     res = runCli(['--event', writeEvent(t, docsPayload)]);
     assert.equal(res.status, 0, res.stdout + res.stderr);
+  });
+});
+
+describe('pr-policy: symlinked script path', () => {
+  test('main guard detects the script through a symlinked directory/file path', (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'bloodlang-pr-policy-symlink-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const realDir = join(dir, 'real');
+    mkdirSync(join(realDir, 'scripts'), { recursive: true });
+    symlinkSync(script, join(realDir, 'scripts', 'check-pr-policy.mjs'));
+    const linkDir = join(dir, 'link');
+    symlinkSync(realDir, linkDir, 'dir');
+    const linkedScript = join(linkDir, 'scripts', 'check-pr-policy.mjs');
+    const baseEnv = {
+      ...process.env,
+      PR_TITLE: 'feat: x',
+      PR_BODY: 'Closes #26',
+      BASE_REF: 'develop',
+      HEAD_REF: 'issue-26-x',
+      PR_AUTHOR: 'human',
+    };
+    delete baseEnv.GITHUB_EVENT_PATH;
+    const valid = spawnSync(process.execPath, [linkedScript], {
+      cwd: root,
+      env: baseEnv,
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+    assert.equal(valid.status, 0, valid.stdout + valid.stderr);
+    assert.match(valid.stdout, /PR policy accepted/);
+    const invalid = spawnSync(process.execPath, [linkedScript], {
+      cwd: root,
+      env: { ...baseEnv, PR_TITLE: 'Update policy' },
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+    assert.equal(invalid.status, 1, invalid.stdout + invalid.stderr);
+    assert.match(invalid.stderr, /PR policy rejected/);
   });
 });
 
