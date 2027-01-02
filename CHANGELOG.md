@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Nothing yet after `0.2.1`; future changes will be documented here before the next release.
+- Post-release `v0.2.1` documentation and evidence (#43): recorded the actual release (tag/release `v0.2.1` on merge commit `3c4bcec`, release run `53292697572`, verified tarball/`SHA256SUMS`/SBOM assets, `main == develop == 3c4bcec`, staging deleted), live Dependabot re-evaluation on `main` (`github_actions` run `53292658331` success and PR #42; `npm_and_yarn` run `53292658412` success), aggregator `enerBydev/MySuperSkills` commit `eb11cd5` on branch `main` pinned to `3c4bcec`, docs PRs #5 pinned, and the remaining npm EOTP/2FA blocker (package still 404). Internal docs close risks R-025/R-027, mark ISS-016 (#38) completed and add ISS-017 (#43).
 
 ## [0.2.1] - 2027-01-02
 
