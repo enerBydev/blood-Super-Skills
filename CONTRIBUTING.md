@@ -30,7 +30,7 @@ Lee primero [README.md](README.md), [SECURITY.md](SECURITY.md) y
 - `staging` es una rama temporal a demanda desde `develop` para release candidates; nunca recibe features.
 - `main` solo recibe PRs de `develop`, `staging` o `hotfix/*`; el PR de release `staging → main` se mergea con merge commit (no squash) para que `main` conserve la historia de `develop`, y `develop` se alinea a `main` por fast-forward (back-merge solo si el fast-forward no es posible).
 - Los PRs de docs van contra `main` de su repo de docs y se mergean antes de actualizar el gitlink en este repo. Los submódulos docs declaran `branch = main`; `docs/internal` declara `update = none` para que clones recursivos (incluido Dependabot) omitan el repo privado; el override explícito es `git -c submodule.docs/internal.update=checkout submodule update --init docs/internal`.
-- El agregador `enerBydev/MySuperSkills` rastrea la rama `main` pinneado al commit de release (no `develop`).
+- El agregador `enerBydev/MySuperSkills` rastrea la rama `main` pinneado al commit de release (no `develop`); estado actual: commit `eb11cd5`, rama `main`, gitlink `3c4bcec`.
 - Los agentes trabajan en un worktree por issue y en contexto separado de la evaluación; dev no hace push, merge, PR ni cambios de settings. Ver `docs/public/adr/ADR-0007-dev-eval-loop-worktree.md` y las reglas de operación.
 - Commits con Conventional Commits (`feat`, `fix`, `docs`, `test`, `chore`, `ci`, `refactor`, `security`), referenciando el Issue cuando aplique.
 - Un PR debe usar la plantilla [.github/pull_request_template.md](.github/pull_request_template.md), enlazar su issue (`Closes #N`/`Refs #N`) y pasar los checks.
@@ -79,7 +79,7 @@ No inventes umbrales ni salidas.
 - Actualiza `FILE-MANIFEST.md` del repo de docs correspondiente al añadir/renombrar archivos; el auditor falla si falta cobertura, hay enlaces rotos, marcadores pendientes en prosa o URLs incorrectas.
 - No pongas secretos, credenciales ni detalles internos del programa en `docs/public`.
 - Mantén `CHANGELOG.md` en formato Keep a Changelog con `[Unreleased]` no vacío; la sección de versión se añade al liberar (`## [0.2.1] - 2027-01-02` ya presente, con `## [0.2.0] - 2027-01-01` y `## [0.1.0] - 2026-12-30` como historial).
-- Mantén consistentes `VERSION`, `package.json#version`, `.claude-plugin/plugin.json#version` y `knowledge/manifest.json#bundleVersion`. La versión actual es `0.2.1` (2027-01-02), con `## [0.2.1] - 2027-01-02` en `CHANGELOG.md` y `[Unreleased]` no vacío; cualquier bump futuro pasa por `node scripts/check-version.mjs --tag vX.Y.Z`.
+- Mantén consistentes `VERSION`, `package.json#version`, `.claude-plugin/plugin.json#version` y `knowledge/manifest.json#bundleVersion`. La versión actual es `0.2.1` (publicada en GitHub el 2027-01-02; tag `v0.2.1` sobre `3c4bcec`, run `53292697572`), con `## [0.2.1] - 2027-01-02` en `CHANGELOG.md` y `[Unreleased]` no vacío; cualquier bump futuro pasa por `node scripts/check-version.mjs --tag vX.Y.Z`.
 
 ## Añadir una fuente
 

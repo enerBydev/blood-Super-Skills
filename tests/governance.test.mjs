@@ -463,7 +463,11 @@ describe('governance: public docs', () => {
     assert.ok(release.includes('0.2.0'));
     assert.ok(release.includes('0.2.1'));
     assert.match(release, /no npm package has been published/);
-    assert.ok(release.includes('not yet performed') || release.includes('pending'));
+    assert.ok(release.includes('released'));
+    assert.match(release, /53292697572/);
+    assert.ok(release.includes('3c4bcec'));
+    assert.ok(release.includes('eb11cd5'));
+    assert.ok(release.includes('53292658331'));
     assert.match(release, /merge commit \(not squash\)/);
     assert.match(release, /fast-forward/);
     assert.match(release, /aggregator .*branch .*\`main\`|branch \`main\` pinned to the release commit/);
@@ -481,14 +485,15 @@ describe('governance: internal docs', () => {
     assert.equal(report.ok, true, JSON.stringify(report.errors, null, 2));
   });
 
-  test('issue catalog covers all 16 issues with GitHub numbers, dependencies, deliverables and acceptance', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
+  test('issue catalog covers all 17 issues with GitHub numbers, dependencies, deliverables and acceptance', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
     const catalog = readAbs(join(docsInternal, 'program/ISSUE-CATALOG.md'));
     const issues = [
       ['ISS-001', 3], ['ISS-002', 4], ['ISS-003', 5], ['ISS-004', 6], ['ISS-005', 7],
       ['ISS-006', 8], ['ISS-007', 9], ['ISS-008', 10], ['ISS-009', 11], ['ISS-010', 12],
       ['ISS-011', 26], ['ISS-012', 30], ['ISS-013', 31], ['ISS-014', 32], ['ISS-015', 33], ['ISS-016', 38],
+      ['ISS-017', 43],
     ];
-    assert.equal(issues.length, 16);
+    assert.equal(issues.length, 17);
     for (const [id, issueNumber] of issues) {
       const heading = new RegExp(`^## ${id} — #${issueNumber} — `, 'm');
       assert.match(catalog, heading, `catalog missing section for ${id} (#${issueNumber})`);
@@ -502,15 +507,16 @@ describe('governance: internal docs', () => {
       assert.match(section, /\*\*Aceptación:\*\*/, `${id} missing acceptance`);
       assert.ok(section.includes(`https://github.com/enerBydev/blood-Super-Skills/issues/${issueNumber}`), `${id} missing GitHub issue URL`);
     }
-    for (const [id, n] of issues.slice(0, 15)) {
+    for (const [id, n] of issues.slice(0, 16)) {
       assert.match(catalog, new RegExp(`${id} \\| #${n} \\|.*\\*\\*Cerrado\\*\\*`), `${id} should be Cerrado in summary table`);
     }
-    assert.match(catalog, /ISS-016 \| #38 \|.*\*\*En progreso\*\*/);
-    for (const sha of ['5e4639d', '11aae0e', '997d45f', '6f4a543', 'a7f8667', '0568554', 'c7db2db', 'd842456', 'eb76107', 'a3db686', 'fe10821', 'b88dc91', '36cecba', '3e3adb0', '478a2f2']) {
+    assert.match(catalog, /ISS-017 \| #43 \|.*\*\*En progreso\*\*/);
+    for (const sha of ['5e4639d', '11aae0e', '997d45f', '6f4a543', 'a7f8667', '0568554', 'c7db2db', 'd842456', 'eb76107', 'a3db686', 'fe10821', 'b88dc91', '36cecba', '3e3adb0', '478a2f2', '3c4bcec', 'eb11cd5', '8c919a3', '3fc8498']) {
       assert.ok(catalog.includes(sha), `issue catalog missing merge SHA ${sha}`);
     }
     assert.match(catalog, /53226615584/);
     assert.match(catalog, /0e76912/);
+    assert.match(catalog, /53292697572/);
   });
 
   test('quality gates report exact current metrics consistent with live repo data', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
@@ -595,7 +601,11 @@ describe('governance: internal docs', () => {
     assert.match(risks, /R-023 \|.*Cerrado/);
     assert.match(risks, /R-024 \|.*Cerrado/);
     assert.match(risks, /R-019 \|.*Mitigado con límites/);
-    assert.match(risks, /R-025 \|.*pendiente/);
+    assert.match(risks, /R-025 \|.*Cerrado/);
+    assert.match(risks, /R-026 \|.*Abierto \(operador\)/);
+    assert.match(risks, /R-027 \|.*Cerrado/);
+    assert.ok(risks.includes('53292658331'));
+    assert.ok(risks.includes('3c4bcec'));
   });
 
   test('operations document handoffs, severities and definition of done', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
@@ -612,6 +622,9 @@ describe('governance: internal docs', () => {
     assert.ok(ops.includes('53226615584'));
     assert.ok(ops.includes('enforce_admins'));
     assert.ok(ops.includes('auto_classify'));
+    assert.ok(ops.includes('53292697572'));
+    assert.ok(ops.includes('eb11cd5'));
+    assert.ok(ops.includes('53292658331'));
   });
 
   test('evaluation log documents ISS-001 rounds and residual findings', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {
@@ -624,10 +637,11 @@ describe('governance: internal docs', () => {
     assert.match(log, /a9b4ef5/);
     assert.match(log, /e831b5c/);
     assert.ok(log.includes('fallback'));
-    for (const id of ['## #26', '## #30', '## #31', '## #32', '## #33', '## #38']) {
+    for (const id of ['## #26', '## #30', '## #31', '## #32', '## #33', '## #38', '## #43']) {
       assert.ok(log.includes(id), `EVALUATION-LOG missing entry ${id}`);
     }
     assert.ok(log.includes('53226615584'));
+    assert.ok(log.includes('53292697572'));
     assert.ok(log.includes('auto_classify'));
     assert.ok(log.includes('openrouter/typesafe/jev-1.16'));
   });
