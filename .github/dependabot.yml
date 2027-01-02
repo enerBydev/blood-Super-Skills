@@ -1,3 +1,5 @@
+# Recursive clones (including Dependabot's) skip docs/internal because
+# .gitmodules sets update = none on that private SSH submodule (#31).
 version: 2
 updates:
   - package-ecosystem: "npm"

@@ -46,7 +46,7 @@ Excluded from this manifest: `knowledge/upstream/**` (the 491 verified upstream 
 | `adapters/commands/blood-sync.md` | Reusable blood-sync slash command instructions for updating the knowledge bundle. | `node --test tests/repo-file-integrity.test.mjs` |
 | `adapters/cursor/bloodlang.mdc` | Cursor rule file routing Blood file edits to the bloodlang skill and CLI. | `node --test tests/repo-file-integrity.test.mjs` |
 | `adapters/opencode-mcp.json` | OpenCode local MCP server configuration template for the bloodlang server. | `node --test tests/repo-file-integrity.test.mjs` |
-| `docs/README.md` | Documentation federation guide describing public and internal submodules and pinning. | `node --test tests/repo-file-integrity.test.mjs` |
+| `docs/README.md` | Documentation federation guide describing public and internal submodules, clone/update policy and pinning. | `node --test tests/repo-file-integrity.test.mjs` |
 | `docs/internal` | Git submodule gitlink pinning the private internal program documentation repository. | `node --test tests/docs-audit.test.mjs` |
 | `docs/public` | Git submodule gitlink pinning the public product documentation repository. | `node --test tests/docs-audit.test.mjs` |
 | `evals/baseline.json` | Schema 2 golden eval baseline with per-case recall@k and reciprocal rank metrics. | `node tools/cli.mjs eval --check` |
