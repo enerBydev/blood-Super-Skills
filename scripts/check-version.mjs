@@ -111,6 +111,21 @@ export function hasChangelogSection(text, version) {
   return section ? section.heading : null;
 }
 
+/**
+ * Extract a release section for GitHub release notes. Reuses the fence-aware
+ * changelog parser and strict version-heading matcher (fenced fake headings
+ * and malformed headings are ignored; nested ## headings inside the section's
+ * own fenced code blocks remain part of the body). Returns null when absent.
+ */
+export function extractReleaseNotes(text, version) {
+  const normalized = String(version ?? '').trim().replace(/^v/, '');
+  if (!VERSION_RE.test(normalized)) return null;
+  const section = findVersionSection(parseChangelog(text), normalized);
+  if (!section) return null;
+  const body = section.body.map((item) => item.text).join('\n').trim();
+  return { heading: section.heading, version: normalized, body };
+}
+
 export function checkVersion({ root = DEFAULT_ROOT, tag = '' } = {}) {
   const rootAbs = resolve(root);
   if (!existsSync(rootAbs) || !statSync(rootAbs).isDirectory()) {

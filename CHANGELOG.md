@@ -12,16 +12,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Self-healing upstream sync for Blood `v0.0.30`: `tools/ingest.mjs` paginates `releases?per_page=100` and keeps only core `vX.Y.Z` releases for `_meta/releases.json` and `bloodLatest` (#30).
 - `tools/sync-heal.mjs` auto-heals `shared/scan-allowlist.json` after sync: re-pins existing `(path, rule)` findings, removes obsolete entries, never auto-allows new findings; `bloodlang sync` runs it automatically (#30).
 - `scripts/check-upstream-release.mjs` + `monitor.yml` compare the latest core Blood release with `manifest.bloodLatest` and feed the staleness issue (#30).
+- Docs-audit edge hardening (#33): nested clickable image destinations, angle-bracket destinations containing `)`, CommonMark-aware indented code (nested list items/continuations stay prose, blockquote indented code ignored), consistent bare-domain/link-title/image-destination placeholder stripping, legacy dotted/duplicate `.gitmodules` section rejection, local Markdown anchor validation and `docs/README.md` link auditing.
+- `release.yml` release-notes extraction now reuses exported `extractReleaseNotes` from `scripts/check-version.mjs`, so fenced fake headings and malformed headings are ignored (#33).
+- Eval harness (#33): cross-set holdout duplicate checks normalize routing whitespace and golden question trimming; baseline loading distinguishes `baseline-invalid` (corrupt JSON) from `baseline-missing` (absent file), including `--override` rejection error kinds.
 
 ### Changed
 
+- `.gitmodules` declares `branch = main` for both docs submodules and `update = none` for `docs/internal`, so recursive clones and Dependabot skip the private repository; `docs/README.md` documents the explicit override command (#31).
 - `blood-sync.yml` gains `actions: write`, dispatches `ci.yml` and `pr-policy.yml` (new `workflow_dispatch.pr_number` resolver via `gh api` event JSON and trusted base checkout) and attempts best-effort squash auto-merge with warnings (#30).
 - Curated Blood `v0.0.30` knowledge snapshot (525 files, 16 sources): updated 8 QA expectations against real upstream docs, registered the `tui` guide card, refreshed the SHA-pinned allowlist (7 benign entries) and rebuilt index/baselines; tests derive snapshot version/counts dynamically (#30).
 - Security residual hardening after `v0.2.0` (#32): sanitizer, scanner wrappers/Unicode, strict TOML parser, structured unreadable-file provenance errors; thresholds 90/80/92 after raising branch floor to 80.
+- Routing hardening (#33): removed bare `proof` keyword, added a `context_gate` in `shared/routing.json` that suppresses generic keyword hits for foreign tech stacks without Blood markers, added telemetry span/logging/metrics/tracing phrases and 9 adversarial/positive routing probes (golden 118 routing + 75 QA; holdout 16 unchanged; baselines re-accepted).
 
 ### Fixed
 
 - `scripts/check-pr-policy.mjs` main-module guard now compares `realpath` on both sides, so symlinked invocations (macOS `/var` → `/private/var`, symlinked `TMPDIR`) run the policy gate instead of silently exiting 0; regression test covers symlinked script paths (#26).
+- `pr-policy.yml` no longer defines the unused `base_has_script` variable (SC2034) (#33).
+- `scripts/check-pr-policy.mjs` strips 4-space/tab indented code blocks and HTML comments before issue-link matching, and treats backslash-escaped backticks as literal prose so valid issue links pass (#33).
+- Root `README.md`, `CONTRIBUTING.md`, `SECURITY.md` and `AGENTS.md` snapshot/quality statistics synced to the current `v0.0.30` bundle, index, scan allowlist, eval and coverage state; governance tests derive live counts dynamically and no longer use a loose section-count regex (#33).
 
 ## [0.2.0] - 2027-01-01
 

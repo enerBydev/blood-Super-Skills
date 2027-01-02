@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { auditDocs, parseGitmodules, parseManifestPaths } from '../scripts/audit-docs.mjs';
+import { auditDocs, extractMarkdownAnchors, githubHeadingSlug, parseGitmodules, parseManifestPaths } from '../scripts/audit-docs.mjs';
 import { P } from '../tools/lib.mjs';
 
 const repoRoot = P.root;
@@ -37,7 +37,7 @@ Inline code such as \`[ignored](missing.md)\` is not a link.
 Normal prose uses todo, TODOS and mastodon without triggering markers.
 `,
   'architecture/ARCHITECTURE.md': '# Architecture\n\nReturn to [README](../README.md).\n',
-  'guides/OFFLINE-INSTALL.md': '# Offline install\n\nSee [publishing](PUBLISHING.md).\n',
+  'guides/OFFLINE-INSTALL.md': '# Offline install\n\n## Install\n\nSee [publishing](PUBLISHING.md).\n',
   'guides/PUBLISHING.md': '# Publishing\n\nSee [versioning](../reference/SKILL-VERSIONING.md).\n',
   'reference/SKILL-VERSIONING.md': '# Versioning\n\nSee [ADR index](../adr/README.md).\n',
   'adr/README.md': '# ADR index\n\nSee [architecture](../architecture/ARCHITECTURE.md).\n',
@@ -371,6 +371,114 @@ describe('docs audit: markdown link failures', () => {
       assert.equal(report.ok, true, JSON.stringify(report.errors));
     });
   });
+
+  test('detects broken destinations of images nested inside clickable links', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/public/README.md', '\n[![alt](missing-image.png)](guides/missing-target.md)\n');
+      const report = auditDocs(root, { publicOnly: true });
+      assertFailure(report, 'broken-link', 'missing-image.png');
+      assertFailure(report, 'broken-link', 'guides/missing-target.md');
+    });
+  });
+
+  test('parses angle-bracket destinations containing parentheses', () => {
+    withFixture((root) => {
+      writeFile(root, 'docs/public/guides/b(1).md', '# Parenthesized target\n');
+      addManifestEntry(root, 'docs/public', 'guides/b(1).md');
+      appendFile(root, 'docs/public/README.md', '\n[ok angle](<guides/b(1).md>) [bad angle](<guides/missing)file.md>)\n');
+      const report = auditDocs(root, { publicOnly: true });
+      assert.equal(report.errors.some((e) => e.message.includes('guides/b(1).md')), false, JSON.stringify(report.errors));
+      assertFailure(report, 'broken-link', 'guides/missing)file.md');
+    });
+  });
+
+  test('audits links and placeholders in nested list items and list continuations', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/public/README.md', [
+        '',
+        '- list item',
+        '    - nested [broken nested](guides/missing-nested.md)',
+        '    continuation [broken continuation](guides/missing-cont.md) TODO in continuation',
+        '',
+      ].join('\n'));
+      const report = auditDocs(root, { publicOnly: true });
+      assertFailure(report, 'broken-link', 'guides/missing-nested.md');
+      assertFailure(report, 'broken-link', 'guides/missing-cont.md');
+      assertFailure(report, 'placeholder-marker', 'TODO');
+    });
+  });
+
+  test('ignores indented code blocks nested inside list items', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/public/README.md', '\n- list item\n\n      [ignored code](guides/missing-list-code.md) TODO in list code\n');
+      const report = auditDocs(root, { publicOnly: true });
+      assert.equal(report.ok, true, JSON.stringify(report.errors));
+    });
+  });
+
+  test('ignores indented code in blockquotes but audits blockquote prose', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/public/README.md', '\n>     [ignored quote code](guides/missing-quote-code.md)\n> [broken quote link](guides/missing-quote-link.md) TODO in quote\n');
+      const report = auditDocs(root, { publicOnly: true });
+      assertFailure(report, 'broken-link', 'guides/missing-quote-link.md');
+      assertFailure(report, 'placeholder-marker', 'TODO');
+      assert.equal(report.errors.some((e) => e.message.includes('missing-quote-code.md')), false, JSON.stringify(report.errors));
+    });
+  });
+
+  test('validates anchors for relative local markdown links', () => {
+    withFixture((root) => {
+      writeFile(root, 'docs/public/guides/ANCHORS.md', [
+        '# Anchors Guide',
+        '',
+        '## Setup Steps',
+        '',
+        '## Setup Steps',
+        '',
+        '## `code` and titles',
+        '',
+        'Setext Section',
+        '--------------',
+        '',
+        '```md',
+        '## Fake Heading',
+        '```',
+        '',
+      ].join('\n'));
+      addManifestEntry(root, 'docs/public', 'guides/ANCHORS.md');
+      appendFile(root, 'docs/public/README.md', [
+        '',
+        '[a1](guides/ANCHORS.md#setup-steps)',
+        '[a2](guides/ANCHORS.md#setup-steps-1)',
+        '[a3](guides/ANCHORS.md#code-and-titles)',
+        '[a4](guides/ANCHORS.md#setext-section)',
+        '[bad](guides/ANCHORS.md#missing-anchor)',
+        '[fake](guides/ANCHORS.md#fake-heading)',
+        '',
+      ].join('\n'));
+      const report = auditDocs(root, { publicOnly: true });
+      for (const ok of ['#setup-steps', '#setup-steps-1', '#code-and-titles', '#setext-section']) {
+        assert.equal(report.errors.some((e) => e.message.includes(ok)), false, ok + ' :: ' + JSON.stringify(report.errors));
+      }
+      assertFailure(report, 'broken-link', 'missing-anchor');
+      assertFailure(report, 'broken-link', 'fake-heading');
+      assert.equal(githubHeadingSlug('Setup Steps'), 'setup-steps');
+      assert.equal(githubHeadingSlug('`code` and titles'), 'code-and-titles');
+      const anchors = extractMarkdownAnchors('## Setup Steps\n\n## Setup Steps\n\n## Setup Steps\n\n```\n## Fake\n```\n');
+      assert.deepEqual([...anchors].sort(), ['setup-steps', 'setup-steps-1', 'setup-steps-2']);
+    });
+  });
+
+  test('audits relative links and anchors in docs/README.md', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/README.md', '\n[ok](public/guides/PUBLISHING.md) [ok anchor](public/guides/PUBLISHING.md#publishing) [broken](public/missing.md) [bad anchor](public/guides/PUBLISHING.md#nope)\n');
+      const report = auditDocs(root, { publicOnly: true });
+      assertFailure(report, 'broken-link', 'public/missing.md');
+      assertFailure(report, 'broken-link', '#nope');
+      assert.ok(report.errors.some((e) => e.repo === 'docs'), JSON.stringify(report.errors));
+      assert.equal(report.errors.some((e) => e.message.includes('#publishing')), false, JSON.stringify(report.errors));
+    });
+  });
 });
 
 describe('docs audit: placeholder markers', () => {
@@ -407,6 +515,44 @@ describe('docs audit: placeholder markers', () => {
       assertFailure(report, 'placeholder-marker', 'TODO');
       assertFailure(report, 'placeholder-marker', 'FIXME');
       assertFailure(report, 'placeholder-marker', 'TBD');
+    });
+  });
+
+  test('strips bare domains, link titles and image destinations consistently', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/public/README.md', [
+        '',
+        'Bare domains: example.com/TODO/path, sub.example.org/TBD, blood-lang.org/FIXME.',
+        'Inline title: [ok](guides/PUBLISHING.md "TODO title").',
+        'Image title: ![alt](guides/PUBLISHING.md "FIXME title").',
+        'Angle: [ok](<guides/PUBLISHING.md>).',
+        '',
+        '[ref]: guides/PUBLISHING.md "TBD title"',
+        '',
+        '[ref2]: guides/PUBLISHING.md',
+        '  "FIXME multiline title"',
+        '',
+      ].join('\n'));
+      const report = auditDocs(root, { publicOnly: true });
+      assert.equal(report.ok, true, JSON.stringify(report.errors));
+    });
+  });
+
+  test('flags placeholders in link text and image alt text', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/public/README.md', '\n[link TODO](guides/PUBLISHING.md) ![alt TBD](guides/PUBLISHING.md)\n');
+      const report = auditDocs(root, { publicOnly: true });
+      assertFailure(report, 'placeholder-marker', 'TODO');
+      assertFailure(report, 'placeholder-marker', 'TBD');
+    });
+  });
+
+  test('checks and strips destinations of images nested in clickable links', () => {
+    withFixture((root) => {
+      appendFile(root, 'docs/public/README.md', '\n[![alt](guides/missing-TODO-image.png)](guides/PUBLISHING.md)\n');
+      const report = auditDocs(root, { publicOnly: true });
+      assertFailure(report, 'broken-link', 'missing-TODO-image.png');
+      assert.equal(report.errors.some((e) => e.code === 'placeholder-marker'), false, JSON.stringify(report.errors));
     });
   });
 
@@ -479,6 +625,19 @@ describe('docs audit: federation structure', () => {
       ].join('\n'));
       const report = auditDocs(root, { publicOnly: true });
       assert.equal(report.ok, true, JSON.stringify(report.errors));
+    });
+  });
+
+  test('rejects legacy dotted submodule sections and duplicate section names', () => {
+    withFixture((root) => {
+      const gm = join(root, '.gitmodules');
+      const original = readFileSync(gm, 'utf8');
+      writeFileSync(gm, original.replace('[submodule "docs/public"]', '[submodule.docs/public]'));
+      const legacy = auditDocs(root, { publicOnly: true });
+      assertFailure(legacy, 'gitmodules-mapping', 'legacy dotted submodule section');
+      writeFileSync(gm, original + '\n[submodule "docs/public"]\n\tpath = docs/public\n\turl = https://github.com/enerBydev/blood-Super-Skills-docs.git\n');
+      const dup = auditDocs(root, { publicOnly: true });
+      assertFailure(dup, 'gitmodules-mapping', 'declares submodule section "docs/public" more than once');
     });
   });
 
@@ -604,6 +763,8 @@ describe('docs audit: CLI usage and parsing', () => {
       ['docs/public', 'docs/public', 'https://example.com/docs.git'],
       ['docs/internal', 'docs/internal', 'git@example.com:docs.git'],
     ]);
+    assert.deepEqual(Object.keys(parsed[0]), ['name', 'path', 'url']);
+    assert.deepEqual(Object.keys(parsed[1]), ['name', 'path', 'url']);
   });
 });
 

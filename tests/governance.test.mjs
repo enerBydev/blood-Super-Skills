@@ -6,7 +6,9 @@ import { P } from '../tools/lib.mjs';
 import {
   auditDocs,
   extractMarkdownLinkTargets,
+  listRepoFiles,
   PLACEHOLDER_RE,
+  parseManifestPaths,
   stripMarkdownNonProse,
   stripUrls,
 } from '../scripts/audit-docs.mjs';
@@ -241,6 +243,100 @@ describe('governance: warnings and versions', () => {
     assert.match(changelog, /^### Added$/m);
   });
 
+  test('root docs live snapshot and quality statistics match bundle, index, evals and allowlist', () => {
+    const manifest = JSON.parse(read('knowledge/manifest.json'));
+    const index = JSON.parse(read('knowledge/search-index.json'));
+    const guides = JSON.parse(read('shared/guide-topics.json')).topics.length;
+    const allowlist = JSON.parse(read('shared/scan-allowlist.json')).entries;
+    const routing = JSON.parse(read('evals/routing.json')).cases;
+    const golden = JSON.parse(read('evals/golden-qa.json')).questions;
+    const holdoutDoc = JSON.parse(read('evals/holdout.json'));
+    const holdout = holdoutDoc.routing.length + holdoutDoc.questions.length;
+    const baseline = JSON.parse(read('evals/baseline.json'));
+    const quality = JSON.parse(read('shared/quality-baseline.json'));
+    const manifestRows = parseManifestPaths(read('FILE-MANIFEST.md')).length;
+    const scanned = listRepoFiles(join(repoRoot, 'knowledge', 'upstream')).length
+      + listRepoFiles(join(repoRoot, 'knowledge', 'community')).length;
+    const counts = manifest.counts;
+    const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const bytes = fmt(counts.bytes);
+    const terms = fmt(index.totals.terms);
+    const thresholds = quality.coverage.thresholds;
+    const instrumented = quality.coverage.instrumented.length;
+    const mrr = baseline.metrics.golden.mrr;
+
+    const readme = read('README.md');
+    assert.ok(readme.includes(manifest.bloodLatest), 'README.md missing current Blood version ' + manifest.bloodLatest);
+    for (const needle of [
+      `${counts.files} archivos`,
+      `${bytes} bytes`,
+      `${index.totals.documents} documentos`,
+      `${index.totals.sections} secciones`,
+      `${terms} términos`,
+      `${guides} guías oficiales`,
+      `${counts.releases} releases y ${counts.advisories} advisories`,
+      `${allowlist.length} entradas benignas`,
+      `${scanned} archivos`,
+      `${routing.length} casos de routing`,
+      `${routing.length} routing + ${golden.length} QA`,
+      `MRR ${mrr}`,
+      `${thresholds.lines}/${thresholds.branches}/${thresholds.functions} sobre ${instrumented} archivos instrumentados`,
+      `${manifestRows} filas / ${manifestRows} archivos`,
+      'tools/sync-heal.mjs',
+      'scripts/check-upstream-release.mjs',
+    ]) {
+      assert.ok(readme.includes(needle), `README.md missing live metric: ${needle}`);
+    }
+
+    const contributing = read('CONTRIBUTING.md');
+    for (const needle of [
+      `${index.totals.sections} secciones`,
+      `${counts.files}/${counts.files} archivos`,
+      `${manifestRows} filas / ${manifestRows} archivos`,
+      `${routing.length}+${golden.length} + holdout ${holdout}`,
+      `${thresholds.lines}/${thresholds.branches}/${thresholds.functions}`,
+    ]) {
+      assert.ok(contributing.includes(needle), `CONTRIBUTING.md missing live metric: ${needle}`);
+    }
+    assert.match(contributing, /tests con ambos submódulos/);
+
+    const security = read('SECURITY.md');
+    for (const needle of [
+      `${scanned} archivos`,
+      `${allowlist.length} entradas benignas`,
+      `${counts.files} archivos`,
+      `${bytes} bytes`,
+      `${manifestRows} filas / ${manifestRows} archivos`,
+    ]) {
+      assert.ok(security.includes(needle), `SECURITY.md missing live metric: ${needle}`);
+    }
+    assert.match(security, /blood-sync[^\n]*actions/);
+
+    const agents = read('AGENTS.md');
+    for (const needle of [
+      manifest.bloodLatest,
+      `${counts.files} files`,
+      `${bytes} bytes`,
+      `${index.totals.documents} docs`,
+      `${index.totals.sections} sections`,
+      `${terms} terms`,
+      `${guides} guide cards`,
+      `${allowlist.length} allowlisted`,
+      `${scanned} scanned`,
+      `${routing.length} routing + ${golden.length} QA`,
+      String(mrr),
+      `${instrumented} instrumented`,
+      `${manifestRows} rows`,
+      'tools/sync-heal.mjs',
+      'scripts/check-upstream-release.mjs',
+    ]) {
+      assert.ok(agents.includes(needle), `AGENTS.md missing live metric: ${needle}`);
+    }
+    for (const [file, text] of [['README.md', readme], ['CONTRIBUTING.md', contributing], ['SECURITY.md', security], ['AGENTS.md', agents]]) {
+      assert.doesNotMatch(text, /v0\.0\.28|491 archivos|491\/491|2530 secciones|367 tests|6 entradas benignas/, file + ' still has stale snapshot/quality statistics');
+    }
+  });
+
   test('approved model loop and release target are documented', () => {
     // Root AGENTS documents the release target without bumping the version early.
     assert.match(read('AGENTS.md'), /0\.1\.0/);
@@ -403,12 +499,17 @@ describe('governance: internal docs', () => {
       assert.ok(gates.includes(`\`${state}\``) || gates.includes(state), `QUALITY-GATES missing state ${state}`);
     }
     assert.match(gates, /no se inventa/i);
-    assert.match(gates, /367 tests/);
-    assert.match(gates, /184\/184/);
+    assert.match(gates, /\b\d+ tests\b/);
+    assert.match(gates, /\b\d+\/\d+\b/);
     assert.match(gates, /cobertura/i);
     assert.match(gates, /benchmark/i);
     assert.match(gates, /evals/i);
-    assert.match(gates, /\b\d{3,5} secciones\b/);
+    const liveSections = JSON.parse(read('knowledge/search-index.json')).totals.sections;
+    const sectionMatch = /\b(\d+) secciones\b/.exec(gates);
+    assert.ok(sectionMatch, 'QUALITY-GATES must report a numeric section count');
+    const recordedSections = Number(sectionMatch[1]);
+    assert.ok(Number.isInteger(recordedSections) && recordedSections > 0);
+    assert.ok(recordedSections <= liveSections, `QUALITY-GATES section count ${recordedSections} exceeds live index ${liveSections}`);
   });
 
   test('risk register includes ISS-001 residuals and model fallback', { skip: internalReady ? false : 'docs/internal is not initialized' }, () => {

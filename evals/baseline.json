@@ -2,11 +2,11 @@
   "schema": 2,
   "kind": "bloodlang-eval-baseline",
   "set": "golden",
-  "note": "Blood v0.0.30 sync: curated 8 QA expectations against real upstream docs (Routes.Compiled, http testing snippet, tls/http.client.Live, 483 RPC commands, std.sync.Channel/FIFO topK 8, tui.md+tui.kit/golden_diff, 24 tools/extensions topK 8); registered tui guide card.",
+  "note": "Issue #33 routing hardening: remove bare proof keyword, add context gate for foreign tech stacks without Blood markers, add telemetry span/metrics phrases and 9 adversarial/positive probes; golden 118 routing + 75 QA, holdout 16 unchanged",
   "metrics": {
     "routing": {
-      "total": 109,
-      "passed": 109,
+      "total": 118,
+      "passed": 118,
       "failed": 0,
       "passRate": 1
     },
@@ -19,8 +19,8 @@
       "mrr": 0.879333
     },
     "overall": {
-      "total": 184,
-      "passed": 184,
+      "total": 193,
+      "passed": 193,
       "failed": 0,
       "passRate": 1,
       "recallAtK": 1,
@@ -571,6 +571,51 @@
       },
       {
         "key": "crear un paquete para mi proyecto Blood",
+        "expect": "bloodlang-cli",
+        "ok": true
+      },
+      {
+        "key": "proof of concept novel",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "liveness probe kubernetes",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "linearizable database rust",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "create a package in java",
+        "expect": "bloodlang",
+        "ok": true
+      },
+      {
+        "key": "telemetry spans/logging metrics tracing",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "telemetry spans",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "logging metrics tracing",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "add spans and metrics to Blood telemetry",
+        "expect": "bloodlang-language",
+        "ok": true
+      },
+      {
+        "key": "create a package in java for my Blood library",
         "expect": "bloodlang-cli",
         "ok": true
       }

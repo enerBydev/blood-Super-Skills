@@ -27,6 +27,10 @@ function readJsonFile(path, label) {
   try { return JSON.parse(text); } catch (e) { fail(`invalid JSON in ${label}: ${e.message}`); }
 }
 
+function normalizeRoutingTask(task) {
+  return String(task).trim().replace(/\s+/g, ' ');
+}
+
 function validateRoutingCases(raw, label) {
   if (!Array.isArray(raw)) fail(`${label}: expected an array of routing cases`);
   const seen = new Set();
@@ -34,8 +38,9 @@ function validateRoutingCases(raw, label) {
     if (!isPlainObject(c)) fail(`${label}: routing case ${i} must be an object`);
     if (typeof c.task !== 'string' || !c.task.trim()) fail(`${label}: routing case ${i} task must be a non-empty string`);
     if (typeof c.expect !== 'string' || !c.expect.trim()) fail(`${label}: routing case ${i} expect must be a non-empty string`);
-    if (seen.has(c.task)) fail(`${label}: duplicate routing case task: ${c.task}`);
-    seen.add(c.task);
+    const key = normalizeRoutingTask(c.task);
+    if (seen.has(key)) fail(`${label}: duplicate routing case task: ${c.task}`);
+    seen.add(key);
     return { task: c.task, expect: c.expect };
   });
 }
@@ -61,7 +66,7 @@ function validateQuestions(raw, label) {
       fail(`${label}: question ${i} relevantPaths must be an array of non-empty strings`);
     }
     const paths = [...new Set([...(expectPath ? [expectPath] : []), ...relevantPaths])];
-    const key = `${scope}|${q.q}`;
+    const key = `${scope}|${q.q.trim()}`;
     if (seen.has(key)) fail(`${label}: duplicate question: ${q.q}`);
     seen.add(key);
     return { q: q.q, scope, topK, mustInclude: [...mustInclude], expectPath, relevantPaths: paths };
@@ -129,11 +134,11 @@ export function loadEvalSets({ root = P.root, holdout = false } = {}) {
       if (!isPlainObject(doc)) fail('evals/holdout.json: expected an object');
       const normalized = normalizeHoldout(doc);
       if (normalized.routing.length + normalized.golden.length === 0) fail('evals/holdout.json: at least one routing case or question required');
-      const goldenTasks = new Set(routing.map((c) => c.task));
-      const duplicateRouting = normalized.routing.filter((c) => goldenTasks.has(c.task)).map((c) => c.task);
+      const goldenTasks = new Set(routing.map((c) => normalizeRoutingTask(c.task)));
+      const duplicateRouting = normalized.routing.filter((c) => goldenTasks.has(normalizeRoutingTask(c.task))).map((c) => c.task);
       if (duplicateRouting.length) fail(`evals/holdout.json: duplicate routing case(s) from golden: ${duplicateRouting.join(', ')}`);
-      const goldenKeys = new Set(golden.map((q) => `${q.scope}|${q.q}`));
-      const duplicateQuestions = normalized.golden.filter((q) => goldenKeys.has(`${q.scope}|${q.q}`)).map((q) => q.q);
+      const goldenKeys = new Set(golden.map((q) => `${q.scope}|${q.q.trim()}`));
+      const duplicateQuestions = normalized.golden.filter((q) => goldenKeys.has(`${q.scope}|${q.q.trim()}`)).map((q) => q.q);
       if (duplicateQuestions.length) fail(`evals/holdout.json: duplicate question(s) from golden: ${duplicateQuestions.join(', ')}`);
       holdoutSet = { present: true, ...normalized };
     } else {
@@ -162,7 +167,7 @@ function runRoutingCases(cases, suite = 'routing') {
 }
 
 function pathMatches(hitPath, pattern) { return hitPath === pattern || hitPath.includes(pattern); }
-function goldenKey(q) { return `${q.scope}|${q.q}`; }
+function goldenKey(q) { return `${q.scope}|${String(q.q).trim()}`; }
 
 function evaluateQuestion(q, idx, sourceIndex) {
   const hits = search(q.q, { limit: q.topK, scope: q.scope, index: idx });
@@ -372,12 +377,21 @@ export function writeBaseline(root, setName, baseline) {
 export function loadBaseline(root, setName) {
   const rel = BASELINE_FILES[setName];
   const path = baselinePathFor(root, setName);
-  if (!existsSync(path)) return { exists: false, rel, path, value: null, error: `baseline not found: ${rel} (run: bloodlang eval --accept --note "..."${setName === 'holdout' ? ' --holdout' : ''})` };
+  if (!existsSync(path)) {
+    return {
+      exists: false,
+      rel,
+      path,
+      value: null,
+      error: `baseline not found: ${rel} (run: bloodlang eval --accept --note "..."${setName === 'holdout' ? ' --holdout' : ''})`,
+      errorKind: 'baseline-missing',
+    };
+  }
   try {
     const value = JSON.parse(readFileSync(path, 'utf8'));
-    return { exists: true, rel, path, value, error: null };
+    return { exists: true, rel, path, value, error: null, errorKind: null };
   } catch (e) {
-    return { exists: true, rel, path, value: null, error: `invalid baseline ${rel}: ${e.message}` };
+    return { exists: true, rel, path, value: null, error: `invalid baseline ${rel}: ${e.message}`, errorKind: 'baseline-invalid' };
   }
 }
 
@@ -555,14 +569,14 @@ export function compareBaseline(baseline, report, { setName = 'golden' } = {}) {
 export function checkBaselines({ root = P.root, report, holdout = false } = {}) {
   const checks = [];
   const goldenBase = loadBaseline(root, 'golden');
-  if (goldenBase.error) checks.push({ set: 'golden', file: goldenBase.rel, ok: false, regressions: [{ kind: 'baseline-missing', message: goldenBase.error }] });
+  if (goldenBase.error) checks.push({ set: 'golden', file: goldenBase.rel, ok: false, regressions: [{ kind: goldenBase.errorKind ?? 'baseline-missing', message: goldenBase.error }] });
   else {
     const res = compareBaseline(goldenBase.value, report, { setName: 'golden' });
     checks.push({ set: 'golden', file: goldenBase.rel, ok: res.ok, regressions: res.regressions });
   }
   if (holdout && report.holdout && report.holdout.present && !report.holdout.skipped) {
     const holdoutBase = loadBaseline(root, 'holdout');
-    if (holdoutBase.error) checks.push({ set: 'holdout', file: holdoutBase.rel, ok: false, regressions: [{ kind: 'baseline-missing', message: holdoutBase.error }] });
+    if (holdoutBase.error) checks.push({ set: 'holdout', file: holdoutBase.rel, ok: false, regressions: [{ kind: holdoutBase.errorKind ?? 'baseline-missing', message: holdoutBase.error }] });
     else {
       const res = compareBaseline(holdoutBase.value, report, { setName: 'holdout' });
       checks.push({ set: 'holdout', file: holdoutBase.rel, ok: res.ok, regressions: res.regressions });

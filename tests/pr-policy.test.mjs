@@ -204,6 +204,7 @@ describe('pr-policy: rejected fixtures', () => {
     for (const body of [
       '', 'No issue here.', 'Closes #', 'Fixes nothing', 'Refs #abc', null,
       fenced, tildeFenced, '`Closes #12`', 'See `Refs #12` in code.',
+      '    Closes #12', '\tFixes #12', '<!-- Closes #12 -->', '<!--\nCloses #12\n-->',
       'Closes #0', 'Closes #12-1', 'Closes #01', 'Fixes #12a',
     ]) {
       const res = runCli(['--event', writeEvent(t, event({
@@ -353,6 +354,24 @@ describe('pr-policy: input handling, env overrides and direct API', () => {
     assert.equal(hasIssueLink('Closes `#12`'), false);
     assert.equal(stripCodeForIssueLink('a `Closes #12` b'), 'a   b');
     assert.equal(stripCodeForIssueLink(['before', '```', 'Closes #12', '```', 'after'].join('\n')), 'before\nafter');
+    for (const body of [
+      '    Closes #12', '\tCloses #12', ['text', '    Closes #12', 'more'].join('\n'),
+      '<!-- Closes #12 -->', ['<!--', 'Fixes #12', '-->', 'prose'].join('\n'),
+    ]) {
+      assert.equal(hasIssueLink(body), false, 'code/comment body must not count: ' + JSON.stringify(body));
+    }
+    for (const body of [
+      ['    Closes #1', '', 'Closes #12'].join('\n'),
+      ['<!-- note -->', 'Closes #12'].join('\n'),
+      'See `Closes #12` and Closes #13',
+      '\\`Closes #12\\`',
+      'Use \\`not code\\` then Closes #12',
+    ]) {
+      assert.equal(hasIssueLink(body), true, 'prose link must count: ' + JSON.stringify(body));
+    }
+    assert.equal(hasIssueLink('\\`Closes #12\\`'), true);
+    assert.equal(stripCodeForIssueLink(['prose', '    Closes #12', 'Closes #13'].join('\n')), 'prose\nCloses #13');
+    assert.equal(stripCodeForIssueLink(['prose', '<!-- Closes #12 -->', 'Closes #13'].join('\n')), 'prose\n' + ' '.repeat('<!-- Closes #12 -->'.length) + '\nCloses #13');
     assert.equal(isBotAuthor('github-actions[bot]'), true);
     assert.equal(isBotAuthor('dependabot[bot]'), true);
     assert.equal(isBotAuthor('renovate[bot]'), false);

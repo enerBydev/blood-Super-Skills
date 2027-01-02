@@ -6,7 +6,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkVersion, hasChangelogSection, parseArgs, formatReport } from '../scripts/check-version.mjs';
+import { checkVersion, extractReleaseNotes, hasChangelogSection, parseArgs, formatReport } from '../scripts/check-version.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workflowsDir = join(root, '.github', 'workflows');
@@ -583,6 +583,47 @@ describe('automation policy: release.yml and publish-npm.yml', () => {
     assert.ok(publishStep.includes('GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}'));
     assert.ok(!text.includes('npm publish'), 'release.yml must not publish to npm');
     assert.ok(!/git tag\b/.test(text), 'release.yml must not create tags');
+  });
+
+  test('release notes extraction is fence-aware and well-formed heading aware', () => {
+    const changelog = [
+      '# Changelog',
+      '',
+      '## [Unreleased]',
+      '- pending',
+      '',
+      '```md',
+      '## [0.1.0] - 2026-12-31',
+      '- fake fenced notes',
+      '```',
+      '',
+      '## [0.1.0] extra',
+      '- malformed heading',
+      '',
+      '## [0.1.0] - 2026-12-31',
+      '',
+      '### Added',
+      '- real notes',
+      '',
+      '```sh',
+      '## heading inside real section fence',
+      '```',
+      '',
+      '## [0.0.9] - 2026-01-01',
+      '- old',
+    ].join('\n');
+    const notes = extractReleaseNotes(changelog, '0.1.0');
+    assert.equal(notes.heading, '## [0.1.0] - 2026-12-31');
+    assert.match(notes.body, /real notes/);
+    assert.doesNotMatch(notes.body, /fake fenced notes/);
+    assert.doesNotMatch(notes.body, /malformed heading/);
+    assert.match(notes.body, /## heading inside real section fence/);
+    assert.equal(extractReleaseNotes(changelog, 'v0.1.0').heading, '## [0.1.0] - 2026-12-31');
+    assert.equal(extractReleaseNotes('# Changelog\n\n## [0.1.0] extra\n\n- nope\n', '0.1.0'), null);
+    assert.equal(extractReleaseNotes('# Changelog\n', 'not-a-version'), null);
+    const notesStep = stepSection(readWorkflow('release.yml'), 'Extract release notes from CHANGELOG.md');
+    assert.ok(notesStep.includes("from './scripts/check-version.mjs'"), 'release notes step must reuse the check-version parser');
+    assert.ok(notesStep.includes('extractReleaseNotes'), 'release notes step must call extractReleaseNotes');
   });
 
   test('release verification downloads assets, compares sha256 and fails on missing or tampered assets', (t) => {

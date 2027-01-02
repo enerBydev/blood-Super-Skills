@@ -315,6 +315,19 @@ describe('skills content audit', () => {
       assert.equal(res.skill, routing.default, 'off-topic prompt should fall back: ' + prompt);
       assert.deepEqual(res.matched, [], 'off-topic prompt should match nothing: ' + prompt);
     }
+    assert.ok(routing.context_gate && Array.isArray(routing.context_gate.foreign_terms), 'routing context gate missing');
+    for (const [prompt, expected] of [
+      ['proof of concept novel', routing.default],
+      ['liveness probe kubernetes', routing.default],
+      ['linearizable database rust', routing.default],
+      ['create a package in java', routing.default],
+      ['telemetry spans/logging metrics tracing', 'bloodlang-language'],
+      ['create a package in java for my Blood library', 'bloodlang-cli'],
+    ]) {
+      const res = routeTask(prompt);
+      assert.equal(res.skill, expected, 'routing probe mismatch: ' + prompt);
+      if (expected === routing.default) assert.deepEqual(res.matched, [], 'gated prompt must match nothing: ' + prompt);
+    }
   });
 
   test('routing eval dataset has >=40 unique EN+ES cases, boundaries/fallback and passes routeTask', () => {

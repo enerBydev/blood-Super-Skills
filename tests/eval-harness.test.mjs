@@ -173,6 +173,8 @@ describe('eval harness: metrics and schema', () => {
     assert.throws(() => evaluateCases({ root: dir }), /expect must be a non-empty string/);
     setJson(dir, 'evals/routing.json', { cases: [{ task: 'same', expect: 'a' }, { task: 'same', expect: 'b' }] });
     assert.throws(() => evaluateCases({ root: dir }), /duplicate routing case task/);
+    setJson(dir, 'evals/routing.json', { cases: [{ task: 'same task', expect: 'a' }, { task: '  same   task ', expect: 'b' }] });
+    assert.throws(() => evaluateCases({ root: dir }), /duplicate routing case task/);
 
     for (const [question, pattern] of [
       [{ q: '', mustInclude: ['x'] }, /q must be a non-empty string/],
@@ -230,6 +232,14 @@ describe('eval harness: metrics and schema', () => {
       holdout: { questions: [{ q: 'ownership borrows views', scope: 'all', mustInclude: ['ownership'] }] },
     });
     assert.equal(evaluateCases({ root: distinctScopeHoldout, holdout: true }).holdout.passed, 1);
+    const dupRoutingWhitespaceHoldout = makeFixture(t, {
+      holdout: { routing: [{ task: '  make   a\tfilm in bloodshot  ', expect: 'bloodlang-ecosystem' }] },
+    });
+    assert.throws(() => evaluateCases({ root: dupRoutingWhitespaceHoldout, holdout: true }), /duplicate routing case\(s\) from golden/);
+    const dupQuestionWhitespaceHoldout = makeFixture(t, {
+      holdout: { questions: [{ q: '  ownership borrows views  ', scope: 'guide', mustInclude: ['ownership'] }] },
+    });
+    assert.throws(() => evaluateCases({ root: dupQuestionWhitespaceHoldout, holdout: true }), /duplicate question\(s\) from golden/);
   });
 
   test('evaluateBundle keeps backward-compatible shape', (t) => {
@@ -297,7 +307,27 @@ describe('eval harness: baselines', () => {
 
     const missing = loadBaseline(dir, 'holdout');
     assert.equal(missing.exists, false);
+    assert.equal(missing.errorKind, 'baseline-missing');
     assert.match(missing.error, /baseline not found: evals\/baseline-holdout\.json/);
+    writeFileSync(join(dir, BASELINE_FILES.holdout), '{ bad json', 'utf8');
+    const corrupt = loadBaseline(dir, 'holdout');
+    assert.equal(corrupt.exists, true);
+    assert.equal(corrupt.value, null);
+    assert.equal(corrupt.errorKind, 'baseline-invalid');
+    assert.match(corrupt.error, /invalid baseline evals\/baseline-holdout\.json/);
+  });
+
+  test('checkBaselines distinguishes missing and corrupt baselines', (t) => {
+    const dir = makeFixture(t);
+    const report = evaluateCases({ root: dir });
+    const missing = checkBaselines({ root: dir, report, holdout: true });
+    assert.equal(missing.ok, false);
+    assert.ok(missing.regressions.some((r) => r.set === 'golden' && r.kind === 'baseline-missing'));
+    writeRel(dir, BASELINE_FILES.golden, '{ bad json');
+    const corrupt = checkBaselines({ root: dir, report, holdout: true });
+    assert.equal(corrupt.ok, false);
+    assert.ok(corrupt.regressions.some((r) => r.set === 'golden' && r.kind === 'baseline-invalid'));
+    assert.ok(!corrupt.regressions.some((r) => r.kind === 'baseline-missing'));
   });
 
   test('validateBaseline detects tampering and inconsistency', (t) => {
@@ -536,6 +566,7 @@ describe('eval harness: CLI flow', () => {
     assert.equal(overrideMissingJson.override.active, false);
     assert.equal(overrideMissingJson.override.rejected, true);
     assert.match(overrideMissingJson.override.error, /cannot mask/);
+    assert.match(overrideMissingJson.override.error, /golden:baseline-missing/);
     assert.match(overrideMissingJson.check.overrideRejected, /cannot mask/);
     const overrideMissingHuman = runEval(['--root', dir, '--check', '--override', '--reason', 'should not mask missing baseline']);
     assert.equal(overrideMissingHuman.status, 1);
@@ -621,10 +652,13 @@ describe('eval harness: CLI flow', () => {
     writeFileSync(baselinePath, '{ bad json', 'utf8');
     const corrupted = runEval(['--root', dir, '--check', '--json']);
     assert.equal(corrupted.status, 1);
-    assert.ok(JSON.parse(corrupted.stdout).check.regressions.some((r) => /invalid baseline/.test(r.message)));
+    const corruptedJson = JSON.parse(corrupted.stdout);
+    assert.ok(corruptedJson.check.regressions.some((r) => r.kind === 'baseline-invalid' && /invalid baseline/.test(r.message)));
     const overrideCorrupt = runEval(['--root', dir, '--check', '--override', '--reason', 'should not mask corrupt baseline', '--json']);
     assert.equal(overrideCorrupt.status, 1);
-    assert.equal(JSON.parse(overrideCorrupt.stdout).override.rejected, true);
+    const overrideCorruptJson = JSON.parse(overrideCorrupt.stdout);
+    assert.equal(overrideCorruptJson.override.rejected, true);
+    assert.match(overrideCorruptJson.override.error, /golden:baseline-invalid/);
   });
 
   test('empty golden/routing sets fail eval and are never accepted', (t) => {

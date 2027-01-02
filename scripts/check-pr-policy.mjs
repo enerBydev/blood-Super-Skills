@@ -78,7 +78,11 @@ export function validateTitle(title) {
   return null;
 }
 
-/** Remove fenced code blocks and inline code spans so placeholders in code do not count. */
+/**
+ * Remove fenced code blocks, 4-space/tab indented code blocks, HTML comments
+ * and inline code spans so placeholders in code/comments do not count.
+ * Backslash-escaped backticks are literal prose characters, not code delimiters.
+ */
 export function stripCodeForIssueLink(body) {
   if (typeof body !== 'string' || !body) return '';
   const kept = [];
@@ -90,26 +94,32 @@ export function stripCodeForIssueLink(body) {
         fence = { char: open[1][0], len: open[1].length };
         continue;
       }
+      if (/^(?: {4}| {0,3}\t)/.test(line)) continue;
       kept.push(line);
       continue;
     }
     const closeRe = new RegExp('^\\s*' + (fence.char === '`' ? '`' : '~') + '{' + fence.len + ',}\\s*$');
     if (closeRe.test(line)) fence = null;
   }
-  const withoutFences = kept.join('\n');
+  const withoutBlocks = kept.join('\n').replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ' '));
   let out = '';
-  for (let i = 0; i < withoutFences.length;) {
-    if (withoutFences[i] !== '`') {
-      out += withoutFences[i];
+  for (let i = 0; i < withoutBlocks.length;) {
+    if (withoutBlocks[i] === '\\' && i + 1 < withoutBlocks.length) {
+      out += withoutBlocks.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
+    if (withoutBlocks[i] !== '`') {
+      out += withoutBlocks[i];
       i++;
       continue;
     }
     let n = 0;
-    while (withoutFences[i + n] === '`') n++;
+    while (withoutBlocks[i + n] === '`') n++;
     const ticks = '`'.repeat(n);
-    const end = withoutFences.indexOf(ticks, i + n);
+    const end = withoutBlocks.indexOf(ticks, i + n);
     if (end === -1) {
-      out += withoutFences.slice(i, i + n);
+      out += ticks;
       i += n;
       continue;
     }
