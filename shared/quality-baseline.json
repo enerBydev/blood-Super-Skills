@@ -1,7 +1,8 @@
 {
   "schema": 1,
   "kind": "bloodlang-quality-baseline",
-  "note": "Measured with Node built-in test coverage over the full node:test suite (tests/*.test.mjs, docs submodules initialized). Includes source under tools/**, mcp/** and scripts/**. Explicitly excluded entry scripts (declared with reasons below): tools/register-mcp.mjs, tools/smoke-mcp.mjs, scripts/run-coverage.mjs. Every other source file matching the include globs must appear in instrumented; the coverage gate fails closed on empty matches, missing/unexpected instrumented files, or count mismatches. Thresholds are 90% lines, 80% branches and 92% functions, leaving an honest margin over the measured baseline. Runtime/tests require Node >=20; coverage requires Node >=22 and CI runs Node 24. No timestamps. Stored counts were refreshed after issue #32 residual hardening over the same 20 instrumented files; full-suite runs vary slightly with execution and load (observed roughly 93.4-93.7% lines, 84.4-84.8% branches, 95.8-96.0% functions).",  "coverage": {
+  "note": "Measured with Node built-in test coverage over the full node:test suite (tests/*.test.mjs; docs submodules uninitialized, 13 docs/governance skips). Includes source under tools/**, mcp/** and scripts/**. Explicitly excluded entry scripts (declared with reasons below): tools/register-mcp.mjs, tools/smoke-mcp.mjs, scripts/run-coverage.mjs. Every other source file matching the include globs must appear in instrumented (22 files, including tools/sync-heal.mjs and scripts/check-upstream-release.mjs); the coverage gate fails closed on empty matches, missing/unexpected instrumented files, or count mismatches. Thresholds 90/80/92 leave an honest margin <=5 points over the measured baseline (last measured run after merging #30+#32: 7240/7745 lines = 93.48%, 2618/3098 branches = 84.51%, 524/547 functions = 95.80%; percentages vary slightly with run/load, gates remain well above thresholds). Runtime/tests require Node >=20; coverage requires Node >=22 and CI runs Node 24. No timestamps.",
+  "coverage": {
     "nodeMinMajor": 22,
     "include": [
       "tools/**",
@@ -44,19 +45,20 @@
     ],
     "measured": {
       "lines": {
-        "percent": 93.64,
-        "covered": 6915,
-        "total": 7385
+        "percent": 93.48,
+        "covered": 7240,
+        "total": 7745
       },
       "branches": {
-        "percent": 84.72,
-        "covered": 2529,
-        "total": 2985
+        "percent": 84.51,
+        "covered": 2618,
+        "total": 3098
       },
       "functions": {
-        "percent": 95.94,
-        "covered": 496,
-        "total": 517      }
+        "percent": 95.8,
+        "covered": 524,
+        "total": 547
+      }
     },
     "thresholds": {
       "lines": 90,
